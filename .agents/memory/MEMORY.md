@@ -31,5 +31,6 @@
 - [Skills repository aliases](skills-repository-aliases.md) — validate shorthand skill names against real GitHub repositories before passing them to the skills CLI.
 - [Scope-matched verification](scope-matched-verification.md) — validate only the toolchain affected by a change; Bash/config edits do not require unrelated Gradle builds.
 - [Native bridge session gate](native-bridge-session-gate.md) — only resetInputSession may begin bridge sessions; unavailable provider operations must fail explicitly, not fake success.
-- [Settings bridge family](settings-bridge-family.md) — settings actions use a dedicated bridge family owned by MainActivity; selected implies enabled, and preview states stay mock-driven.
+- [Settings bridge family](settings-bridge-family.md) — settings actions use a dedicated bridge family owned by MainActivity; selected implies enabled, and contract tests are the source of truth for UI states.
 - [Emoji bridge family](emoji-bridge-family.md) — emoji list/search serve from the shared EmojiData source; the bridge only maps to EmojiPreviewItem responses.
+- [RN preview removal](rn-preview-removal.md) — `preview/`, `design-system/`, `lib/`, and `artifacts/` were removed with their npm/Vite/Replit tooling; do not reference them in docs or code.

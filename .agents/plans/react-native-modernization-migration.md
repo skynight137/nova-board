@@ -2,12 +2,17 @@
 
 ## Status
 
-**Phase 3 in progress: settings bridge family and preview settings states
-landed; emoji request family added. Production panel hosting and device
-validation remain.**
+**Phase 3 in progress: settings bridge family landed; emoji request family
+added. Production panel hosting and device validation remain.**
 
-The preview remains intentionally independent from the Android/IME build: the
-native app, release APK, and native fallback stay buildable without a Metro
+**2026-08-23:** The browser preview surface (`preview/`), the shared
+design-token source (`design-system/`), `lib/`, `artifacts/`, and their npm/
+Vite/Replit tooling were removed (see
+`.agents/memory/rn-preview-removal.md`). Preview-related criteria below are
+retrospective records of work that was completed and then retired.
+
+The preview was intentionally independent from the Android/IME build: the
+native app, release APK, and native fallback remain buildable without a Metro
 server or JavaScript runtime.
 
 ## Current-state correction
@@ -87,7 +92,7 @@ Acceptance criteria:
 Deliverable: `docs/react-native-migration-baseline.md`. Device-only items remain
 partial until a representative Android target is available.
 
-### Phase 1: React Native preview foundation `[x]`
+### Phase 1: React Native preview foundation `[x]` (retired 2026-08-23)
 
 Add the smallest React Native surface that can be previewed independently from
 the keyboard service.

@@ -56,6 +56,6 @@ metrics, clipboard listing/search/pinning/deletion through the durable
 history manager, GIF search and insertion through the native KLIPY client and
 editor handoff (network runs off the main thread), and voice start/stop with
 typed permission and availability failures.
-The preview uses `preview/src/bridgeMock.js`, a deterministic mock that returns
-the same response and error shapes and explicitly reports unavailable native
-runtime operations.
+A deterministic mock previously mirrored these shapes in the removed
+`preview/` surface; contract tests under `app/src/test/java` remain the
+executable source of truth for response and error shapes.

@@ -6,6 +6,8 @@ session-gated adapter for it; `InputMethodStatusValue` enforces that a
 selected input method is also enabled so the UI can never render a
 contradictory activation state.
 
-The preview settings surface must keep its loading, retryable error,
-empty-group, light/dark, and narrow-phone states driven only by the mock
-bridge contract; do not special-case preview chrome into production paths.
+The browser preview settings surface was removed with `preview/`; its loading,
+retryable error, empty-group, light/dark, and narrow-phone state expectations
+now live only in the JVM contract tests under `app/src/test/java`. Do not
+reintroduce UI states that bypass the bridge contract if a future preview host
+returns.
