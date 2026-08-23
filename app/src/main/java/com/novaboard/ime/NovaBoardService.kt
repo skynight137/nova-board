@@ -573,6 +573,15 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun openGif() {
+        val editorInfo = currentInputEditorInfo
+        if (
+            !isConversationEditor(editorInfo) &&
+                (isFullscreenMode() || !supportsGifContent(editorInfo?.contentMimeTypes))
+        ) {
+            Toast.makeText(this, getString(R.string.gif_editor_unsupported), Toast.LENGTH_SHORT)
+                .show()
+            return
+        }
         dismissToolsMenu()
         clipboardPanel?.dismiss()
         emojiPanel?.dismiss()
