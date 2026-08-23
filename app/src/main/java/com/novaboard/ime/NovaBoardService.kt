@@ -600,8 +600,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val editorInfo = currentInputEditorInfo
         if (
             isConversationEditor(editorInfo) ||
+                isFullscreenMode() ||
                 !supportsGifContent(editorInfo?.contentMimeTypes)
         ) {
+            if (isFullscreenMode()) {
+                AppLog.i("NovaBoardService", "GIF falls back to link in fullscreen editor")
+            }
             sendGifLinkFallback(item, inputConnection)
             return
         }
@@ -612,9 +616,15 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 runCatching { downloadGif(item) }
                     .onSuccess { file ->
                         mainHandler.post {
-                            if (session == inputSession) {
-                                commitGifFile(item, file)
-                            } else {
+                            runCatching {
+                                if (session == inputSession) {
+                                    commitGifFile(item, file)
+                                } else {
+                                    file.delete()
+                                }
+                            }.onFailure { error ->
+                                AppLog.w("NovaBoardService", "GIF commit failed", error)
+                                runCatching { sendGifLinkFallback(item, inputConnection) }
                                 file.delete()
                             }
                         }
@@ -681,33 +691,39 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun commitGifFile(item: GifItem, file: File) {
-        val gifUri = Uri.parse("content://$GIF_SHARE_AUTHORITY/${file.name}")
-        val inputConnection = currentInputConnection
-        if (inputConnection == null) {
-            file.delete()
-            return
-        }
-        val inserted =
-            runCatching {
-                    val contentInfo =
-                        InputContentInfo(
-                            gifUri,
-                            ClipDescription(item.title, arrayOf("image/gif")),
+        runCatching {
+            val gifUri = Uri.parse("content://$GIF_SHARE_AUTHORITY/${file.name}")
+            val inputConnection = currentInputConnection
+            if (inputConnection == null) {
+                file.delete()
+                return@runCatching
+            }
+            val inserted =
+                runCatching {
+                        val contentInfo =
+                            InputContentInfo(
+                                gifUri,
+                                ClipDescription(item.title, arrayOf("image/gif")),
+                                null,
+                            )
+                        contentInfo.requestPermission()
+                        inputConnection.commitContent(
+                            contentInfo,
+                            InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
                             null,
                         )
-                    contentInfo.requestPermission()
-                    inputConnection.commitContent(
-                        contentInfo,
-                        InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
-                        null,
-                    )
-                }
-                .getOrDefault(false)
-        if (inserted) {
-            mainHandler.postDelayed({ file.delete() }, GIF_RETENTION_MS)
-        } else {
+                    }
+                    .getOrDefault(false)
+            if (inserted) {
+                mainHandler.postDelayed({ file.delete() }, GIF_RETENTION_MS)
+            } else {
+                file.delete()
+                sendGifLinkFallback(item, inputConnection)
+            }
+        }.onFailure { error ->
+            AppLog.w("NovaBoardService", "GIF commit crashed; falling back to link", error)
+            runCatching { sendGifLinkFallback(item, currentInputConnection) }
             file.delete()
-            sendGifLinkFallback(item, inputConnection)
         }
     }
 
