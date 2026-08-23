@@ -23,12 +23,16 @@ import com.novaboard.ime.view.KeyboardView
 /**
  * Shows clipboard history as an overlay above the keyboard (rather than a separate Activity, since
  * IME windows can't easily launch activities on top of themselves). Tapping an item pastes it via
- * [onPick]; the pin button and swipe-to-delete match the reference screenshot.
+ * [onPick]; the pinned-only pin indicator and the three-dot overflow menu (with a scrollable
+ * preview and paste/pin/unpin/search-web/delete actions) match the reference screenshot.
  */
 class ClipboardPanel(
     private val context: Context,
     private val history: ClipboardHistoryManager,
     private val onPick: (ClipboardItem) -> Unit,
+    private val onTogglePin: (ClipboardItem) -> Unit,
+    private val onDelete: (ClipboardItem) -> Unit,
+    private val onSearchWeb: (ClipboardItem) -> Unit,
     private val onClose: () -> Unit,
 ) {
     private var panel: View? = null
@@ -263,12 +267,19 @@ class ClipboardPanel(
         adapter =
             ClipboardAdapter(
                 history.getItems(),
-                onClick = {
+                onPaste = {
                     onPick(it)
                 },
                 onTogglePin = {
                     history.togglePin(it.id)
                     refresh()
+                },
+                onDelete = {
+                    history.delete(it.id)
+                    refresh()
+                },
+                onSearchWeb = {
+                    onSearchWeb(it)
                 },
             )
         recycler.adapter = adapter
@@ -388,7 +399,7 @@ class ClipboardPanel(
         searchField.setSelection(searchField.length())
     }
 
-    private fun refresh() {
+    fun refresh() {
         val list = filterClipboardItems(history.getItems(), searchQuery)
         adapter.submit(list)
         emptyLabel.text =

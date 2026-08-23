@@ -17,6 +17,14 @@
     <string name="clipboard_search">Search clipboard</string>
     <string name="clipboard_search_results">Search results</string>
     <string name="clipboard_image_content_description">Clipboard image</string>
+    <string name="clipboard_item_actions">Clipboard item actions</string>
+    <string name="clipboard_preview_title">Preview</string>
+    <string name="clipboard_action_paste">Paste</string>
+    <string name="clipboard_action_pin">Pin</string>
+    <string name="clipboard_action_unpin">Unpin</string>
+    <string name="clipboard_action_search_web">Search web</string>
+    <string name="clipboard_action_delete">Delete</string>
+    <string name="clipboard_search_web_unavailable">Search web is only available for text clips</string>
     <string name="cd_tools">Tools</string>
     <string name="cd_expand_tools">Expand tools</string>
     <string name="cd_collapse_tools">Collapse tools</string>

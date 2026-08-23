@@ -17,6 +17,7 @@
 - [Image clipboard retention](translation-and-image-clipboard-direction.md) — image retention is opt-in and disabled by default; translation UI is not part of the product.
 - [Spotless baseline](spotless-baseline.md) — repository-wide formatting currently has unrelated pre-existing Kotlin violations; avoid broad formatter churn.
 - [Symbol layout switcher alignment](symbol-layout-switcher-alignment.md) — primary and secondary symbol switchers share a row based on the number-row preference.
+- [Clipboard item overflow menu](clipboard-item-overflow.md) — clipboard rows show a pin indicator only when pinned and a three-dot menu with a scrollable preview and paste/pin/unpin/search-web/delete actions.
 - [Clipboard search input](clipboard-search-input.md) — the clipboard overlay needs an embedded NovaBoard keyboard because the app is already the active IME.
 - [System emoji menu](system-emoji-menu.md) — keep emoji selection minimal and rendered with the device’s system emoji fallback.
 - [Settings theme surfaces](settings-theme-surfaces.md) — Material dialogs need explicit NovaBoard surface and text roles in light and dark themes.

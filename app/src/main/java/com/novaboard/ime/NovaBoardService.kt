@@ -561,6 +561,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 this,
                 clipboardHistory,
                 onPick = { item -> pasteClipboardItem(item) },
+                onTogglePin = { item -> clipboardHistory.togglePin(item.id) },
+                onDelete = { item -> clipboardHistory.delete(item.id) },
+                onSearchWeb = { item -> searchWeb(item) },
                 onClose = {
                     clipboardPanel?.dismiss()
                     clipboardPanel = null
@@ -721,8 +724,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             .show()
     }
 
-    private fun pasteClipboardItem(item: ClipboardItem) {
-        val ic = currentInputConnection ?: return
+    private fun pasteClipboardItem(item: ClipboardItem) {        val ic = currentInputConnection ?: return
         when (item.type) {
             ClipType.TEXT -> {
                 ic.commitText(item.text ?: "", 1)
@@ -731,6 +733,24 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
             ClipType.IMAGE -> pasteClipboardImage(ic, item.imageUri)
         }
+    }
+
+    private fun searchWeb(item: ClipboardItem) {
+        val query = item.text
+        if (item.type != ClipType.TEXT || query.isNullOrBlank()) {
+            Toast.makeText(this, getString(R.string.clipboard_search_web_unavailable), Toast.LENGTH_SHORT)
+                .show()
+            return
+        }
+        val intent =
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}"))
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
+            .onFailure {
+                AppLog.w("NovaBoardService", "Web search launch failed", it)
+                Toast.makeText(this, getString(R.string.clipboard_search_web_unavailable), Toast.LENGTH_SHORT)
+                    .show()
+            }
     }
 
     private fun pasteClipboardImage(ic: InputConnection, rawUri: String?) {
