@@ -59,8 +59,8 @@ NovaBoard/
 - SwiftKey-inspired toolbar and keycap styling with a prediction bar always visible directly
   above the number row
 - Expandable tools row: the up chevron opens clipboard, hotkeys,
-  voice, and overflow tools above the prediction bar; the down chevron collapses
-  it without hiding predictions
+  voice, GIF, and the overflow (three-dot) menu above the prediction bar; the
+  down chevron collapses it without hiding predictions
 - Suggestions, small grammar/autocorrect helpers, and next-word prediction
 - QWERTY, number, symbol, and cursor-arrow layouts
 - Key pop-ups for accented characters and symbols on long press
