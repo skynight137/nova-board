@@ -558,7 +558,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         dismissToolsMenu()
         clipboardPanel =
             ClipboardPanel(
-                this,
+                ThemeManager.keyboardContext(this),
                 clipboardHistory,
                 onPick = { item -> pasteClipboardItem(item) },
                 onTogglePin = { item -> clipboardHistory.togglePin(item.id) },
