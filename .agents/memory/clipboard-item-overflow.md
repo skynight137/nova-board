@@ -9,6 +9,6 @@ The clipboard item row no longer shows a faded pin button for unpinned items (th
 
 **How to apply:**
 - `clipboard_item.xml` — `btnPin` is `gone` unless `item.pinned`; `btnMore` opens the menu.
-- `ClipboardAdapter` builds the popup from `clipboard_item_menu.xml`: a 160dp scrollable preview (`menuPreview`) plus actions Paste / Pin·Unpin / Search web / Delete. Search web is hidden for image clips.
+- `ClipboardAdapter` reports the overflow click via `onOpenMenu(item)`; `ClipboardPanel.showItemDetail` inflates `clipboard_item_menu.xml` into an in-panel scrim overlay with a 160dp scrollable preview (`menuPreview`) plus actions Paste / Pin·Unpin / Search web / Delete. Search web is hidden for image clips.
 - `ClipboardPanel` exposes `refresh()` and forwards `onTogglePin`, `onDelete`, and `onSearchWeb` to the service; `NovaBoardService.searchWeb` launches an `ACTION_VIEW` Google query with `FLAG_ACTIVITY_NEW_TASK`.
-- The overflow popup is a `PopupWindow` anchored to `btnMore`, so it stays inside the IME panel surface (see IME overlay host).
+- The overflow menu is rendered inside the clipboard panel (a scrim `FrameLayout` below the header, card anchored to bottom), NOT a `PopupWindow`. A `PopupWindow` from an IME anchor steals focus and makes the input method reattach in a loop, so the IME overlay host rule is enforced here.
