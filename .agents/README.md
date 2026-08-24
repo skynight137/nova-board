@@ -33,12 +33,12 @@ metadata:
 ```
 
 ### Registration
-OpenCode discovers the Vault through the project config:
+The setup script registers the Vault in the user-level OpenCode config:
 
 ```jsonc
-// .config/opencode/opencode.jsonc
+// ~/.opencode/opencode.json
 {
-  "skills": { "paths": [".agents/skills"] }
+  "skills": { "paths": ["/absolute/path/to/project/.agents/skills"] }
 }
 ```
 

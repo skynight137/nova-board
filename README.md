@@ -128,7 +128,7 @@ For development:
 ## Build and run
 
 ```bash
-source .local/env.sh
+source "$HOME/env.sh"
 ./gradlew :app:assembleDebug
 ```
 
@@ -145,7 +145,7 @@ The debug application ID is `com.novaboard.ime.debug`.
 For source-only changes:
 
 ```bash
-source .local/env.sh
+source "$HOME/env.sh"
 ./gradlew :app:testDebugUnitTest
 ```
 
