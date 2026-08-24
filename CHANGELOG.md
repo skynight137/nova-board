@@ -1,3 +1,53 @@
+# [1.1.0](https://github.com/skynight137/nova-board/compare/v1.0.0...v1.1.0) (2026-08-24)
+
+
+### Bug Fixes
+
+* **ci:** grant semantic release issue access ([fdcfa61](https://github.com/skynight137/nova-board/commit/fdcfa615cc88944af9a86d23d1083abaa354d240))
+* **clipboard:** apply the active theme to the clipboard panel ([6436e22](https://github.com/skynight137/nova-board/commit/6436e227dfcff957476b440094d2d00b4695daff))
+* **clipboard:** render 3-dot menu inside panel instead of PopupWindow ([03c7cfc](https://github.com/skynight137/nova-board/commit/03c7cfc5be2dec69b1ce64f060a59aa34d4c4374))
+* **editing:** delete emoji as one character ([0772b69](https://github.com/skynight137/nova-board/commit/0772b69ea5d09c49cefb449bab1bdac1c8b136bc))
+* **editing:** route deletion through key events in Type-Null editors ([ad80f55](https://github.com/skynight137/nova-board/commit/ad80f55d5bde66cbc6b4fbfbaaf6db49be811cf8)), closes [#12](https://github.com/skynight137/nova-board/issues/12)
+* **gif:** avoid IME rebind loop by falling back to link in fullscreen editors ([c4d8c8d](https://github.com/skynight137/nova-board/commit/c4d8c8d0ec8a7ae7bebcba7f46281bde6af30037))
+* **gif:** avoid rich content on unsupported editors ([956cd26](https://github.com/skynight137/nova-board/commit/956cd26f15b9ecdbadfc5f9131cdf591b403e4e7))
+* **gif:** close panel workers and grant content access ([1ab0069](https://github.com/skynight137/nova-board/commit/1ab006945cc7e823b2d955b726270e32503ac6f8))
+* **gif:** don't open the panel for editors that reject GIF ([603a0ec](https://github.com/skynight137/nova-board/commit/603a0ec8fd1da2541e00244fe168898ad1ec18d0))
+* **gif:** enrich Android share handoff ([2455906](https://github.com/skynight137/nova-board/commit/24559064b51826ccb19f7503f8626bfe7284408b))
+* **gif:** insert attachments into active editor ([c0e0168](https://github.com/skynight137/nova-board/commit/c0e01688e8f4c585889c91e3d82af417bc94f35a))
+* **gif:** match clipboard panel layout ([144efb6](https://github.com/skynight137/nova-board/commit/144efb64da2a097c7bbe34620f5c9c8b402303cc))
+* **gif:** preserve active share attachments ([236169f](https://github.com/skynight137/nova-board/commit/236169ffade32893a08521651ec2fb9edd4db1ac))
+* **gif:** route prompt editors to direct links ([f1fba0f](https://github.com/skynight137/nova-board/commit/f1fba0f82b828a4b856701865efc0f02a3ac78f4))
+* **gif:** share downloaded attachments ([c6ddc7f](https://github.com/skynight137/nova-board/commit/c6ddc7f543012644b044feec3c8ba1e9cf86a301))
+* **ime:** apply theme and single-step cursor moves ([dd2dc78](https://github.com/skynight137/nova-board/commit/dd2dc782204011062fad2b11088c6e5ce81b4c45))
+* **ime:** reset overlays on new input view ([957b36a](https://github.com/skynight137/nova-board/commit/957b36a104d9a8f29f6f16bd265f54708c59680d))
+* **release:** remove obsolete update manifest ([ed2f3e3](https://github.com/skynight137/nova-board/commit/ed2f3e3a0d14d82308df7732ee43a3cce9bee904))
+* **release:** restore grouped release notes ([d1d9ab4](https://github.com/skynight137/nova-board/commit/d1d9ab47b324bd25411dbbf90c968f59f14269fb))
+* **setup:** preserve selected tool installations ([fc804a7](https://github.com/skynight137/nova-board/commit/fc804a705bebe969feb6d8de4d98dd9d29da76fa))
+* **setup:** scope completion summary to selected options ([54f9b81](https://github.com/skynight137/nova-board/commit/54f9b81a459ca9db8a6c5c852dc6fccd6dd1193f))
+* **ui:** align tools toggle with keyboard toolbar ([504ee2c](https://github.com/skynight137/nova-board/commit/504ee2c848bff40ddd4d887ecf741e718886df2d))
+* **ui:** anchor tools close transition ([769ba72](https://github.com/skynight137/nova-board/commit/769ba72afaa58ebdeffb4a2d690f06a884af573a))
+* **ui:** fill keyboard tools panel ([9f0d5e4](https://github.com/skynight137/nova-board/commit/9f0d5e41028f97803642fdcabebe51aee1d421ef))
+* **ui:** make action keys transparent ([f6949f9](https://github.com/skynight137/nova-board/commit/f6949f9086b28ff39426ab5fe6485b8eaabf100a))
+* **ui:** refine keyboard keycap styling ([295f4c2](https://github.com/skynight137/nova-board/commit/295f4c21b39e94d45ee3c5749f86131872893f73))
+* **ui:** restore compact tools spacing ([c7eef24](https://github.com/skynight137/nova-board/commit/c7eef2403546d1d663d1aedc9a70a1d87da5568e))
+
+
+### Features
+
+* **bridge:** add emoji request family ([4c5cb4a](https://github.com/skynight137/nova-board/commit/4c5cb4a1f9ee3d7424f3d453cf2c90bb77fbbe56))
+* **bridge:** add settings request family ([6526f3e](https://github.com/skynight137/nova-board/commit/6526f3e85cfb34fb8f0722304ffeb5657b15f486))
+* **bridge:** attach android native adapter to input service ([ac65a89](https://github.com/skynight137/nova-board/commit/ac65a89ba2f98bef45a8090e867b3238f4b9e198))
+* **bridge:** connect clipboard, gif, and voice providers ([be8c5d1](https://github.com/skynight137/nova-board/commit/be8c5d15689452a1668d9781e1216c5ef2fee496))
+* **bridge:** define session-safe native contracts ([e888abc](https://github.com/skynight137/nova-board/commit/e888abcb18d53ee51a191df78aa1083c22503880))
+* **clipboard:** show pin only when pinned and add 3-dot overflow menu ([eb31713](https://github.com/skynight137/nova-board/commit/eb3171301772bc02c2af454b5afc996671743962))
+* **editor:** make emoji-on-enter use an explicit conversation-editor allowlist ([f71e00b](https://github.com/skynight137/nova-board/commit/f71e00b30311075a83de697fbea1c0531d5257f7))
+* **gif:** open the panel for unsupported editors and send GIFs as a link ([e8c9f47](https://github.com/skynight137/nova-board/commit/e8c9f4766c87d3e5160701c13159f902ea3da23c))
+* **preview:** add emoji surface driven by the emoji bridge ([00de974](https://github.com/skynight137/nova-board/commit/00de974820c33c9732d508276672cc7efda1fc0c))
+* **preview:** add React Native Web foundation ([c36ad75](https://github.com/skynight137/nova-board/commit/c36ad75947c7997eaab4fec9e947076ec876d1db))
+* **preview:** add settings surface states ([f5f5ebb](https://github.com/skynight137/nova-board/commit/f5f5ebb0af58e58da58d028be87df7cad0c46069))
+* **settings:** open release page for updates ([34db34e](https://github.com/skynight137/nova-board/commit/34db34ede070b809c73f9f320b195c085ca8bb2c))
+* **toolbar:** move overflow button to the expanded tools row ([316abde](https://github.com/skynight137/nova-board/commit/316abde0bd06785454eea4db6e00b6c660f17d65))
+
 # [1.1.0-dev.7](https://github.com/skynight137/nova-board/compare/v1.1.0-dev.6...v1.1.0-dev.7) (2026-08-22)
 
 
