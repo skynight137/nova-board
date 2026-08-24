@@ -9,6 +9,10 @@
 
 Backspace must determine the UTF-16 length of the previous Unicode code point before calling `deleteSurroundingText`. Android counts surrounding text in UTF-16 units while many emoji occupy two, so deleting one unit leaves half a surrogate pair and renders a replacement glyph. Use a code-point-aware count for ordinary backspace and keep regression tests for supplementary characters such as `😀`.
 
+## Delete fallback
+
+Editors hide or ignore InputConnection text mutation for text they inserted themselves via key events — shell history recall in terminals is the canonical example (`DeletionController` in `editing/`). Deletion therefore verifies: read the buffer, attempt the `deleteSurroundingText`, re-read, and fall back to raw `KEYCODE_DEL` key events whenever the buffer did not shrink. An extraction that reads empty is indistinguishable from an empty field, so plain backspace falls back too (a no-op DEL on truly empty fields). Quick delete uses the same verify-then-bounded-burst pattern (`KEY_EVENT_QUICK_DELETE_BURST`); Type-Null editors always take the key-event path directly.
+
 ## Session boundaries
 
 Treat editor transitions and selection changes as session boundaries: clear tracked typing/autocorrect state, dismiss overlays, disarm hotkeys, stop voice recognition, and reject callbacks from older sessions. Android input-method callbacks and speech results can arrive after the focused editor changed; stale state can modify the wrong field or delete unrelated text. When adding asynchronous editing, overlay, or recognition behavior, capture the active session identity and invalidate it on `onFinishInput`, editor change, or external selection movement.

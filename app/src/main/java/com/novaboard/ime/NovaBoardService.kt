@@ -2,9 +2,9 @@ package com.novaboard.ime
 
 import android.content.ClipDescription
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
 import android.os.Bundle
@@ -13,34 +13,28 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
+import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
-import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.UUID
-import java.util.concurrent.Executors
 import com.novaboard.ime.clipboard.ClipType
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.clipboard.ClipboardItem
 import com.novaboard.ime.clipboard.ClipboardPanel
 import com.novaboard.ime.editing.AutocorrectState
 import com.novaboard.ime.editing.BackspaceResult
-import com.novaboard.ime.editing.DeletionController
 import com.novaboard.ime.editing.DeletingEditor
+import com.novaboard.ime.editing.DeletionController
 import com.novaboard.ime.editing.QuickDeleteResult
 import com.novaboard.ime.editing.RepeatController
 import com.novaboard.ime.editing.RepeatToken
@@ -67,6 +61,12 @@ import com.novaboard.ime.tools.ToolMenuItem
 import com.novaboard.ime.tools.visibleToolMenuItems
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.view.KeyboardView
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+import java.util.concurrent.Executors
 
 class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
@@ -239,7 +239,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         )
         selectionStart = newSelStart
         selectionEnd = newSelEnd
-        val textBeforeCursor = currentInputConnection?.getTextBeforeCursor(128, 0)?.toString().orEmpty()
+        val textBeforeCursor =
+            currentInputConnection?.getTextBeforeCursor(128, 0)?.toString().orEmpty()
         if (
             shouldResetTrackedTyping(
                 oldSelectionStart = oldSelStart,
@@ -368,7 +369,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         anchor.getLocationInWindow(anchorLocation)
         overlayPanelContainer.getLocationInWindow(overlayLocation)
         val headerTop =
-            (anchorLocation[1] - overlayLocation[1] - (6 * resources.displayMetrics.density).toInt())
+            (anchorLocation[1] -
+                    overlayLocation[1] -
+                    (6 * resources.displayMetrics.density).toInt())
                 .coerceAtLeast(0)
         menu.addView(
             View(themedContext),
@@ -433,7 +436,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     ToolMenuItem("gif", getString(R.string.cd_gif)),
                     ToolMenuItem("settings", getString(R.string.tool_settings)),
                     ToolMenuItem("incognito", getString(R.string.tool_incognito)),
-                ),
+                )
             )
         items.forEach { item ->
             val cell =
@@ -483,7 +486,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     "settings" ->
                         startActivity(
                             Intent(this@NovaBoardService, MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     "incognito" -> {
                         KeyboardPreferences.setIncognitoMode(
@@ -492,7 +495,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                         )
                         updateIncognitoBanner()
                         clipboardHistory.setCaptureEnabled(
-                            !KeyboardPreferences.isIncognitoMode(this),
+                            !KeyboardPreferences.isIncognitoMode(this)
                         )
                     }
                 }
@@ -523,11 +526,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         toolsMenuView = menu
         menu.alpha = 0f
         menu.translationY = (6 * resources.displayMetrics.density)
-        menu.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(160L)
-            .start()
+        menu.animate().alpha(1f).translationY(0f).setDuration(160L).start()
     }
 
     private fun dismissToolsMenu() {
@@ -544,7 +543,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             "clipboard" -> "▣"
             "hotkeys" -> "⌨"
             "voice" -> "♩"
-            "emoji", "stickers", "gif" -> "☺"
+            "emoji",
+            "stickers",
+            "gif" -> "☺"
             "settings" -> "⚙"
             "languages" -> "◎"
             "layouts" -> "▦"
@@ -620,61 +621,67 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
         Toast.makeText(this, getString(R.string.gif_preparing), Toast.LENGTH_SHORT).show()
         runCatching {
-            val session = inputSession
-            gifShareExecutor.execute {
-                runCatching { downloadGif(item) }
-                    .onSuccess { file ->
-                        mainHandler.post {
-                            runCatching {
+                val session = inputSession
+                gifShareExecutor.execute {
+                    runCatching { downloadGif(item) }
+                        .onSuccess { file ->
+                            mainHandler.post {
+                                runCatching {
+                                        if (session == inputSession) {
+                                            commitGifFile(item, file)
+                                        } else {
+                                            file.delete()
+                                        }
+                                    }
+                                    .onFailure { error ->
+                                        AppLog.w("NovaBoardService", "GIF commit failed", error)
+                                        runCatching { sendGifLinkFallback(item, inputConnection) }
+                                        file.delete()
+                                    }
+                            }
+                        }
+                        .onFailure { error ->
+                            AppLog.w("NovaBoardService", "GIF download failed", error)
+                            mainHandler.post {
                                 if (session == inputSession) {
-                                    commitGifFile(item, file)
-                                } else {
-                                    file.delete()
+                                    Toast.makeText(
+                                            this,
+                                            getString(R.string.gif_download_failed),
+                                            Toast.LENGTH_SHORT,
+                                        )
+                                        .show()
                                 }
-                            }.onFailure { error ->
-                                AppLog.w("NovaBoardService", "GIF commit failed", error)
-                                runCatching { sendGifLinkFallback(item, inputConnection) }
-                                file.delete()
                             }
                         }
-                    }
-                    .onFailure { error ->
-                        AppLog.w("NovaBoardService", "GIF download failed", error)
-                        mainHandler.post {
-                            if (session == inputSession) {
-                                Toast.makeText(
-                                        this,
-                                        getString(R.string.gif_download_failed),
-                                        Toast.LENGTH_SHORT,
-                                    )
-                                    .show()
-                            }
-                        }
-                    }
+                }
             }
-        }.onFailure { error ->
-            AppLog.w("NovaBoardService", "GIF insertion was cancelled", error)
-        }
+            .onFailure { error ->
+                AppLog.w("NovaBoardService", "GIF insertion was cancelled", error)
+            }
     }
 
     private fun downloadGif(item: GifItem): File {
         val root = File(cacheDir, GIF_CACHE_DIRECTORY).apply { mkdirs() }
         val expirationTime = System.currentTimeMillis() - GIF_RETENTION_MS
-        root.listFiles()
+        root
+            .listFiles()
             ?.filter { it.isFile && it.lastModified() < expirationTime }
             ?.forEach(File::delete)
         val destination = File(root, "${UUID.randomUUID()}.gif")
-        val connection = (URL(item.contentUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 20_000
-            requestMethod = "GET"
-            setRequestProperty("Accept", "image/gif")
-        }
+        val connection =
+            (URL(item.contentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                requestMethod = "GET"
+                setRequestProperty("Accept", "image/gif")
+            }
         try {
             check(connection.responseCode in 200..299) {
                 "GIF download returned HTTP ${connection.responseCode}"
             }
-            check(connection.contentLengthLong <= MAX_GIF_BYTES || connection.contentLengthLong < 0) {
+            check(
+                connection.contentLengthLong <= MAX_GIF_BYTES || connection.contentLengthLong < 0
+            ) {
                 "GIF exceeds the temporary share size limit"
             }
             FileOutputStream(destination).use { output ->
@@ -685,7 +692,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        check(total <= MAX_GIF_BYTES) { "GIF exceeds the temporary share size limit" }
+                        check(total <= MAX_GIF_BYTES) {
+                            "GIF exceeds the temporary share size limit"
+                        }
                         output.write(buffer, 0, count)
                     }
                 }
@@ -701,39 +710,40 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun commitGifFile(item: GifItem, file: File) {
         runCatching {
-            val gifUri = Uri.parse("content://$GIF_SHARE_AUTHORITY/${file.name}")
-            val inputConnection = currentInputConnection
-            if (inputConnection == null) {
-                file.delete()
-                return@runCatching
-            }
-            val inserted =
-                runCatching {
-                        val contentInfo =
-                            InputContentInfo(
-                                gifUri,
-                                ClipDescription(item.title, arrayOf("image/gif")),
+                val gifUri = Uri.parse("content://$GIF_SHARE_AUTHORITY/${file.name}")
+                val inputConnection = currentInputConnection
+                if (inputConnection == null) {
+                    file.delete()
+                    return@runCatching
+                }
+                val inserted =
+                    runCatching {
+                            val contentInfo =
+                                InputContentInfo(
+                                    gifUri,
+                                    ClipDescription(item.title, arrayOf("image/gif")),
+                                    null,
+                                )
+                            contentInfo.requestPermission()
+                            inputConnection.commitContent(
+                                contentInfo,
+                                InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
                                 null,
                             )
-                        contentInfo.requestPermission()
-                        inputConnection.commitContent(
-                            contentInfo,
-                            InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
-                            null,
-                        )
-                    }
-                    .getOrDefault(false)
-            if (inserted) {
-                mainHandler.postDelayed({ file.delete() }, GIF_RETENTION_MS)
-            } else {
-                file.delete()
-                sendGifLinkFallback(item, inputConnection)
+                        }
+                        .getOrDefault(false)
+                if (inserted) {
+                    mainHandler.postDelayed({ file.delete() }, GIF_RETENTION_MS)
+                } else {
+                    file.delete()
+                    sendGifLinkFallback(item, inputConnection)
+                }
             }
-        }.onFailure { error ->
-            AppLog.w("NovaBoardService", "GIF commit crashed; falling back to link", error)
-            runCatching { sendGifLinkFallback(item, currentInputConnection) }
-            file.delete()
-        }
+            .onFailure { error ->
+                AppLog.w("NovaBoardService", "GIF commit crashed; falling back to link", error)
+                runCatching { sendGifLinkFallback(item, currentInputConnection) }
+                file.delete()
+            }
     }
 
     private fun sendGifLinkFallback(item: GifItem, inputConnection: InputConnection) {
@@ -742,14 +752,16 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         Toast.makeText(
                 this,
                 getString(
-                    if (fallbackSent) R.string.gif_link_fallback else R.string.gif_editor_unsupported,
+                    if (fallbackSent) R.string.gif_link_fallback
+                    else R.string.gif_editor_unsupported
                 ),
                 Toast.LENGTH_SHORT,
             )
             .show()
     }
 
-    private fun pasteClipboardItem(item: ClipboardItem) {        val ic = currentInputConnection ?: return
+    private fun pasteClipboardItem(item: ClipboardItem) {
+        val ic = currentInputConnection ?: return
         when (item.type) {
             ClipType.TEXT -> {
                 ic.commitText(item.text ?: "", 1)
@@ -763,17 +775,28 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun searchWeb(item: ClipboardItem) {
         val query = item.text
         if (item.type != ClipType.TEXT || query.isNullOrBlank()) {
-            Toast.makeText(this, getString(R.string.clipboard_search_web_unavailable), Toast.LENGTH_SHORT)
+            Toast.makeText(
+                    this,
+                    getString(R.string.clipboard_search_web_unavailable),
+                    Toast.LENGTH_SHORT,
+                )
                 .show()
             return
         }
         val intent =
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}"))
+            Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}"),
+            )
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { startActivity(intent) }
             .onFailure {
                 AppLog.w("NovaBoardService", "Web search launch failed", it)
-                Toast.makeText(this, getString(R.string.clipboard_search_web_unavailable), Toast.LENGTH_SHORT)
+                Toast.makeText(
+                        this,
+                        getString(R.string.clipboard_search_web_unavailable),
+                        Toast.LENGTH_SHORT,
+                    )
                     .show()
             }
     }
@@ -893,11 +916,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         currentInputEditorInfo?.let { isTypeNullEditorInputType(it.inputType) } == true
 
     private fun sendKeyDeletes(count: Int) {
-        val ic = currentInputConnection ?: return
-        repeat(count) {
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
-        }
+        // InputMethodService channel rather than raw ic.sendKeyEvent: it stamps
+        // events with the system/soft-keyboard flags several terminal emulators
+        // require before honoring IME-sent keys.
+        repeat(count) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
     }
 
     private fun deletionController(): DeletionController? {
@@ -1130,7 +1152,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             scheduleSuggestionsRefresh()
             return
         }
-        when (val result = controller.backspace()) {
+        val result = controller.backspace()
+        when (result) {
             is BackspaceResult.Deleted ->
                 repeat(result.utf16Units.coerceAtMost(currentWord.length)) {
                     currentWord.deleteCharAt(currentWord.length - 1)
@@ -1138,14 +1161,16 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             BackspaceResult.KeyDeleted -> currentWord.clear()
             BackspaceResult.Idle -> Unit
         }
+        AppLog.i("NovaBoardService", "Backspace typeNull=${typeNullEditorActive()} result=$result")
         lastAutocorrectState = null
         scheduleSuggestionsRefresh()
     }
 
     override fun onEnter() {
         if (clipboardPanel?.handleEnter() == true) return
-        if (KeyboardPreferences.getBoolean(this, KeyboardPreferences.EMOJI_ON_ENTER) &&
-            isConversationEditor(currentInputEditorInfo)
+        if (
+            KeyboardPreferences.getBoolean(this, KeyboardPreferences.EMOJI_ON_ENTER) &&
+                isConversationEditor(currentInputEditorInfo)
         ) {
             onEmoji()
             return
@@ -1207,9 +1232,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     override fun onGestureWord(path: String) {
         val ic = currentInputConnection ?: return
         val word =
-            suggestionEngine.suggest(path, previousWord)
-                .firstOrNull()
-                ?.takeIf { it.isNotBlank() }
+            suggestionEngine.suggest(path, previousWord).firstOrNull()?.takeIf { it.isNotBlank() }
                 ?: path
         val suffix =
             if (KeyboardPreferences.getBoolean(this, KeyboardPreferences.AUTO_SPACE)) " " else ""
@@ -1227,15 +1250,21 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun startVoiceInput() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
-            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        if (
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+                    PackageManager.PERMISSION_GRANTED
         ) {
-            Toast.makeText(this, "Grant microphone access in NovaBoard settings first", Toast.LENGTH_LONG)
+            Toast.makeText(
+                    this,
+                    "Grant microphone access in NovaBoard settings first",
+                    Toast.LENGTH_LONG,
+                )
                 .show()
             startActivity(
                 Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(MainActivity.EXTRA_REQUEST_MICROPHONE, true),
+                    .putExtra(MainActivity.EXTRA_REQUEST_MICROPHONE, true)
             )
             return
         }
