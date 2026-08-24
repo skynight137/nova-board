@@ -93,6 +93,9 @@ NovaBoard/
 ## Known gaps
 
 - Cut/copy/paste/select-all actions are reserved for the tools-row expansion.
+- In Type-Null editors such as Termux, deletion travels as KEYCODE_DEL key
+  events. Quick delete sends a bounded burst (10 events) when the text before
+  the cursor is unobservable, so it may remove more than one word.
 - Image clipboard paste depends on the target editor accepting Android
   `InputContentInfo`; unsupported editors show a clear message.
 - GIF insertion uses Android rich content when supported and pastes the GIF URL

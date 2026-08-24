@@ -38,14 +38,17 @@ import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.clipboard.ClipboardItem
 import com.novaboard.ime.clipboard.ClipboardPanel
 import com.novaboard.ime.editing.AutocorrectState
+import com.novaboard.ime.editing.BackspaceResult
+import com.novaboard.ime.editing.DeletionController
+import com.novaboard.ime.editing.DeletingEditor
+import com.novaboard.ime.editing.QuickDeleteResult
 import com.novaboard.ime.editing.RepeatController
 import com.novaboard.ime.editing.RepeatToken
 import com.novaboard.ime.editing.acceptsInputSessionResult
 import com.novaboard.ime.editing.canUndoAutocorrect
-import com.novaboard.ime.editing.previousWordDeletionCount
-import com.novaboard.ime.editing.previousCodePointDeletionCount
 import com.novaboard.ime.editing.shouldResetTrackedTyping
 import com.novaboard.ime.editor.isConversationEditorInputType
+import com.novaboard.ime.editor.isTypeNullEditorInputType
 import com.novaboard.ime.emoji.EmojiData
 import com.novaboard.ime.emoji.EmojiPanel
 import com.novaboard.ime.gif.GifItem
@@ -886,6 +889,30 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
     }
 
+    private fun typeNullEditorActive(): Boolean =
+        currentInputEditorInfo?.let { isTypeNullEditorInputType(it.inputType) } == true
+
+    private fun sendKeyDeletes(count: Int) {
+        val ic = currentInputConnection ?: return
+        repeat(count) {
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+        }
+    }
+
+    private fun deletionController(): DeletionController? {
+        val ic = currentInputConnection ?: return null
+        val editor =
+            object : DeletingEditor {
+                override fun textBeforeCursor(maxChars: Int): String? =
+                    ic.getTextBeforeCursor(maxChars, 0)?.toString()
+
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
+                    ic.deleteSurroundingText(beforeChars, afterChars)
+            }
+        return DeletionController(editor, typeNullEditorActive(), ::sendKeyDeletes)
+    }
+
     private companion object {
         const val CURSOR_REPEAT_INITIAL_DELAY_MS = 350L
         const val CURSOR_REPEAT_INTERVAL_MS = 70L
@@ -1077,9 +1104,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onBackspace() {
         if (clipboardPanel?.handleBackspace() == true) return
-        val ic = currentInputConnection ?: return
+        val controller = deletionController() ?: return
         if (selectionStart >= 0 && selectionEnd > selectionStart) {
-            ic.commitText("", 1)
+            if (typeNullEditorActive()) {
+                sendKeyDeletes(1)
+            } else {
+                currentInputConnection?.commitText("", 1)
+            }
             selectionStart = selectionEnd
             resetTypingState()
             scheduleSuggestionsRefresh()
@@ -1089,23 +1120,23 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             KeyboardPreferences.getBoolean(this, KeyboardPreferences.UNDO_AUTOCORRECT) &&
                 canUndoAutocorrect(
                     lastAutocorrectState,
-                    ic.getTextBeforeCursor(128, 0)?.toString().orEmpty(),
+                    currentInputConnection?.getTextBeforeCursor(128, 0)?.toString().orEmpty(),
                 )
         ) {
             val state = lastAutocorrectState ?: return
-            ic.deleteSurroundingText(state.replacement.length, 0)
-            ic.commitText(state.original, 1)
+            currentInputConnection?.deleteSurroundingText(state.replacement.length, 0)
+            currentInputConnection?.commitText(state.original, 1)
             lastAutocorrectState = null
             scheduleSuggestionsRefresh()
             return
         }
-        val textBeforeCursor = ic.getTextBeforeCursor(128, 0)?.toString().orEmpty()
-        val deletionCount = previousCodePointDeletionCount(textBeforeCursor)
-        if (deletionCount > 0) {
-            ic.deleteSurroundingText(deletionCount, 0)
-            repeat(deletionCount.coerceAtMost(currentWord.length)) {
-                currentWord.deleteCharAt(currentWord.length - 1)
-            }
+        when (val result = controller.backspace()) {
+            is BackspaceResult.Deleted ->
+                repeat(result.utf16Units.coerceAtMost(currentWord.length)) {
+                    currentWord.deleteCharAt(currentWord.length - 1)
+                }
+            BackspaceResult.KeyDeleted -> currentWord.clear()
+            BackspaceResult.Idle -> Unit
         }
         lastAutocorrectState = null
         scheduleSuggestionsRefresh()
@@ -1160,11 +1191,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onQuickDelete() {
-        val ic = currentInputConnection ?: return
-        val before = ic.getTextBeforeCursor(128, 0)?.toString().orEmpty()
-        val count = previousWordDeletionCount(before)
-        if (count > 0) {
-            ic.deleteSurroundingText(count, 0)
+        val controller = deletionController() ?: return
+        val removedUnits =
+            when (val result = controller.quickDelete()) {
+                is QuickDeleteResult.Deleted -> result.utf16Units
+                is QuickDeleteResult.KeyBurst -> result.events
+            }
+        if (removedUnits > 0) {
             currentWord.clear()
             lastAutocorrectState = null
             refreshSuggestions()

@@ -1,11 +1,29 @@
 package com.novaboard.ime.editor
 
 import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EditorPolicyTest {
+    @Test
+    fun typeNullEditorsAreDetected() {
+        assertTrue(isTypeNullEditorInputType(EditorInfo.TYPE_NULL))
+    }
+
+    @Test
+    fun regularTextEditorsAreNotTypeNull() {
+        assertFalse(isTypeNullEditorInputType(InputType.TYPE_CLASS_TEXT))
+        assertFalse(
+            isTypeNullEditorInputType(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_NORMAL,
+            ),
+        )
+        assertFalse(isTypeNullEditorInputType(InputType.TYPE_CLASS_NUMBER))
+        assertFalse(isTypeNullEditorInputType(InputType.TYPE_NULL or InputType.TYPE_CLASS_TEXT))
+    }
+
     @Test
     fun supportedConversationVariationsAreAllowed() {
         assertTrue(isConversationEditorInputType(InputType.TYPE_CLASS_TEXT))

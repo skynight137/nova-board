@@ -1,6 +1,7 @@
 package com.novaboard.ime.editor
 
 import android.text.InputType
+import android.view.inputmethod.EditorInfo
 
 /**
  * Editor variations that should receive conversation-style behavior such as
@@ -21,3 +22,11 @@ fun isConversationEditorInputType(inputType: Int): Boolean {
     return editorClass == InputType.TYPE_CLASS_TEXT &&
         variation in SUPPORTED_CONVERSATION_VARIATIONS
 }
+
+/**
+ * Type-Null Editors (inputType == TYPE_NULL, e.g. terminal emulators like
+ * Termux) ignore InputConnection text-mutation calls, so deletion must travel
+ * as key events. TYPE_NULL equals zero, so this is an equality check rather
+ * than a flag test.
+ */
+fun isTypeNullEditorInputType(inputType: Int): Boolean = inputType == EditorInfo.TYPE_NULL
