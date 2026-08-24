@@ -12,14 +12,18 @@ import com.novaboard.ime.R
 
 class ClipboardAdapter(
     private var items: List<ClipboardItem>,
-    private val onClick: (ClipboardItem) -> Unit,
+    private val onPaste: (ClipboardItem) -> Unit,
     private val onTogglePin: (ClipboardItem) -> Unit,
+    private val onDelete: (ClipboardItem) -> Unit,
+    private val onSearchWeb: (ClipboardItem) -> Unit,
+    private val onOpenMenu: (ClipboardItem) -> Unit,
 ) : RecyclerView.Adapter<ClipboardAdapter.VH>() {
 
     class VH(view: View) : RecyclerView.ViewHolder(view) {
         val text: TextView = view.findViewById(R.id.clipText)
         val image: ImageView = view.findViewById(R.id.clipImage)
         val pin: ImageButton = view.findViewById(R.id.btnPin)
+        val more: ImageButton = view.findViewById(R.id.btnMore)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -42,15 +46,16 @@ class ClipboardAdapter(
             holder.text.visibility = View.VISIBLE
             holder.text.text = item.text
         }
-        holder.pin.alpha = if (item.pinned) 1f else 0.45f
+        holder.pin.visibility = if (item.pinned) View.VISIBLE else View.GONE
         holder.pin.contentDescription =
             if (item.pinned) {
                 holder.itemView.context.getString(R.string.cd_unpin)
             } else {
                 holder.itemView.context.getString(R.string.cd_pin)
             }
-        holder.itemView.setOnClickListener { onClick(item) }
         holder.pin.setOnClickListener { onTogglePin(item) }
+        holder.itemView.setOnClickListener { onPaste(item) }
+        holder.more.setOnClickListener { onOpenMenu(item) }
     }
 
     override fun getItemCount() = items.size

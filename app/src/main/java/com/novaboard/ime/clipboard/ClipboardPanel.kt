@@ -2,6 +2,7 @@ package com.novaboard.ime.clipboard
 
 import android.content.Context
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -23,15 +24,20 @@ import com.novaboard.ime.view.KeyboardView
 /**
  * Shows clipboard history as an overlay above the keyboard (rather than a separate Activity, since
  * IME windows can't easily launch activities on top of themselves). Tapping an item pastes it via
- * [onPick]; the pin button and swipe-to-delete match the reference screenshot.
+ * [onPick]; the pinned-only pin indicator and the three-dot overflow menu (with a scrollable
+ * preview and paste/pin/unpin/search-web/delete actions) match the reference screenshot.
  */
 class ClipboardPanel(
     private val context: Context,
     private val history: ClipboardHistoryManager,
     private val onPick: (ClipboardItem) -> Unit,
+    private val onTogglePin: (ClipboardItem) -> Unit,
+    private val onDelete: (ClipboardItem) -> Unit,
+    private val onSearchWeb: (ClipboardItem) -> Unit,
     private val onClose: () -> Unit,
 ) {
     private var panel: View? = null
+    private var detailView: View? = null
     private var target: ViewGroup? = null
     private lateinit var adapter: ClipboardAdapter
     private lateinit var emptyLabel: TextView
@@ -263,12 +269,22 @@ class ClipboardPanel(
         adapter =
             ClipboardAdapter(
                 history.getItems(),
-                onClick = {
+                onPaste = {
                     onPick(it)
                 },
                 onTogglePin = {
                     history.togglePin(it.id)
                     refresh()
+                },
+                onDelete = {
+                    history.delete(it.id)
+                    refresh()
+                },
+                onSearchWeb = {
+                    onSearchWeb(it)
+                },
+                onOpenMenu = {
+                    showItemDetail(it)
                 },
             )
         recycler.adapter = adapter
@@ -388,7 +404,7 @@ class ClipboardPanel(
         searchField.setSelection(searchField.length())
     }
 
-    private fun refresh() {
+    fun refresh() {
         val list = filterClipboardItems(history.getItems(), searchQuery)
         adapter.submit(list)
         emptyLabel.text =
@@ -400,8 +416,80 @@ class ClipboardPanel(
         emptyLabel.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
     }
 
+    /**
+     * Opens a per-item detail overlay rendered inside the clipboard panel (not a PopupWindow) so it
+     * stays within the IME surface. Shows a scrollable preview plus Paste / Pin·Unpin / Search web /
+     * Delete actions.
+     */
+    private fun showItemDetail(item: ClipboardItem) {
+        val root = panel as? FrameLayout ?: return
+        dismissItemDetail()
+        val scrim =
+            FrameLayout(context).apply {
+                setBackgroundColor(0x80000000.toInt())
+                setOnClickListener { dismissItemDetail() }
+            }
+        val menu =
+            LayoutInflater.from(context).inflate(R.layout.clipboard_item_menu, null, false)
+        val preview = menu.findViewById<TextView>(R.id.menuPreview)
+        val actionPaste = menu.findViewById<TextView>(R.id.actionPaste)
+        val actionPin = menu.findViewById<TextView>(R.id.actionPin)
+        val actionSearch = menu.findViewById<TextView>(R.id.actionSearch)
+        val actionDelete = menu.findViewById<TextView>(R.id.actionDelete)
+        preview.text =
+            if (item.type == ClipType.IMAGE) {
+                context.getString(R.string.clipboard_image_content_description)
+            } else {
+                item.text
+            }
+        actionPin.setText(
+            if (item.pinned) R.string.clipboard_action_unpin else R.string.clipboard_action_pin,
+        )
+        actionSearch.visibility = if (item.type == ClipType.TEXT) View.VISIBLE else View.GONE
+        menu.setOnClickListener { /* consume taps so the scrim does not dismiss */ }
+        actionPaste.setOnClickListener {
+            dismissItemDetail()
+            onPick(item)
+        }
+        actionPin.setOnClickListener {
+            dismissItemDetail()
+            onTogglePin(item)
+        }
+        actionSearch.setOnClickListener {
+            dismissItemDetail()
+            onSearchWeb(item)
+        }
+        actionDelete.setOnClickListener {
+            dismissItemDetail()
+            onDelete(item)
+        }
+        scrim.addView(
+            menu,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ),
+        )
+        val params =
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ).apply { topMargin = dp(56) }
+        root.addView(scrim, params)
+        detailView = scrim
+    }
+
+    private fun dismissItemDetail() {
+        detailView?.let { view ->
+            (view.parent as? ViewGroup)?.removeView(view)
+        }
+        detailView = null
+    }
+
     fun dismiss() {
         history.removeOnChangedListener()
+        dismissItemDetail()
         panel?.let { view ->
             (view.parent as? ViewGroup)?.removeView(view)
         }

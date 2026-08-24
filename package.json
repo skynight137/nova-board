@@ -1,6 +1,7 @@
 {
   "name": "release-tooling",
   "private": true,
+  "scripts": {},
   "devDependencies": {
     "@cleyrop-org/semantic-release-backmerge": "^6.2.0",
     "@semantic-release/changelog": "^7.0.0",
@@ -9,7 +10,6 @@
     "@semantic-release/git": "^11.0.0",
     "@semantic-release/github": "^12.0.9",
     "@semantic-release/release-notes-generator": "^14.1.0",
-    "conventional-changelog-conventionalcommits": "^10.3.0",
     "semantic-release": "^25.0.9"
   }
 }

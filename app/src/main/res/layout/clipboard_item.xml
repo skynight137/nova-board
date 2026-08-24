@@ -35,5 +35,15 @@
         android:background="@android:color/transparent"
         android:src="@drawable/ic_pin"
         app:tint="@color/kb_toolbar_icon"
-        android:contentDescription="@string/cd_pin" />
+        android:visibility="gone"
+        android:contentDescription="@string/cd_unpin" />
+
+    <ImageButton
+        android:id="@+id/btnMore"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_more"
+        app:tint="@color/kb_toolbar_icon"
+        android:contentDescription="@string/clipboard_item_actions" />
 </LinearLayout>
