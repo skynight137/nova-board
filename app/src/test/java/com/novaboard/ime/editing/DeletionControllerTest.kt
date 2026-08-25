@@ -152,16 +152,33 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun committedQuickDeleteUsesWordCountKeyEventsWithoutProbingTheConnection() {
+    fun committedQuickDeleteDeletesThroughConnectionWhenHostHonorsSurroundingDeletes() {
+        // A normal editable honors surrounding-text deletes even for text the IME never owned,
+        // so Quick Delete erases a whole word atomically through the connection instead of
+        // streaming character-by-character key events.
         val editor = FakeEditor(initialTextBefore = "hello world ")
         val keys = KeyEventRecorder()
         val controller = DeletionController(editor, typeNull = false, ownsText = false, sendKeyDeletes = keys::send)
 
         val result = controller.quickDelete()
 
-        assertEquals(QuickDeleteResult.KeyBurst(6), result)
-        assertEquals(6, keys.codes.size)
-        assertTrue(editor.surroundingDeletes.isEmpty())
+        assertEquals(QuickDeleteResult.Deleted(6), result)
+        assertEquals(listOf(6 to 0), editor.surroundingDeletes)
+        assertEquals("hello ", editor.textBefore)
+        assertTrue(keys.codes.isEmpty())
+    }
+
+    @Test
+    fun committedQuickDeleteFallsBackToKeyBurstWhenHostIgnoresSurroundingDelete() {
+        val editor = FakeEditor(initialTextBefore = "hello world ", honorsSurroundingDeletes = false)
+        val keys = KeyEventRecorder()
+        val controller = DeletionController(editor, typeNull = false, ownsText = false, sendKeyDeletes = keys::send)
+
+        val result = controller.quickDelete()
+
+        assertEquals(QuickDeleteResult.KeyBurst(KEY_EVENT_QUICK_DELETE_BURST), result)
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, keys.codes.size)
+        assertEquals(listOf(6 to 0), editor.surroundingDeletes)
     }
 
     @Test

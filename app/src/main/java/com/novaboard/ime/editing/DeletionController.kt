@@ -78,7 +78,7 @@ class DeletionController(
 
     fun quickDelete(): QuickDeleteResult {
         if (editor == null) return QuickDeleteResult.KeyBurst(0)
-        if (typeNull || !ownsText) {
+        if (typeNull) {
             val observable = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT)
             val events =
                 if (observable == null) {
@@ -89,8 +89,12 @@ class DeletionController(
             sendKeyDeletes(events)
             return QuickDeleteResult.KeyBurst(events)
         }
+        // Non-type-null editors expose their buffer, so delete the whole word through the
+        // connection. This is atomic (one word vanishes at once) rather than a visible
+        // character-by-character key-event stream. If the host ignores the delete (or hides its
+        // buffer), the length check fails and we fall back to key events below.
         val before = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
-        val count = previousWordDeletionCount(before)
+        val count = quickDeleteCount(before)
         if (count > 0) {
             editor.deleteSurroundingText(count, 0)
             val after = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
