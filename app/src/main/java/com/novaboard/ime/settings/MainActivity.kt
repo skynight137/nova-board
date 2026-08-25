@@ -158,11 +158,6 @@ class MainActivity : AppCompatActivity() {
                         KeyboardPreferences.UNDO_AUTOCORRECT,
                     ),
                     PreferenceSpec(
-                        R.string.quick_prediction_insert,
-                        R.string.quick_prediction_insert_summary,
-                        KeyboardPreferences.QUICK_PREDICTION_INSERT,
-                    ),
-                    PreferenceSpec(
                         R.string.cursor_control,
                         R.string.cursor_control_summary,
                         KeyboardPreferences.CURSOR_CONTROL,

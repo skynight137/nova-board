@@ -14,7 +14,6 @@ private val booleanPreferenceDefaults =
         "sound_on_keypress" to false,
         "vibration_on_keypress" to false,
         "undo_autocorrect" to false,
-        "quick_prediction_insert" to false,
         "image_clipboard_history" to false,
     )
 

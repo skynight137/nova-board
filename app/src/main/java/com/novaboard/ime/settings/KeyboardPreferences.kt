@@ -18,7 +18,6 @@ object KeyboardPreferences {
     const val VIBRATION_ON_KEYPRESS = "vibration_on_keypress"
     const val EMOJI_FONT = "emoji_font"
     const val UNDO_AUTOCORRECT = "undo_autocorrect"
-    const val QUICK_PREDICTION_INSERT = "quick_prediction_insert"
     const val CLEAR_TYPING_DATA = "clear_typing_data"
     const val GESTURE_MODE = "gesture_mode"
     const val INCOGNITO_MODE = "incognito_mode"

@@ -1042,7 +1042,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 maybeAutocorrectLastChar(ic)
             }
             KeyType.SPACE -> {
-                if (currentWord.isNotEmpty() && replaceWithPrediction(ic, " ")) {
+                if (currentWord.isNotEmpty() && replaceWithAutocorrect(ic, " ")) {
                     // The replacement already includes the trailing space.
                 } else {
                     ic.commitText(" ", 1)
@@ -1057,7 +1057,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             KeyType.COMMA,
             KeyType.PERIOD -> {
                 val suffix = outputChar
-                if (currentWord.isNotEmpty() && replaceWithPrediction(ic, suffix)) {
+                if (currentWord.isNotEmpty() && replaceWithAutocorrect(ic, suffix)) {
                     // The replacement already includes punctuation.
                 } else {
                     ic.commitText(suffix, 1)
@@ -1077,19 +1077,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (::suggestion1.isInitialized) refreshSuggestions()
     }
 
-    private fun replaceWithPrediction(ic: InputConnection, suffix: String): Boolean {
-        val autocorrect = KeyboardPreferences.getBoolean(this, KeyboardPreferences.AUTOCORRECT)
-        val quickPrediction =
-            KeyboardPreferences.getBoolean(this, KeyboardPreferences.QUICK_PREDICTION_INSERT)
-        if (!autocorrect && !quickPrediction) {
+    private fun replaceWithAutocorrect(ic: InputConnection, suffix: String): Boolean {
+        if (!KeyboardPreferences.getBoolean(this, KeyboardPreferences.AUTOCORRECT)) {
             return false
         }
-        val replacement =
-            if (autocorrect) {
-                suggestionEngine.autocorrect(currentWord.toString())
-            } else {
-                suggestionEngine.suggest(currentWord.toString(), previousWord).getOrNull(1)
-            } ?: return false
+        val replacement = suggestionEngine.autocorrect(currentWord.toString()) ?: return false
         if (
             replacement.isBlank() || replacement.equals(currentWord.toString(), ignoreCase = true)
         ) {
