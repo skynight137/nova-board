@@ -84,7 +84,7 @@ class DeletionController(
                 if (observable == null) {
                     KEY_EVENT_QUICK_DELETE_BURST
                 } else {
-                    previousWordDeletionCount(observable)
+                    quickDeleteCount(observable)
                 }
             sendKeyDeletes(events)
             return QuickDeleteResult.KeyBurst(events)
