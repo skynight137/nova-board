@@ -361,11 +361,42 @@ install_opencode() {
   step "Setup Opencode"
   git clone --depth=1 --filter=blob:none -q https://github.com/affaan-m/ECC
   cd ECC
+  rm -rf skills
   npm i opencode-ai
   npm i --include=dev && npm run build:opencode && ./install.sh --profile full --target opencode
   cd ..
   rm -rf ECC
-  curl https://gist.githubusercontent.com/skynight137/8fa648abfd5f20b99235dda0b2cd663b/raw/6616c742dc68c3d7c9bf056d3393260d9805a772/opencode.json -o ~/.opencode/opencode.json
+
+  step "Linking ECC's Claude-era paths to the OpenCode home"
+  # ECC's install.sh (even with --target opencode) writes its state to ~/.claude,
+  # which is never read under OpenCode — so ECC tooling (e.g. the skill-health
+  # dashboard) comes up empty and state silently splits across two dirs. Migrate
+  # any such content into ~/.opencode and symlink ~/.claude -> ~/.opencode so
+  # ECC paths resolve to a single source of truth.
+  # Safe here because OpenCode is used exclusively; do NOT do this if Claude Code
+  # is also installed (the two would then share one state dir).
+  if [[ -L "$USER_HOME/.claude" ]]; then
+    skip "symlink ~/.claude -> $(readlink -f "$USER_HOME/.claude")"
+  else
+    if [[ -e "$USER_HOME/.claude" ]]; then
+      # Copy (no-clobber) so existing ~/.opencode data wins; then drop the
+      # now-merged ~/.claude and replace it with the symlink.
+      cp -rn "$USER_HOME/.claude/." "$USER_HOME/.opencode/" 2>/dev/null || true
+      rm -rf "$USER_HOME/.claude"
+      ok "Migrated ~/.claude -> ~/.opencode"
+    fi
+    ln -sfn "$USER_HOME/.opencode" "$USER_HOME/.claude"
+    ok "Symlinked ~/.claude -> ~/.opencode"
+  fi
+
+  # Make ECC root resolution short-circuit to the OpenCode home
+  # (resolve-ecc-root.js honours CLAUDE_PLUGIN_ROOT when set).
+  if ! grep -q "CLAUDE_PLUGIN_ROOT" "$ENV_FILE" 2>/dev/null; then
+    printf '\nexport CLAUDE_PLUGIN_ROOT="%s"\n' "$USER_HOME/.opencode" >> "$ENV_FILE"
+    ok "Exported CLAUDE_PLUGIN_ROOT in $ENV_FILE"
+  else
+    skip "CLAUDE_PLUGIN_ROOT already in $ENV_FILE"
+  fi
 }
 
 main() {

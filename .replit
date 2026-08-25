@@ -59,3 +59,7 @@ PIP_TRUSTED_HOST = "pypi.org"
 UV_PYTHON_PREFERENCE = "managed"
 UV_PYTHON_DOWNLOADS = "auto"
 UV_PROJECT_ENVIRONMENT = ".venv"
+
+[[ports]]
+localPort = 8080
+externalPort = 8080
