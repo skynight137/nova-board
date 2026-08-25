@@ -201,9 +201,6 @@ class MainActivity : AppCompatActivity() {
                 ),
             )
         }
-        findViewById<Button>(R.id.btnGestureSettings).setOnClickListener {
-            showGestureModeDialog()
-        }
         findViewById<Button>(R.id.btnIncognito).setOnClickListener {
             val enabled = !KeyboardPreferences.isIncognitoMode(this)
             KeyboardPreferences.setIncognitoMode(this, enabled)
@@ -229,7 +226,6 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
-        setSettingsRowIcon(R.id.btnGestureSettings, R.drawable.ic_typing)
         setSettingsRowIcon(R.id.btnIncognito, R.drawable.ic_privacy)
         setSettingsRowIcon(R.id.btnExportLog, R.drawable.ic_info)
         setSettingsRowIcon(R.id.btnCheckForUpdates, R.drawable.ic_info)
@@ -282,19 +278,6 @@ class MainActivity : AppCompatActivity() {
                 },
             )
         button.contentDescription = getString(R.string.incognito_summary)
-    }
-
-    private fun showGestureModeDialog() {
-        val modes = GestureMode.entries.toTypedArray()
-        val labels =
-            arrayOf(
-                getString(R.string.gesture_input_flow),
-                getString(R.string.gesture_input_gestures),
-            )
-        val selected = modes.indexOf(KeyboardPreferences.getGestureMode(this)).coerceAtLeast(0)
-        showChoicePage(R.string.gesture_input, labels, selected) { which ->
-            KeyboardPreferences.setGestureMode(this, modes[which])
-        }
     }
 
     private fun showPreferencePage(titleRes: Int, specs: List<PreferenceSpec>) {
@@ -679,7 +662,6 @@ class MainActivity : AppCompatActivity() {
                 override fun onSwitchToLetters() = Unit
                 override fun onCursorMove(direction: Int) = Unit
                 override fun onQuickDelete(): Int = 0
-                override fun onGestureWord(path: String) = Unit
 
                 override fun onEmoji() {
                     val container = root.findViewById<FrameLayout>(R.id.emojiPanelContainer)

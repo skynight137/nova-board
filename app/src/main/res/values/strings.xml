@@ -124,10 +124,6 @@
     <string name="keypress_sound_summary">Play a sound when tapping keyboard keys</string>
     <string name="keypress_vibration">Keypress vibration</string>
     <string name="keypress_vibration_summary">Vibrate briefly when tapping keyboard keys</string>
-    <string name="gesture_input">Gesture input</string>
-    <string name="gesture_input_summary">Choose key-by-key typing or gesture typing</string>
-    <string name="gesture_input_flow">Flow: type by tapping letters</string>
-    <string name="gesture_input_gestures">Gestures: swipe across letters to type words</string>
     <string name="incognito_mode">Incognito mode</string>
     <string name="incognito_on">Incognito mode is on</string>
     <string name="incognito_off">Incognito mode is off</string>

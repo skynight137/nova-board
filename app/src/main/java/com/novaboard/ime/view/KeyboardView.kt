@@ -1,6 +1,7 @@
 package com.novaboard.ime.view
 
 import com.novaboard.ime.QUICK_DELETE_KEY_SPACING_MS
+import com.novaboard.ime.QUICK_DELETE_WORD_PAUSE_MS
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -18,14 +19,12 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import com.novaboard.ime.R
-import com.novaboard.ime.gesture.recognizeGestureWord
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyRow
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.model.KeyboardPage
 import com.novaboard.ime.settings.KeyboardPreferences
-import com.novaboard.ime.settings.GestureMode
 
 /**
  * Renders the number row, QWERTY letters and the bottom row (matches sections 3-4 of the requested
@@ -57,8 +56,6 @@ constructor(
         fun onCursorMove(direction: Int)
 
         fun onQuickDelete(): Int
-
-        fun onGestureWord(path: String)
     }
 
     var listener: OnKeyListener? = null
@@ -127,12 +124,6 @@ constructor(
     private var quickDelete = true
     private var quickDeleteTriggered = false
     private var cursorDragLastX = 0f
-    private var gestureActive = false
-    private var gestureCancelled = false
-    private var gestureDistance = 0f
-    private var gestureLastX = 0f
-    private var gestureLastY = 0f
-    private val gestureLabels = mutableListOf<String>()
     private var deleteRepeatRunnable: Runnable? = null
     private var deleteRepeatTriggered = false
     private val audioManager by lazy {
@@ -213,7 +204,6 @@ constructor(
     fun cancelInteractions() {
         cancelPopup()
         cancelDeleteRepeat()
-        clearGestureState()
         pressedHit = null
         pointerHits.clear()
         primaryPointerId = MotionEvent.INVALID_POINTER_ID
@@ -300,19 +290,6 @@ constructor(
                 if (hit.key.type == KeyType.BACKSPACE) {
                     scheduleDeleteRepeat()
                 }
-                if (
-                    KeyboardPreferences.getGestureMode(context) == GestureMode.GESTURES &&
-                        hit.key.type == KeyType.CHAR &&
-                        hit.key.label.singleOrNull()?.isLetter() == true
-                ) {
-                    gestureActive = true
-                    gestureCancelled = false
-                    gestureDistance = 0f
-                    gestureLastX = event.x
-                    gestureLastY = event.y
-                    gestureLabels.clear()
-                    gestureLabels += hit.key.label
-                }
                 invalidate()
                 cursorDragLastX = event.x
                 quickDeleteTriggered = false
@@ -338,24 +315,7 @@ constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 val hit = hitAt(event.x, event.y)
-                if (gestureActive) {
-                    gestureDistance +=
-                        kotlin.math.hypot(
-                            (event.x - gestureLastX).toDouble(),
-                            (event.y - gestureLastY).toDouble(),
-                        ).toFloat()
-                    gestureLastX = event.x
-                    gestureLastY = event.y
-                    val key = hit?.key
-                    if (key?.type == KeyType.CHAR && key.label.singleOrNull()?.isLetter() == true) {
-                        gestureLabels += key.label
-                    } else {
-                        gestureCancelled = true
-                    }
-                    cancelActivePopup(primaryPointerId)
-                }
                 if (
-                    !gestureActive &&
                     quickDelete &&
                         !quickDeleteTriggered &&
                         pressedHit?.key?.type == KeyType.BACKSPACE &&
@@ -370,7 +330,6 @@ constructor(
                     cancelActivePopup(primaryPointerId)
                 }
                 if (
-                    !gestureActive &&
                     cursorControl &&
                         pressedHit?.key?.type == KeyType.SPACE &&
                         kotlin.math.abs(event.x - cursorDragLastX) >= 18
@@ -409,19 +368,6 @@ constructor(
                     pointerHits.values
                         .filter { it.key.type != KeyType.BACKSPACE }
                         .forEach { handleKeyUp(it.key) }
-                } else if (gestureActive) {
-                    val word =
-                        recognizeGestureWord(
-                            labels = gestureLabels,
-                            distance = gestureDistance,
-                            cancelled = gestureCancelled,
-                        )
-                    if (word != null) {
-                        listener?.onGestureWord(word)
-                    } else if (!gestureCancelled && gestureLabels.size == 1) {
-                        pressedHit?.let { handleKeyUp(it.key) }
-                    }
-                    clearGestureState()
                 } else if (!quickDeleteTriggered && !deleteRepeatTriggered) {
                     pressedHit?.let { handleKeyUp(it.key) }
                 }
@@ -433,7 +379,6 @@ constructor(
             MotionEvent.ACTION_CANCEL -> {
                 cancelPopup()
                 cancelDeleteRepeat()
-                clearGestureState()
                 pressedHit = null
                 pointerHits.clear()
                 primaryPointerId = MotionEvent.INVALID_POINTER_ID
@@ -441,13 +386,6 @@ constructor(
             }
         }
         return true
-    }
-
-    private fun clearGestureState() {
-        gestureActive = false
-        gestureCancelled = false
-        gestureDistance = 0f
-        gestureLabels.clear()
     }
 
     private fun scheduleDeleteRepeat() {
@@ -467,12 +405,14 @@ constructor(
                         }
                     // A key-event burst (foreign/terminal editors) is delivered at QUICK_DELETE_KEY_SPACING_MS
                     // per event; reschedule only after the whole burst has been honored so the events
-                    // don't overlap and get coalesced into a single deletion. Single-event deletes use
-                    // the steady 90ms cadence.
+                    // don't overlap and get coalesced into a single deletion. A single-unit word delete
+                    // adds a short pause so each word removed by quick-delete is perceptible.
                     val delay =
-                        if (queued > 1)
-                        (queued - 1) * QUICK_DELETE_KEY_SPACING_MS + 160L
-                    else 90L
+                        when {
+                            queued > 1 -> (queued - 1) * QUICK_DELETE_KEY_SPACING_MS + 160L
+                            queued == 1 -> 90L + QUICK_DELETE_WORD_PAUSE_MS
+                            else -> 90L
+                        }
                     longPressHandler.postDelayed(this, delay)
                 }
             }

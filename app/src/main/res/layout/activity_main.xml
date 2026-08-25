@@ -90,12 +90,6 @@
                 android:text="@string/sound_vibration" />
 
             <Button
-                android:id="@+id/btnGestureSettings"
-                style="@style/NovaBoardSettingsListRow"
-                android:layout_width="match_parent"
-                android:text="@string/gesture_input" />
-
-            <Button
                 android:id="@+id/btnIncognito"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"

@@ -46,8 +46,7 @@ These behaviors were manually confirmed in the active keyboard:
 - [✓] Multi-touch letter input
 - [✓] Per-touch key previews
 - [ ] Long-press accented characters and symbols — removed (long-press popup picker retired)
-- [~] Gesture typing is implemented with bounded recognition; broader manual
-  device coverage is still recommended
+- [ ] Gesture typing — removed (swipe-to-type retired; tap-to-type is the default)
 
 ### Editing and hardware-style controls
 
@@ -199,7 +198,7 @@ Recommended scope:
 - explain why Android shows keyboard privacy warnings
 - show enabled/active status clearly
 - add reset-to-default preferences
-- add a compact shortcut/help screen for hotkeys and gestures
+- add a compact shortcut/help screen for hotkeys
 - provide a clear privacy page describing local clipboard and voice behavior
 
 ### 4. Polish interaction feedback and responsive layout

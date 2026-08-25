@@ -172,10 +172,6 @@ class ClipboardPanel(
                             searchField.setText("")
                             return 0
                         }
-
-                        override fun onGestureWord(path: String) {
-                            handleKey(Key(KeyType.CHAR, path), path)
-                        }
                     }
                 applyPreferences()
                 setPage(

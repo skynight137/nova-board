@@ -61,9 +61,8 @@ NovaBoard/
 - Expandable tools row: the up chevron opens clipboard, hotkeys,
   voice, GIF, and the overflow (three-dot) menu above the prediction bar; the
   down chevron collapses it without hiding predictions
-- Suggestions, small grammar/autocorrect helpers, and next-word prediction
+- Suggestions and next-word prediction
 - QWERTY, number, symbol, and cursor-arrow layouts
-- Key pop-ups for accented characters and symbols on long press
 - Per-touch key previews: pressing multiple keys in parallel displays a preview
   for every pressed character instead of replacing earlier previews
 - Multi-touch letter input for pressing more than one key together
@@ -78,7 +77,6 @@ NovaBoard/
   and direct-link fallback for editors that reject rich content
 - System, light, and dark themes
 - Voice typing through Android's on-device `SpeechRecognizer`
-- Optional gesture typing across letter keys with bounded path recognition
 - Settings actions to enable NovaBoard and switch the active input method
 - Exportable diagnostic report with bounded device, app, and application-log
   information for development support
@@ -94,8 +92,11 @@ NovaBoard/
 
 - Cut/copy/paste/select-all actions are reserved for the tools-row expansion.
 - In Type-Null editors such as Termux, deletion travels as KEYCODE_DEL key
-  events. Quick delete sends a bounded burst (10 events) when the text before
-  the cursor is unobservable, so it may remove more than one word.
+  events, and Enter is sent as a KEYCODE_ENTER key event (terminals ignore
+  committed text). Quick delete removes one word at a time, splitting on spaces
+  and `/` so URLs delete segment by segment; when the editor withholds its buffer
+  it falls back to `getSurroundingText` and then a bounded DEL burst, which may
+  remove more than one word in true terminals.
 - Image clipboard paste depends on the target editor accepting Android
   `InputContentInfo`; unsupported editors show a clear message.
 - GIF insertion uses Android rich content when supported and pastes the GIF URL

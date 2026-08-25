@@ -34,8 +34,8 @@ import com.novaboard.ime.clipboard.ClipboardPanel
 import com.novaboard.ime.editing.BackspaceResult
 import com.novaboard.ime.editing.DeletingEditor
 import com.novaboard.ime.editing.DeletionController
-import com.novaboard.ime.editing.QuickDeleteResult
 import com.novaboard.ime.editing.RepeatController
+import com.novaboard.ime.editing.quickDeleteUnits
 import com.novaboard.ime.editing.RepeatToken
 import com.novaboard.ime.editing.acceptsInputSessionResult
 import com.novaboard.ime.editing.shouldResetTrackedTyping
@@ -53,6 +53,7 @@ import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
 import com.novaboard.ime.suggestion.SuggestionEngine
 import com.novaboard.ime.suggestion.shouldLearnWord
+import com.novaboard.ime.typing.TypingController
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.tools.ToolMenuItem
 import com.novaboard.ime.tools.visibleToolMenuItems
@@ -67,6 +68,9 @@ import java.util.concurrent.Executors
 
 /** Spacing used when delivering a burst of DEL key events to foreign/terminal editors. */
 internal const val QUICK_DELETE_KEY_SPACING_MS = 80L
+
+/** Extra pause inserted after each word a quick-delete removes, so word-by-word deletion is perceptible. */
+internal const val QUICK_DELETE_WORD_PAUSE_MS = 120L
 
 class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
@@ -114,15 +118,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             intervalMs = CURSOR_REPEAT_INTERVAL_MS,
         )
 
-    private val currentWord = StringBuilder()
-    private var previousWord: String? = null
+    private val typing = TypingController()
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
             if (key == KeyboardPreferences.CLEAR_TYPING_DATA) {
                 suggestionEngine.clearLearnedData()
                 preferences.edit().remove(KeyboardPreferences.CLEAR_TYPING_DATA).apply()
-                currentWord.clear()
-                previousWord = null
+                typing.reset()
                 refreshSuggestionsIfReady()
                 return@OnSharedPreferenceChangeListener
             }
@@ -251,7 +253,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 oldSelectionEnd = oldSelEnd,
                 newSelectionStart = newSelStart,
                 newSelectionEnd = newSelEnd,
-                trackedWord = currentWord.toString(),
+                trackedWord = typing.currentWord.toString(),
                 textBeforeCursor = textBeforeCursor,
             )
         ) {
@@ -261,8 +263,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun resetTypingState() {
-        currentWord.clear()
-        previousWord = null
+        typing.reset()
     }
 
     private fun resetInputSession() {
@@ -910,7 +911,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun sendDpad(code: Int) {
-        // Chevron (and gesture) cursor keys send IME-flagged DPAD key events. This is the standard
+        // Chevron cursor keys send IME-flagged DPAD key events. This is the standard
         // IME arrow-key contract: terminals and editors move the text caret on these events (Termux
         // and most code editors do), exactly like a hardware keyboard's arrow keys. Page scrolling is
         // delegated to the dedicated PGUP/PGDN hotkeys, so the chevrons stay cursor-only by design.
@@ -948,16 +949,27 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
                 override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
                     ic.deleteSurroundingText(beforeChars, afterChars)
+
+                override fun surroundingTextBeforeCursor(): String? {
+                    // getSurroundingText exposes the editable context even when getTextBeforeCursor
+                    // is withheld (common in webviews), so quick-delete can still find word boundaries.
+                    val st = ic.getSurroundingText(SURROUNDING_TEXT_LIMIT, 0, 0) ?: return null
+                    val text = st.text ?: return null
+                    val sel = st.selectionStart
+                    if (sel < 0 || sel > text.length) return text.toString()
+                    return text.subSequence(0, sel).toString()
+                }
             }
         return DeletionController(
             editor,
             typeNullEditorActive(),
-            currentWord.isNotEmpty(),
+            typing.currentWord.isNotEmpty(),
             ::sendKeyDeletes,
         )
     }
 
     private companion object {
+        const val SURROUNDING_TEXT_LIMIT = 128
         const val CURSOR_REPEAT_INITIAL_DELAY_MS = 350L
         const val CURSOR_REPEAT_INTERVAL_MS = 70L
         const val SUGGESTION_REFRESH_DELAY_MS = 40L
@@ -978,8 +990,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun refreshSuggestions() {
-        val typed = currentWord.toString()
-        val list = suggestionEngine.suggest(typed, previousWord)
+        val typed = typing.currentWord.toString()
+        val list = suggestionEngine.suggest(typed, typing.previousWord)
         val views = listOf(suggestion1, suggestion2, suggestion3)
         views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
     }
@@ -992,13 +1004,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun pickSuggestion(word: String) {
         if (word.isEmpty()) return
         val ic = currentInputConnection ?: return
-        if (currentWord.isNotEmpty()) {
-            ic.deleteSurroundingText(currentWord.length, 0)
+        val deleteCount = typing.currentWord.length
+        typing.advanceTo(word)
+        if (deleteCount > 0) {
+            ic.deleteSurroundingText(deleteCount, 0)
         }
         ic.commitText("$word ", 1)
         learnWordIfAllowed(word)
-        previousWord = word
-        currentWord.clear()
         refreshSuggestions()
     }
 
@@ -1020,26 +1032,24 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         when (key.type) {
             KeyType.CHAR -> {
                 ic.commitText(outputChar, 1)
-                currentWord.append(outputChar)
+                typing.append(outputChar)
             }
             KeyType.SPACE -> {
                 ic.commitText(" ", 1)
-                if (currentWord.isNotEmpty()) {
-                    learnWordIfAllowed(currentWord.toString())
-                    previousWord = currentWord.toString()
+                if (typing.currentWord.isNotEmpty()) {
+                    learnWordIfAllowed(typing.currentWord.toString())
                 }
-                currentWord.clear()
+                typing.consumeCurrentWord()
                 scheduleSuggestionsRefresh()
             }
             KeyType.COMMA,
             KeyType.PERIOD -> {
                 val suffix = outputChar
                 ic.commitText(suffix, 1)
-                if (currentWord.isNotEmpty()) {
-                    learnWordIfAllowed(currentWord.toString())
-                    previousWord = currentWord.toString()
-                    currentWord.clear()
+                if (typing.currentWord.isNotEmpty()) {
+                    learnWordIfAllowed(typing.currentWord.toString())
                 }
+                typing.consumeCurrentWord()
             }
             else -> Unit
         }
@@ -1071,20 +1081,19 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             return
         }
         val result = controller.backspace()
-        when (result) {
-            is BackspaceResult.Deleted ->
-                repeat(result.utf16Units.coerceAtMost(currentWord.length)) {
-                    currentWord.deleteCharAt(currentWord.length - 1)
-                }
-            BackspaceResult.KeyDeleted -> currentWord.clear()
-            BackspaceResult.Idle -> Unit
-        }
+        typing.applyBackspace(result)
         scheduleSuggestionsRefresh()
     }
 
     override fun onEnter() {
         if (clipboardPanel?.handleEnter() == true) return
         val ic = currentInputConnection ?: return
+        if (typeNullEditorActive()) {
+            // Terminals (Termux, etc.) honor IME-flagged ENTER key events, not committed text:
+            // commitText("\n") is ignored there, so the prompt's "press Enter" never fires.
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+            return
+        }
         val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
         if (
             action != null &&
@@ -1126,28 +1135,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onQuickDelete(): Int {
         val controller = deletionController() ?: return 0
-        val removedUnits =
-            when (val result = controller.quickDelete()) {
-                is QuickDeleteResult.Deleted -> 1
-                is QuickDeleteResult.KeyBurst -> result.events
-            }
+        val removedUnits = quickDeleteUnits(controller.quickDelete())
         if (removedUnits > 0) {
-            currentWord.clear()
+            typing.currentWord.clear()
             scheduleSuggestionsRefresh()
         }
         return removedUnits
-    }
-
-    override fun onGestureWord(path: String) {
-        val ic = currentInputConnection ?: return
-        val word =
-            suggestionEngine.suggest(path, previousWord).firstOrNull()?.takeIf { it.isNotBlank() }
-                ?: path
-        ic.commitText("$word ", 1)
-        learnWordIfAllowed(word)
-        previousWord = word
-        currentWord.clear()
-        refreshSuggestionsIfReady()
     }
 
     // ---- voice typing ----

@@ -122,10 +122,6 @@ class GifPanel(
                             search.setText("")
                             return 0
                         }
-
-                        override fun onGestureWord(path: String) {
-                            search.append(path)
-                        }
                     }
                 applyPreferences()
                 setPage(

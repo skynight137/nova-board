@@ -15,7 +15,6 @@ object KeyboardPreferences {
     const val VIBRATION_ON_KEYPRESS = "vibration_on_keypress"
     const val EMOJI_FONT = "emoji_font"
     const val CLEAR_TYPING_DATA = "clear_typing_data"
-    const val GESTURE_MODE = "gesture_mode"
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
     const val KEYBOARD_HEIGHT_SCALE = "keyboard_height_scale"
@@ -57,19 +56,6 @@ object KeyboardPreferences {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(EMOJI_FONT, normalizeEmojiFont(value))
-            .apply()
-    }
-
-    fun getGestureMode(context: Context): GestureMode =
-        GestureMode.fromStored(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(GESTURE_MODE, GestureMode.FLOW.storedValue),
-        )
-
-    fun setGestureMode(context: Context, mode: GestureMode) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(GESTURE_MODE, mode.storedValue)
             .apply()
     }
 
