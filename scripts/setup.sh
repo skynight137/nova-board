@@ -360,8 +360,8 @@ EOF
 install_opencode() {
   step "Setup Opencode"
   git clone --depth=1 --filter=blob:none -q https://github.com/affaan-m/ECC
-  cd ECC
-  rm -rf skills
+  cd ECC  
+  # rm -rf skills
   npm i opencode-ai
   npm i --include=dev && npm run build:opencode && ./install.sh --profile full --target opencode
   cd ..
