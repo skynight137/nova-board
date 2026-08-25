@@ -19,8 +19,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.ExtractedText
-import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import android.widget.GridLayout
@@ -913,94 +911,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun sendDpad(code: Int) {
-        // Chevron (and gesture) cursor keys move the text caret only — they must never page-scroll.
-        // Some editors consume DPAD key events as view scrolling instead of caret movement, so we
-        // compute the new caret offset from the extracted text and call setSelection directly. When
-        // the buffer can't be read we fall back to a flagged DPAD key event.
-        moveCursor(code)
-    }
-
-    private fun moveCursor(code: Int) {
-        val ic = currentInputConnection ?: return
-        val et =
-            ic.getExtractedText(
-                ExtractedTextRequest().apply {
-                    hintMaxChars = 8192
-                    hintMaxLines = 256
-                },
-                0,
-            )
-        val text = et?.text
-        if (et == null || text == null) {
-            sendDownUpKeyEvents(code)
-            return
-        }
-        val pos = (if (et.selectionStart >= 0) et.selectionStart else text.length) - et.startOffset
-        if (pos < 0 || pos > text.length) {
-            sendDownUpKeyEvents(code)
-            return
-        }
-        val target =
-            when (code) {
-                KeyEvent.KEYCODE_DPAD_LEFT ->
-                    (pos - previousCodePointLength(text, pos)).coerceAtLeast(0)
-                KeyEvent.KEYCODE_DPAD_RIGHT ->
-                    (pos + nextCodePointLength(text, pos)).coerceAtMost(text.length)
-                KeyEvent.KEYCODE_DPAD_UP -> verticalCursorOffset(text, et, pos, -1)
-                KeyEvent.KEYCODE_DPAD_DOWN -> verticalCursorOffset(text, et, pos, 1)
-                else -> return
-            }
-        val targetAbs = target + et.startOffset
-        if (!ic.setSelection(targetAbs, targetAbs)) {
-            sendDownUpKeyEvents(code)
-        }
-    }
-
-    private fun previousCodePointLength(text: CharSequence, pos: Int): Int =
-        if (pos <= 0) 0 else Character.charCount(Character.codePointBefore(text, pos))
-
-    private fun nextCodePointLength(text: CharSequence, pos: Int): Int =
-        if (pos >= text.length) 0 else Character.charCount(Character.codePointAt(text, pos))
-
-    /**
-     * Returns the local offset of the caret on the previous (`dir` < 0) or next (`dir` > 0) line,
-     * preserving the current column (clamped to the target line length). Returns [pos] unchanged
-     * when already on the first/last document line.
-     */
-    private fun verticalCursorOffset(
-        text: CharSequence,
-        et: ExtractedText,
-        pos: Int,
-        dir: Int,
-    ): Int {
-        var lineStart = pos
-        while (lineStart > 0 && text[lineStart - 1] != '\n') lineStart--
-        var lineEnd = pos
-        while (lineEnd < text.length && text[lineEnd] != '\n') lineEnd++
-        val col = pos - lineStart
-        return if (dir < 0) {
-            if (lineStart == 0 && et.partialStartOffset == -1) {
-                pos
-            } else {
-                val prevLineEnd = lineStart - 1
-                var prevLineStart = 0
-                var i = prevLineEnd
-                while (i > 0 && text[i - 1] != '\n') i--
-                prevLineStart = i
-                prevLineStart + if (col < prevLineEnd - prevLineStart) col else prevLineEnd - prevLineStart
-            }
-        } else {
-            if (lineEnd == text.length && et.partialEndOffset == -1) {
-                pos
-            } else {
-                val nextLineStart = lineEnd + 1
-                var nextLineEnd = text.length
-                var i = nextLineStart
-                while (i < text.length && text[i] != '\n') i++
-                nextLineEnd = i
-                nextLineStart + if (col < nextLineEnd - nextLineStart) col else nextLineEnd - nextLineStart
-            }
-        }
+        // Chevron (and gesture) cursor keys send IME-flagged DPAD key events. This is the standard
+        // IME arrow-key contract: terminals and editors move the text caret on these events (Termux
+        // and most code editors do), exactly like a hardware keyboard's arrow keys. Page scrolling is
+        // delegated to the dedicated PGUP/PGDN hotkeys, so the chevrons stay cursor-only by design.
+        // Raw ic.sendKeyEvent is NOT used here: foreign editors / terminal emulators ignore unflagged
+        // IME-sent keys, matching the Backspace and DEL key handling.
+        sendDownUpKeyEvents(code)
     }
 
     private fun typeNullEditorActive(): Boolean =
