@@ -911,9 +911,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun sendDpad(code: Int) {
-        val ic = currentInputConnection ?: return
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        // Route cursor navigation through the IME-flagged channel rather than raw ic.sendKeyEvent,
+        // so DPAD/arrow moves are honored by editors that ignore unflagged IME-sent keys (notably
+        // terminal emulators and foreign/foreign-origin text), matching the Backspace and DEL keys.
+        sendDownUpKeyEvents(code)
     }
 
     private fun typeNullEditorActive(): Boolean =
