@@ -41,7 +41,6 @@ import com.novaboard.ime.editing.acceptsInputSessionResult
 import com.novaboard.ime.editing.shouldResetTrackedTyping
 import com.novaboard.ime.editor.isConversationEditorInputType
 import com.novaboard.ime.editor.isTypeNullEditorInputType
-import com.novaboard.ime.emoji.EmojiData
 import com.novaboard.ime.emoji.EmojiPanel
 import com.novaboard.ime.gif.GifItem
 import com.novaboard.ime.gif.GifPanel
@@ -980,15 +979,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun refreshSuggestions() {
         val typed = currentWord.toString()
-        val list =
-            if (
-                KeyboardPreferences.getBoolean(this, KeyboardPreferences.EMOJI_PREDICTIONS) &&
-                    typed.startsWith(":")
-            ) {
-                emojiSuggestions(typed.removePrefix(":"))
-            } else {
-                suggestionEngine.suggest(typed, previousWord)
-            }
+        val list = suggestionEngine.suggest(typed, previousWord)
         val views = listOf(suggestion1, suggestion2, suggestion3)
         views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
     }
@@ -996,18 +987,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun scheduleSuggestionsRefresh() {
         suggestionRefreshHandler.removeCallbacks(suggestionRefreshRunnable)
         suggestionRefreshHandler.postDelayed(suggestionRefreshRunnable, SUGGESTION_REFRESH_DELAY_MS)
-    }
-
-    private fun emojiSuggestions(query: String): List<String> {
-        val matches =
-            when {
-                "heart" in query -> listOf("❤️", "💖", "💙")
-                "fire" in query -> listOf("🔥", "✨", "💯")
-                "smile" in query -> listOf("😀", "😄", "😊")
-                "thumb" in query -> listOf("👍", "👏", "🙌")
-                else -> EmojiData.all
-            }
-        return matches.take(3)
     }
 
     private fun pickSuggestion(word: String) {
@@ -1105,13 +1084,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onEnter() {
         if (clipboardPanel?.handleEnter() == true) return
-        if (
-            KeyboardPreferences.getBoolean(this, KeyboardPreferences.EMOJI_ON_ENTER) &&
-                isConversationEditor(currentInputEditorInfo)
-        ) {
-            onEmoji()
-            return
-        }
         val ic = currentInputConnection ?: return
         val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
         if (

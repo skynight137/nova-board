@@ -104,9 +104,7 @@
     <string name="quick_delete">Quick delete</string>
     <string name="clear_typing_data">Clear typing data</string>
     <string name="typing_data_cleared">Typing data cleared</string>
-    <string name="emoji_predictions">Emoji predictions</string>
     <string name="dedicated_emoji_key">Dedicated emoji key</string>
-    <string name="emoji_on_enter">Emoji access on enter</string>
     <string name="number_row_summary">Always show a number row at the top of the keyboard</string>
     <string name="arrow_keys_summary">Show arrow keys on the keyboard</string>
     <string name="key_popups_summary">Show a pop-up when tapping a key</string>
@@ -118,9 +116,7 @@
     <string name="delete">Delete</string>
     <string name="cursor_control_summary">Tap and hold the spacebar to move the cursor</string>
     <string name="quick_delete_summary">Slide from the delete key to delete the previous word</string>
-    <string name="emoji_predictions_summary">Emoji will be suggested on the prediction bar</string>
     <string name="dedicated_emoji_key_summary">Show a dedicated emoji key on the keyboard</string>
-    <string name="emoji_on_enter_summary">Replace the enter key with the emoji key in chat apps</string>
     <string name="emoji_font">Emoji font</string>
     <string name="system_emoji">Default system emoji typeface</string>
     <string name="sans_serif_emoji">Sans-serif emoji typeface</string>

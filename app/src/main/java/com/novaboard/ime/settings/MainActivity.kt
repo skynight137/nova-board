@@ -165,19 +165,9 @@ class MainActivity : AppCompatActivity() {
                 R.string.emoji,
                 listOf(
                     PreferenceSpec(
-                        R.string.emoji_predictions,
-                        R.string.emoji_predictions_summary,
-                        KeyboardPreferences.EMOJI_PREDICTIONS,
-                    ),
-                    PreferenceSpec(
                         R.string.dedicated_emoji_key,
                         R.string.dedicated_emoji_key_summary,
                         KeyboardPreferences.DEDICATED_EMOJI_KEY,
-                    ),
-                    PreferenceSpec(
-                        R.string.emoji_on_enter,
-                        R.string.emoji_on_enter_summary,
-                        KeyboardPreferences.EMOJI_ON_ENTER,
                     ),
                 ),
             )
