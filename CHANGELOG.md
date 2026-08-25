@@ -1,3 +1,30 @@
+# [1.2.0](https://github.com/skynight137/nova-board/compare/v1.1.0...v1.2.0) (2026-08-25)
+
+
+### Bug Fixes
+
+* **ime:** address code-review findings in the delete/backspace path ([45584be](https://github.com/skynight137/nova-board/commit/45584be35f99cb79e53de3d9dc4931b5245125cf))
+* **ime:** chevron moves caret only; add Page Up/Down hotkeys ([c10796e](https://github.com/skynight137/nova-board/commit/c10796e285359774dc43c2a8f1265ea5f4a23e27))
+* **ime:** chevron sends IME-flagged DPAD key events for cursor ([f39a9aa](https://github.com/skynight137/nova-board/commit/f39a9aac43aa0736a92217e595c2e713e06e2be3))
+* **ime:** decouple accented-character popups from long-press symbols ([d3a9e0c](https://github.com/skynight137/nova-board/commit/d3a9e0cbd5b1a566c4c5f0f38620b149d86c7a2d))
+* **ime:** delete foreign text via key events and unify hotkey DEL ([8c53a28](https://github.com/skynight137/nova-board/commit/8c53a28323b7b6c38daca414c5ee60df336430d5))
+* **ime:** delete whole words atomically on Quick Delete in normal fields ([25826ea](https://github.com/skynight137/nova-board/commit/25826ea08f0f6464e589a328f0ade0438d12ae33))
+* **ime:** insert trailing space after gesture-typed words ([e0d3ccb](https://github.com/skynight137/nova-board/commit/e0d3ccb8158f1c625466b55e08fbdf4676d3443b))
+* **ime:** keep backspace repeat alive during hold; faster quick-delete ([e41e134](https://github.com/skynight137/nova-board/commit/e41e134017df1021f263e3acb281c03819c9c879))
+* **ime:** keep quick-delete deleting words at whitespace boundaries ([87b96b3](https://github.com/skynight137/nova-board/commit/87b96b33e2009136e5ac16991d18f70f26b02630))
+* **ime:** make long-press pop-ups selectable and consolidate the toggle ([94d77b0](https://github.com/skynight137/nova-board/commit/94d77b0aa4e9d2dcf6e7f101590ba232b3b8a289))
+* **ime:** make long-press quick-delete reliable in terminal emulators ([8574750](https://github.com/skynight137/nova-board/commit/85747508a3863626f1d4994289850f7f70afcff2))
+* **ime:** make quick-delete and Enter work in terminals and webviews ([2cfa825](https://github.com/skynight137/nova-board/commit/2cfa825c63d7c723945cbd1dc18406d6b3ec00b0))
+* **ime:** route DPAD cursor navigation through IME-flagged channel ([d268189](https://github.com/skynight137/nova-board/commit/d2681892939a5d1fc93ff1ac06145d5bdb365ccd))
+* **ime:** space quick-delete key events so terminals honor the burst ([bd1bab2](https://github.com/skynight137/nova-board/commit/bd1bab272931ff94097a50206d9809fa9a60485c))
+* **typing:** broaden auto-capitalize and preserve trailing space on undo ([f9a5483](https://github.com/skynight137/nova-board/commit/f9a5483a6dd5247109064f778646d2d66995acb8))
+* **typing:** stop learning the misspelling after autocorrect ([4b6c57c](https://github.com/skynight137/nova-board/commit/4b6c57c61d4ab8e052e9fe60718a459c7dfbde38))
+
+
+### Features
+
+* **settings:** add Clipboard page; drop dead PreferenceSpec default ([3f663e5](https://github.com/skynight137/nova-board/commit/3f663e5deaf40391113a4c3932ec3cdaa1d68f50))
+
 # [1.1.0](https://github.com/skynight137/nova-board/compare/v1.0.0...v1.1.0) (2026-08-24)
 
 
