@@ -63,3 +63,7 @@ UV_PROJECT_ENVIRONMENT = ".venv"
 [[ports]]
 localPort = 8080
 externalPort = 8080
+
+[[ports]]
+localPort = 8091
+externalPort = 80
