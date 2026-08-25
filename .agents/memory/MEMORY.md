@@ -1,34 +1,15 @@
-- [Patch-added file endings](patch-file-newline.md) — verify terminal newlines because newly added Kotlin files can fail Spotless after compiling.
-- [Gradle verification settings](gradle-verification-resource-pressure.md) — normal commands rely on gradle.properties; use bounded retries only after daemon-loss evidence.
-- [Workflow entrypoint names](workflow-entrypoint-names.md) — keep renamed workflow targets and documented compatibility commands synchronized.
-- [Diagnostic metadata boundary](debug-log-metadata.md) — Android platform stubs can be null in JVM tests; normalize bounded fields and redact manifest URL credentials before export.
-- [Release notes preset compatibility](release-notes-preset-compatibility.md) — use the bundled notes-generator default; the explicit conventionalcommits preset can drop all commit groups.
-- [Release fixture parsing](release-fixture-parsing.md) — keep synthetic Gradle project names at column 1 because release preparation parses exact settings lines.
-- [Strict JSON import fields](strict-json-import-fields.md) — reject malformed present values; optional JSON helpers must not silently replace them with defaults.
-- [Android instrumentation service seams](android-instrumentation-service-seams.md) — use package-visible state seams; framework lifecycle callbacks may be protected.
-- [Overlay state boundary](overlay-state-boundary.md) — service gesture state is authoritative; marker count can be zero for a runnable loaded setup.
-- [Tools overlay touch boundary](tools-overlay-touch-boundary.md) — modal IME tool panels must consume the full surface so taps cannot reach the hidden keyboard.
-- [History rewrite safety](history-rewrite.md) — preview and verify full-history message rewrites; filter-branch uses HEAD to include the root commit.
-- [IME theme compatibility](ime-theme-compatibility.md) — avoid unresolved theme attributes in native keyboard button styles.
-- [Keyboard hit testing](keyboard-hit-testing.md) — retain the active key through small pointer jitter so taps are not dropped on ACTION_UP.
-- [IME overlay host](ime-overlay-host.md) — host clipboard and tool panels inside the input view instead of positioning PopupWindows from IME anchors.
-- [IME session state](ime-session-state.md) — scope editor mutations and asynchronous callbacks to the active input session.
-- [Durable clipboard storage](durable-clipboard-storage.md) — copy image bytes privately and expose them through the app-owned content provider, migrating legacy URIs on load.
-- [Image clipboard retention](translation-and-image-clipboard-direction.md) — image retention is opt-in and disabled by default; translation UI is not part of the product.
-- [Spotless baseline](spotless-baseline.md) — repository-wide formatting currently has unrelated pre-existing Kotlin violations; avoid broad formatter churn.
-- [Symbol layout switcher alignment](symbol-layout-switcher-alignment.md) — primary and secondary symbol switchers share a row based on the number-row preference.
-- [Clipboard item overflow menu](clipboard-item-overflow.md) — clipboard rows show a pin indicator only when pinned and a three-dot menu with a scrollable preview and paste/pin/unpin/search-web/delete actions.
-- [Clipboard search input](clipboard-search-input.md) — the clipboard overlay needs an embedded NovaBoard keyboard because the app is already the active IME.
-- [System emoji menu](system-emoji-menu.md) — keep emoji selection minimal and rendered with the device’s system emoji fallback.
-- [Settings theme surfaces](settings-theme-surfaces.md) — Material dialogs need explicit NovaBoard surface and text roles in light and dark themes.
-- [Settings switch styling](native-settings-switches.md) — settings preferences use the approved compact custom switch with animated outlined states.
-- [PR release secret boundary](pr-release-secret-boundary.md) — PR validation must never expose signing or publication credentials to PR-controlled code.
-- [APK certificate formatting](apk-certificate-formatting.md) — normalize colon-separated and unseparated SHA-256 output before comparing release identities.
-- [Android certificate verification](android-certificate-verification.md) — retain the release fingerprint check because manual GitHub installation does not replace Android signing identity verification.
-- [IME theme and cursor controls](ime-theme-and-cursor-controls.md) — AppCompat night mode needs an explicit IME context, and arrow touch-up must not resend the initial move.
-- [Unicode backspace](unicode-backspace.md) — backspace counts UTF-16 units for the previous Unicode code point so emoji surrogate pairs are removed together.
-- [GIF share cache lifecycle](gif-share-cache-lifecycle.md) — retain active content-provider files until their handoff retention window expires.
-- [SDK package verification](sdk-package-verification.md) — sdkmanager package IDs can differ from compileSdk labels; verify catalog names and never suppress install failures.
-- [Skills repository aliases](skills-repository-aliases.md) — validate shorthand skill names against real GitHub repositories before passing them to the skills CLI.
-- [Scope-matched verification](scope-matched-verification.md) — validate only the toolchain affected by a change; Bash/config edits do not require unrelated Gradle builds.
-- [RN track retirement](rn-track-retirement.md) — the React Native direction is fully retired (preview, design tokens, bridge seam, docs); NovaBoard develops UI in Kotlin directly.
+# Memory index
+
+Long-term memory of NovaBoard codebase knowledge, consolidated into domain files. Workflow/setup rules live in the root `AGENTS.md` instead.
+
+- [Keyboard input and session state](keyboard-input.md) — hit-testing jitter tolerance, popup clamping, UTF-16-aware backspace, session boundaries.
+- [IME overlay and tools panels](ime-overlay-tools.md) — in-view overlay host rule (no PopupWindow), full-surface touch boundary for modal panels.
+- [Clipboard and GIF sharing](clipboard-and-gif.md) — opt-in image retention, durable app-owned storage, item menu UI, embedded search keyboard, GIF link fallback in unreliable editors, handoff-safe cache pruning.
+- [Theme and settings UI](theme-settings-ui.md) — configuration-bound IME theming, style-attribute crashes on some Android 12 IMEs, touch-down-only cursor dispatch, dialog/switch/emoji/symbol-layout conventions.
+- [Release pipeline and CI security](release-ci-security.md) — PR secret boundary, signing fingerprint verification, fingerprint formatting normalization, fixture parsing contract.
+- [Data import and diagnostic contracts](data-contracts.md) — strict JSON import validation, org.json test runtime wiring, bounded/redacted diagnostic metadata.
+
+## Conventions
+
+- One topic per file; merge related facts instead of creating near-duplicates.
+- Codebase facts only here — tooling/workflow rules belong in `AGENTS.md`.

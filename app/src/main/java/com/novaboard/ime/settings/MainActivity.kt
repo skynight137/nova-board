@@ -126,43 +126,16 @@ class MainActivity : AppCompatActivity() {
                         R.string.number_row,
                         R.string.number_row_summary,
                         KeyboardPreferences.SHOW_NUMBER_ROW,
-                        true,
                     ),
                     PreferenceSpec(
                         R.string.arrow_keys,
                         R.string.arrow_keys_summary,
                         KeyboardPreferences.SHOW_ARROW_KEYS,
-                        true,
-                    ),
-                    PreferenceSpec(
-                        R.string.long_press_symbols,
-                        R.string.long_press_symbols_summary,
-                        KeyboardPreferences.LONG_PRESS_SYMBOLS,
-                        true,
-                    ),
-                    PreferenceSpec(
-                        R.string.accented_characters,
-                        R.string.accented_characters_summary,
-                        KeyboardPreferences.ACCENTED_CHARACTERS,
-                        true,
                     ),
                     PreferenceSpec(
                         R.string.key_popups,
                         R.string.key_popups_summary,
                         KeyboardPreferences.KEY_POPUPS,
-                        true,
-                    ),
-                    PreferenceSpec(
-                        R.string.large_key_text,
-                        R.string.large_key_text_summary,
-                        KeyboardPreferences.LARGE_KEY_TEXT,
-                        false,
-                    ),
-                    PreferenceSpec(
-                        R.string.image_clipboard_history,
-                        R.string.image_clipboard_history_summary,
-                        KeyboardPreferences.IMAGE_CLIPBOARD_HISTORY,
-                        false,
                     ),
                 ),
             )
@@ -175,52 +148,14 @@ class MainActivity : AppCompatActivity() {
                 R.string.typing,
                 listOf(
                     PreferenceSpec(
-                        R.string.autocorrect,
-                        R.string.autocorrect_summary,
-                        KeyboardPreferences.AUTOCORRECT,
-                        false,
-                    ),
-                    PreferenceSpec(
-                        R.string.undo_autocorrect,
-                        R.string.undo_autocorrect_summary,
-                        KeyboardPreferences.UNDO_AUTOCORRECT,
-                        false,
-                    ),
-                    PreferenceSpec(
-                        R.string.quick_prediction_insert,
-                        R.string.quick_prediction_insert_summary,
-                        KeyboardPreferences.QUICK_PREDICTION_INSERT,
-                        false,
-                    ),
-                    PreferenceSpec(
-                        R.string.quick_period,
-                        R.string.quick_period_summary,
-                        KeyboardPreferences.QUICK_PERIOD,
-                        true,
-                    ),
-                    PreferenceSpec(
-                        R.string.auto_capitalize,
-                        R.string.auto_capitalize_summary,
-                        KeyboardPreferences.AUTO_CAPITALIZE,
-                        true,
-                    ),
-                    PreferenceSpec(
-                        R.string.auto_space,
-                        R.string.auto_space_summary,
-                        KeyboardPreferences.AUTO_SPACE,
-                        false,
-                    ),
-                    PreferenceSpec(
                         R.string.cursor_control,
                         R.string.cursor_control_summary,
                         KeyboardPreferences.CURSOR_CONTROL,
-                        true,
                     ),
                     PreferenceSpec(
                         R.string.quick_delete,
                         R.string.quick_delete_summary,
                         KeyboardPreferences.QUICK_DELETE,
-                        true,
                     ),
                 ),
             )
@@ -230,22 +165,21 @@ class MainActivity : AppCompatActivity() {
                 R.string.emoji,
                 listOf(
                     PreferenceSpec(
-                        R.string.emoji_predictions,
-                        R.string.emoji_predictions_summary,
-                        KeyboardPreferences.EMOJI_PREDICTIONS,
-                        true,
-                    ),
-                    PreferenceSpec(
                         R.string.dedicated_emoji_key,
                         R.string.dedicated_emoji_key_summary,
                         KeyboardPreferences.DEDICATED_EMOJI_KEY,
-                        true,
                     ),
+                ),
+            )
+        }
+        findViewById<Button>(R.id.btnClipboardSettings).setOnClickListener {
+            showPreferencePage(
+                R.string.clipboard,
+                listOf(
                     PreferenceSpec(
-                        R.string.emoji_on_enter,
-                        R.string.emoji_on_enter_summary,
-                        KeyboardPreferences.EMOJI_ON_ENTER,
-                        false,
+                        R.string.image_clipboard_history,
+                        R.string.image_clipboard_history_summary,
+                        KeyboardPreferences.IMAGE_CLIPBOARD_HISTORY,
                     ),
                 ),
             )
@@ -258,19 +192,14 @@ class MainActivity : AppCompatActivity() {
                         R.string.keypress_sound,
                         R.string.keypress_sound_summary,
                         KeyboardPreferences.SOUND_ON_KEYPRESS,
-                        false,
                     ),
                     PreferenceSpec(
                         R.string.keypress_vibration,
                         R.string.keypress_vibration_summary,
                         KeyboardPreferences.VIBRATION_ON_KEYPRESS,
-                        false,
                     ),
                 ),
             )
-        }
-        findViewById<Button>(R.id.btnGestureSettings).setOnClickListener {
-            showGestureModeDialog()
         }
         findViewById<Button>(R.id.btnIncognito).setOnClickListener {
             val enabled = !KeyboardPreferences.isIncognitoMode(this)
@@ -295,8 +224,8 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnLayoutSettings, R.drawable.ic_keyboard)
         setSettingsRowIcon(R.id.btnTypingSettings, R.drawable.ic_typing)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
+        setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
-        setSettingsRowIcon(R.id.btnGestureSettings, R.drawable.ic_typing)
         setSettingsRowIcon(R.id.btnIncognito, R.drawable.ic_privacy)
         setSettingsRowIcon(R.id.btnExportLog, R.drawable.ic_info)
         setSettingsRowIcon(R.id.btnCheckForUpdates, R.drawable.ic_info)
@@ -351,19 +280,6 @@ class MainActivity : AppCompatActivity() {
         button.contentDescription = getString(R.string.incognito_summary)
     }
 
-    private fun showGestureModeDialog() {
-        val modes = GestureMode.entries.toTypedArray()
-        val labels =
-            arrayOf(
-                getString(R.string.gesture_input_flow),
-                getString(R.string.gesture_input_gestures),
-            )
-        val selected = modes.indexOf(KeyboardPreferences.getGestureMode(this)).coerceAtLeast(0)
-        showChoicePage(R.string.gesture_input, labels, selected) { which ->
-            KeyboardPreferences.setGestureMode(this, modes[which])
-        }
-    }
-
     private fun showPreferencePage(titleRes: Int, specs: List<PreferenceSpec>) {
         val content =
             LinearLayout(this).apply {
@@ -410,45 +326,6 @@ class MainActivity : AppCompatActivity() {
             content.addView(row)
         }
         if (titleRes == R.string.layout_keys) {
-            val durationLabel =
-                TextView(this).apply {
-                    text =
-                        getString(
-                            R.string.long_press_duration_value,
-                            KeyboardPreferences.getLongPressDuration(this@MainActivity),
-                        )
-                    setPadding(0, 18, 0, 4)
-                }
-            content.addView(durationLabel)
-            content.addView(
-                SeekBar(this).apply {
-                    max = 600
-                    progress = KeyboardPreferences.getLongPressDuration(this@MainActivity) - 200
-                    setOnSeekBarChangeListener(
-                        object : SeekBar.OnSeekBarChangeListener {
-                            override fun onProgressChanged(
-                                seekBar: SeekBar?,
-                                progress: Int,
-                                fromUser: Boolean,
-                            ) {
-                                KeyboardPreferences.setLongPressDuration(
-                                    this@MainActivity,
-                                    progress + 200,
-                                )
-                                durationLabel.text =
-                                    getString(
-                                        R.string.long_press_duration_value,
-                                        progress + 200,
-                                    )
-                            }
-
-                            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-
-                            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-                        }
-                    )
-                }
-            )
             val heightLabel =
                 TextView(this).apply {
                     text =
@@ -784,8 +661,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onSwitchToSymbols() = Unit
                 override fun onSwitchToLetters() = Unit
                 override fun onCursorMove(direction: Int) = Unit
-                override fun onQuickDelete() = Unit
-                override fun onGestureWord(path: String) = Unit
+                override fun onQuickDelete(): Int = 0
 
                 override fun onEmoji() {
                     val container = root.findViewById<FrameLayout>(R.id.emojiPanelContainer)
@@ -918,6 +794,5 @@ class MainActivity : AppCompatActivity() {
         val titleRes: Int,
         val summaryRes: Int,
         val key: String,
-        val default: Boolean,
     )
 }

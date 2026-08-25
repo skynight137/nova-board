@@ -1,118 +1,245 @@
 package com.novaboard.ime.editing
 
-import android.view.KeyEvent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private class FakeEditor(
+    var text: String,
+) : DeletingEditor {
+    override fun textBeforeCursor(maxChars: Int): String? = text.takeLast(maxChars)
+
+    override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean {
+        if (beforeChars > text.length) return false
+        text = text.substring(0, text.length - beforeChars) + text.substring(text.length - afterChars)
+        return true
+    }
+}
+
 class DeletionControllerTest {
-    private class FakeEditor(
-        private val textBefore: String?,
-    ) : DeletingEditor {
-        val surroundingDeletes = mutableListOf<Pair<Int, Int>>()
+    @Test
+    fun normalEditorDeletesOneWordPerQuickDeleteCall() {
+        val editor = FakeEditor("hello world")
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = false,
+                ownsText = true,
+                sendKeyDeletes = { throw AssertionError("key events should not be used for normal editor") },
+            )
 
-        override fun textBeforeCursor(maxChars: Int): String? = textBefore
+        val first = controller.quickDelete()
+        assertEquals("hello ", editor.text)
+        assertEquals(QuickDeleteResult.Deleted::class, first::class)
 
-        override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean {
-            surroundingDeletes.add(beforeChars to afterChars)
-            return true
-        }
-    }
-
-    private class KeyEventRecorder {
-        val codes = mutableListOf<Int>()
-
-        fun send(count: Int) {
-            repeat(count) { codes.add(KeyEvent.KEYCODE_DEL) }
-        }
+        val second = controller.quickDelete()
+        assertEquals("", editor.text)
+        assertEquals(QuickDeleteResult.Deleted::class, second::class)
     }
 
     @Test
-    fun typeNullBackspaceSendsOneKeyDeleteAndLeavesConnectionUntouched() {
-        val editor = FakeEditor(textBefore = null)
-        val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = true, sendKeyDeletes = keys::send)
+    fun normalEditorEmptyBufferFallsBackToBoundedBurst() {
+        val editor = FakeEditor("hi")
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = false,
+                ownsText = true,
+                sendKeyDeletes = {},
+            )
 
-        val result = controller.backspace()
-
-        assertEquals(BackspaceResult.KeyDeleted, result)
-        assertEquals(listOf(KeyEvent.KEYCODE_DEL), keys.codes)
-        assertTrue(editor.surroundingDeletes.isEmpty())
+        controller.quickDelete()
+        assertEquals("", editor.text)
+        // Buffer now genuinely empty: rather than silently stopping (which also fails for hosts
+        // that withhold their buffer), fall back to a bounded DEL burst (a harmless no-op here).
+        val result = controller.quickDelete()
+        assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
     }
 
     @Test
-    fun normalBackspaceDeletesOneCodePointThroughTheConnection() {
-        val editor = FakeEditor(textBefore = "a")
-        val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
-
-        val result = controller.backspace()
-
-        assertEquals(BackspaceResult.Deleted(1), result)
-        assertEquals(listOf(1 to 0), editor.surroundingDeletes)
-        assertTrue(keys.codes.isEmpty())
-    }
-
-    @Test
-    fun normalBackspaceOnEmptyBufferIsIdle() {
-        val editor = FakeEditor(textBefore = "")
-        val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
-
-        val result = controller.backspace()
-
-        assertEquals(BackspaceResult.Idle, result)
-        assertTrue(editor.surroundingDeletes.isEmpty())
-        assertTrue(keys.codes.isEmpty())
-    }
-
-    @Test
-    fun normalQuickDeleteRemovesPreviousWordThroughTheConnection() {
-        val editor = FakeEditor(textBefore = "hello world ")
-        val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
+    fun typeNullEditorFallsBackToKeyEvents() {
+        var sent = 0
+        val editor = FakeEditor("hello world")
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = true,
+                ownsText = false,
+                sendKeyDeletes = { count -> sent += count },
+            )
 
         val result = controller.quickDelete()
-
-        assertEquals(QuickDeleteResult.Deleted(6), result)
-        assertEquals(listOf(6 to 0), editor.surroundingDeletes)
-        assertTrue(keys.codes.isEmpty())
+        assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
+        assertEquals(5, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(5, sent)
     }
 
     @Test
-    fun typeNullQuickDeleteWithUnobservableTextSendsBoundedBurst() {
-        val editor = FakeEditor(textBefore = null)
-        val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = true, sendKeyDeletes = keys::send)
+    fun editorHidingBufferFallsBackToBoundedKeyEventBurst() {
+        var sent = 0
+        val editor =
+            object : DeletingEditor {
+                override fun textBeforeCursor(maxChars: Int): String? = null
+
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+            }
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = false,
+                ownsText = false,
+                sendKeyDeletes = { count -> sent += count },
+            )
 
         val result = controller.quickDelete()
-
-        assertEquals(QuickDeleteResult.KeyBurst(KEY_EVENT_QUICK_DELETE_BURST), result)
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, keys.codes.size)
-        assertTrue(editor.surroundingDeletes.isEmpty())
+        assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, sent)
     }
 
     @Test
-    fun typeNullQuickDeleteUsesWordCountWhenTextIsObservable() {
-        val editor = FakeEditor(textBefore = "rm -rf /tmp")
-        val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = true, sendKeyDeletes = keys::send)
+    fun editorIgnoringConnectionDeleteFallsBackToObservedWordLength() {
+        var sent = 0
+        // Exposes its buffer but ignores deleteSurroundingText (returns true, deletes nothing).
+        val editor =
+            object : DeletingEditor {
+                override fun textBeforeCursor(maxChars: Int): String? = "hello world"
+
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = true
+            }
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = false,
+                ownsText = false,
+                sendKeyDeletes = { count -> sent += count },
+            )
 
         val result = controller.quickDelete()
-
-        assertEquals(QuickDeleteResult.KeyBurst(4), result)
-        assertEquals(4, keys.codes.size)
+        assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
+        // "hello world" -> only "world" (5 units) is deleted via key events.
+        assertEquals(5, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(5, sent)
     }
 
     @Test
-    fun typeNullQuickDeleteOnEmptyObservableTextSendsNoEvents() {
-        val editor = FakeEditor(textBefore = "")
-        val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = true, sendKeyDeletes = keys::send)
+    fun typeNullEditorWithEmptyBufferFallsBackToBoundedBurst() {
+        var sent = 0
+        // Terminals/webviews withhold their buffer: getTextBeforeCursor succeeds but returns "".
+        val editor =
+            object : DeletingEditor {
+                override fun textBeforeCursor(maxChars: Int): String? = ""
+
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+            }
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = true,
+                ownsText = false,
+                sendKeyDeletes = { count -> sent += count },
+            )
 
         val result = controller.quickDelete()
+        assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, sent)
+    }
 
-        assertEquals(QuickDeleteResult.KeyBurst(0), result)
-        assertTrue(keys.codes.isEmpty())
+    @Test
+    fun typeNullEditorWithNullBufferFallsBackToBoundedBurst() {
+        var sent = 0
+        val editor =
+            object : DeletingEditor {
+                override fun textBeforeCursor(maxChars: Int): String? = null
+
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+            }
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = true,
+                ownsText = false,
+                sendKeyDeletes = { count -> sent += count },
+            )
+
+        val result = controller.quickDelete()
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, sent)
+    }
+
+    @Test
+    fun nonTypeNullEditorHidingDirectBufferFallsBackToSurroundingText() {
+        var sent = 0
+        // getTextBeforeCursor is withheld (webview), but getSurroundingText still exposes the text.
+        val editor =
+            object : DeletingEditor {
+                override fun textBeforeCursor(maxChars: Int): String? = ""
+
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+
+                override fun surroundingTextBeforeCursor(): String? = "hello world"
+            }
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = false,
+                ownsText = false,
+                sendKeyDeletes = { count -> sent += count },
+            )
+
+        val result = controller.quickDelete()
+        // "hello world" -> "world" (5 units) deleted via key events, not a blind burst.
+        assertEquals(5, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(5, sent)
+    }
+
+    @Test
+    fun typeNullEditorHidingDirectBufferFallsBackToSurroundingText() {
+        var sent = 0
+        val editor =
+            object : DeletingEditor {
+                override fun textBeforeCursor(maxChars: Int): String? = null
+
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+
+                override fun surroundingTextBeforeCursor(): String? = "https://some.com/path/path"
+            }
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = true,
+                ownsText = false,
+                sendKeyDeletes = { count -> sent += count },
+            )
+
+        val result = controller.quickDelete()
+        // Last path segment "path" (4 units) deleted via key events, not a blind burst.
+        assertEquals(4, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(4, sent)
+    }
+
+    @Test
+    fun editorWithBothBuffersHiddenFallsBackToBoundedBurst() {
+        var sent = 0
+        val editor =
+            object : DeletingEditor {
+                override fun textBeforeCursor(maxChars: Int): String? = ""
+
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+
+                override fun surroundingTextBeforeCursor(): String? = null
+            }
+        val controller =
+            DeletionController(
+                editor = editor,
+                typeNull = false,
+                ownsText = false,
+                sendKeyDeletes = { count -> sent += count },
+            )
+
+        val result = controller.quickDelete()
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, sent)
     }
 }

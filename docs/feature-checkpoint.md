@@ -45,9 +45,8 @@ These behaviors were manually confirmed in the active keyboard:
 - [✓] Backspace/delete
 - [✓] Multi-touch letter input
 - [✓] Per-touch key previews
-- [✓] Long-press accented characters and symbols
-- [~] Gesture typing is implemented with bounded recognition; broader manual
-  device coverage is still recommended
+- [ ] Long-press accented characters and symbols — removed (long-press popup picker retired)
+- [ ] Gesture typing — removed (swipe-to-type retired; tap-to-type is the default)
 
 ### Editing and hardware-style controls
 
@@ -67,8 +66,8 @@ These behaviors were manually confirmed in the active keyboard:
 
 - [✓] Suggestion strip
 - [✓] Next-word prediction
-- [✓] Basic autocorrect helpers
-- [✓] Small grammar helpers
+- [ ] Basic autocorrect helpers — removed (Auto Correct retired; grammar capability was the missing dependency)
+- [ ] Small grammar helpers — removed (retired with Auto Correct)
 - [✓] Learned-word support
 - [~] Seed dictionary is intentionally small and should be expanded before
   production release
@@ -153,8 +152,8 @@ These behaviors were manually confirmed in the active keyboard:
 The following project checks passed during the latest review:
 
 ```text
-source .local/env.sh && ./gradlew :app:testDebugUnitTest --stacktrace
-source .local/env.sh && ./gradlew :app:assembleDebug --stacktrace
+source "$HOME/env.sh" && ./gradlew :app:testDebugUnitTest --stacktrace
+source "$HOME/env.sh" && ./gradlew :app:assembleDebug --stacktrace
 bash -n scripts/setup.sh scripts/rewrite-commit-messages.sh .github/release-tooling/*.sh
 git diff --check
 ```
@@ -187,7 +186,6 @@ The current seed dictionary is useful for a prototype but limits accuracy.
 Recommended scope:
 
 - replace the seed list with a larger on-device frequency list
-- make autocorrect undoable and visibly understandable
 - add a clear “do not learn”/incognito status indicator
 - test punctuation, emoji, URLs, names, and mixed-language input
 
@@ -200,7 +198,7 @@ Recommended scope:
 - explain why Android shows keyboard privacy warnings
 - show enabled/active status clearly
 - add reset-to-default preferences
-- add a compact shortcut/help screen for hotkeys and gestures
+- add a compact shortcut/help screen for hotkeys
 - provide a clear privacy page describing local clipboard and voice behavior
 
 ### 4. Polish interaction feedback and responsive layout

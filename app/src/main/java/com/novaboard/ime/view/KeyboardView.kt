@@ -1,5 +1,7 @@
 package com.novaboard.ime.view
 
+import com.novaboard.ime.QUICK_DELETE_KEY_SPACING_MS
+import com.novaboard.ime.QUICK_DELETE_WORD_PAUSE_MS
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -17,14 +19,12 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import com.novaboard.ime.R
-import com.novaboard.ime.gesture.recognizeGestureWord
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyRow
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.model.KeyboardPage
 import com.novaboard.ime.settings.KeyboardPreferences
-import com.novaboard.ime.settings.GestureMode
 
 /**
  * Renders the number row, QWERTY letters and the bottom row (matches sections 3-4 of the requested
@@ -55,9 +55,7 @@ constructor(
 
         fun onCursorMove(direction: Int)
 
-        fun onQuickDelete()
-
-        fun onGestureWord(path: String)
+        fun onQuickDelete(): Int
     }
 
     var listener: OnKeyListener? = null
@@ -112,12 +110,12 @@ constructor(
     private var primaryPointerId = MotionEvent.INVALID_POINTER_ID
 
     private val longPressHandler = Handler(Looper.getMainLooper())
-    private var longPressRunnable: Runnable? = null
-    private var popup: PopupWindow? = null
+
+    // Per-event spacing NovaBoardService uses for foreign/terminal DEL bursts. Defined once in
+    // NovaBoardService (QUICK_DELETE_KEY_SPACING_MS); the repeat reschedules after the full burst
+    // so events aren't coalesced.
     private val keyPreviewPopups = mutableMapOf<Int, PopupWindow>()
     private var lastDoubleTapTime = 0L
-    private var longPressDuration = 350L
-    private var longPressSymbols = true
     private var keyPopups = true
     private var keypressSound = false
     private var keypressVibration = false
@@ -126,12 +124,6 @@ constructor(
     private var quickDelete = true
     private var quickDeleteTriggered = false
     private var cursorDragLastX = 0f
-    private var gestureActive = false
-    private var gestureCancelled = false
-    private var gestureDistance = 0f
-    private var gestureLastX = 0f
-    private var gestureLastY = 0f
-    private val gestureLabels = mutableListOf<String>()
     private var deleteRepeatRunnable: Runnable? = null
     private var deleteRepeatTriggered = false
     private val audioManager by lazy {
@@ -189,17 +181,8 @@ constructor(
     fun applyPreferences() {
         heightScale =
             KeyboardPreferences.getKeyboardHeightScale(context) / 100f
-        longPressDuration = KeyboardPreferences.getLongPressDuration(context).toLong()
-        longPressSymbols =
-            KeyboardPreferences.getBoolean(context, KeyboardPreferences.LONG_PRESS_SYMBOLS)
         keyPopups = KeyboardPreferences.getBoolean(context, KeyboardPreferences.KEY_POPUPS)
-        val keyTextSize =
-            if (KeyboardPreferences.getBoolean(context, KeyboardPreferences.LARGE_KEY_TEXT)) {
-                22
-            } else {
-                20
-            }
-        textPaint.textSize = keyTextSize * resources.displayMetrics.scaledDensity
+        textPaint.textSize = 20f * resources.displayMetrics.scaledDensity
         keypressSound =
             KeyboardPreferences.getBoolean(context, KeyboardPreferences.SOUND_ON_KEYPRESS)
         keypressVibration =
@@ -221,7 +204,6 @@ constructor(
     fun cancelInteractions() {
         cancelPopup()
         cancelDeleteRepeat()
-        clearGestureState()
         pressedHit = null
         pointerHits.clear()
         primaryPointerId = MotionEvent.INVALID_POINTER_ID
@@ -308,19 +290,6 @@ constructor(
                 if (hit.key.type == KeyType.BACKSPACE) {
                     scheduleDeleteRepeat()
                 }
-                if (
-                    KeyboardPreferences.getGestureMode(context) == GestureMode.GESTURES &&
-                        hit.key.type == KeyType.CHAR &&
-                        hit.key.label.singleOrNull()?.isLetter() == true
-                ) {
-                    gestureActive = true
-                    gestureCancelled = false
-                    gestureDistance = 0f
-                    gestureLastX = event.x
-                    gestureLastY = event.y
-                    gestureLabels.clear()
-                    gestureLabels += hit.key.label
-                }
                 invalidate()
                 cursorDragLastX = event.x
                 quickDeleteTriggered = false
@@ -333,7 +302,6 @@ constructor(
                 if (keyPopups) {
                     showKeyPreview(primaryPointerId, hit)
                 }
-                schedulePopup(hit)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val index = event.actionIndex
@@ -347,36 +315,21 @@ constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 val hit = hitAt(event.x, event.y)
-                if (gestureActive) {
-                    gestureDistance +=
-                        kotlin.math.hypot(
-                            (event.x - gestureLastX).toDouble(),
-                            (event.y - gestureLastY).toDouble(),
-                        ).toFloat()
-                    gestureLastX = event.x
-                    gestureLastY = event.y
-                    val key = hit?.key
-                    if (key?.type == KeyType.CHAR && key.label.singleOrNull()?.isLetter() == true) {
-                        gestureLabels += key.label
-                    } else {
-                        gestureCancelled = true
-                    }
-                    cancelActivePopup(primaryPointerId)
-                }
                 if (
-                    !gestureActive &&
                     quickDelete &&
                         !quickDeleteTriggered &&
                         pressedHit?.key?.type == KeyType.BACKSPACE &&
                         event.x - cursorDragLastX < -18
                 ) {
+                    // Immediate quick-delete on a leftward drag, but do NOT cancel the long-press
+                    // repeat: a slight thumb drift while holding the backspace key would otherwise
+                    // delete once and stop. Letting the repeat continue keeps deletion going
+                    // (char-by-char or word-by-word) for the whole hold.
                     quickDeleteTriggered = true
-                    cancelDeleteRepeat()
                     listener?.onQuickDelete()
                     cancelActivePopup(primaryPointerId)
                 }
                 if (
-                    !gestureActive &&
                     cursorControl &&
                         pressedHit?.key?.type == KeyType.SPACE &&
                         kotlin.math.abs(event.x - cursorDragLastX) >= 18
@@ -415,19 +368,6 @@ constructor(
                     pointerHits.values
                         .filter { it.key.type != KeyType.BACKSPACE }
                         .forEach { handleKeyUp(it.key) }
-                } else if (gestureActive) {
-                    val word =
-                        recognizeGestureWord(
-                            labels = gestureLabels,
-                            distance = gestureDistance,
-                            cancelled = gestureCancelled,
-                        )
-                    if (word != null) {
-                        listener?.onGestureWord(word)
-                    } else if (!gestureCancelled && gestureLabels.size == 1) {
-                        pressedHit?.let { handleKeyUp(it.key) }
-                    }
-                    clearGestureState()
                 } else if (!quickDeleteTriggered && !deleteRepeatTriggered) {
                     pressedHit?.let { handleKeyUp(it.key) }
                 }
@@ -439,7 +379,6 @@ constructor(
             MotionEvent.ACTION_CANCEL -> {
                 cancelPopup()
                 cancelDeleteRepeat()
-                clearGestureState()
                 pressedHit = null
                 pointerHits.clear()
                 primaryPointerId = MotionEvent.INVALID_POINTER_ID
@@ -447,13 +386,6 @@ constructor(
             }
         }
         return true
-    }
-
-    private fun clearGestureState() {
-        gestureActive = false
-        gestureCancelled = false
-        gestureDistance = 0f
-        gestureLabels.clear()
     }
 
     private fun scheduleDeleteRepeat() {
@@ -464,12 +396,24 @@ constructor(
                 override fun run() {
                     if (pressedHit?.key?.type != KeyType.BACKSPACE) return
                     deleteRepeatTriggered = true
-                    if (quickDelete) {
-                        listener?.onQuickDelete()
-                    } else {
-                        listener?.onBackspace()
-                    }
-                    longPressHandler.postDelayed(this, if (quickDelete) 250L else 90L)
+                    val queued =
+                        if (quickDelete) {
+                            listener?.onQuickDelete() ?: 0
+                        } else {
+                            listener?.onBackspace()
+                            0
+                        }
+                    // A key-event burst (foreign/terminal editors) is delivered at QUICK_DELETE_KEY_SPACING_MS
+                    // per event; reschedule only after the whole burst has been honored so the events
+                    // don't overlap and get coalesced into a single deletion. A single-unit word delete
+                    // adds a short pause so each word removed by quick-delete is perceptible.
+                    val delay =
+                        when {
+                            queued > 1 -> (queued - 1) * QUICK_DELETE_KEY_SPACING_MS + 160L
+                            queued == 1 -> 90L + QUICK_DELETE_WORD_PAUSE_MS
+                            else -> 90L
+                        }
+                    longPressHandler.postDelayed(this, delay)
                 }
             }
         deleteRepeatRunnable = runnable
@@ -482,19 +426,6 @@ constructor(
     }
 
     private fun hitAt(x: Float, y: Float): Hit? = hitRects.firstOrNull { it.rect.contains(x, y) }
-
-    private fun schedulePopup(hit: Hit) {
-        if (!longPressSymbols || hit.key.popupChars.isEmpty()) return
-        if (
-            hit.key.type == KeyType.CHAR &&
-                !KeyboardPreferences.getBoolean(context, KeyboardPreferences.ACCENTED_CHARACTERS)
-        ) {
-            return
-        }
-        val runnable = Runnable { showPopup(hit) }
-        longPressRunnable = runnable
-        longPressHandler.postDelayed(runnable, longPressDuration)
-    }
 
     private fun showKeyPreview(pointerId: Int, hit: Hit) {
         val label = displayLabel(hit.key)
@@ -532,67 +463,16 @@ constructor(
     }
 
     private fun cancelPopup() {
-        cancelLongPressPopup()
         keyPreviewPopups.values.forEach(PopupWindow::dismiss)
         keyPreviewPopups.clear()
     }
 
     private fun cancelActivePopup(pointerId: Int) {
-        cancelLongPressPopup()
         dismissKeyPreview(pointerId)
-    }
-
-    private fun cancelLongPressPopup() {
-        longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
-        longPressRunnable = null
-        popup?.dismiss()
-        popup = null
     }
 
     private fun dismissKeyPreview(pointerId: Int) {
         keyPreviewPopups.remove(pointerId)?.dismiss()
-    }
-
-    /** Long-press symbol picker: a row of alternate characters above the key. */
-    private fun showPopup(hit: Hit) {
-        popup?.dismiss()
-        popup = null
-        val row =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setBackgroundColor(themeColor(R.color.kb_key_bg_special))
-                setPadding(12, 12, 12, 12)
-            }
-        hit.key.popupChars.forEach { ch ->
-            row.addView(
-                TextView(context).apply {
-                    text = ch
-                    textSize = 20f
-                    setTextColor(themeColor(R.color.kb_key_text))
-                    setPadding(24, 8, 24, 8)
-                    setOnClickListener {
-                        listener?.onKey(hit.key, ch)
-                        cancelPopup()
-                    }
-                }
-            )
-        }
-        val pw =
-            PopupWindow(
-                row,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                false,
-            )
-        val loc = IntArray(2)
-        getLocationInWindow(loc)
-        pw.showAtLocation(
-            this,
-            android.view.Gravity.NO_GRAVITY,
-            loc[0] + hit.rect.left.toInt(),
-            popupTop(loc[1], hit.rect.top, row.measuredHeight),
-        )
-        popup = pw
     }
 
     private fun popupTop(windowTop: Int, keyTop: Float, popupHeight: Int): Int =

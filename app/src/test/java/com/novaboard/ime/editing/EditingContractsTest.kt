@@ -33,13 +33,31 @@ class EditingContractsTest {
     }
 
     @Test
-    fun undoRequiresTheReplacementToRemainAtCursor() {
-        val state = AutocorrectState("teh", "the ", "write the ")
+    fun quickDeleteCountHandlesWordThenWhitespaceAndEmptyBuffer() {
+        assertEquals(0, quickDeleteCount(""))
+        assertEquals(3, quickDeleteCount("   "))
+        assertEquals(6, quickDeleteCount("hello "))
+        assertEquals(6, quickDeleteCount("hello world "))
+        assertEquals(3, quickDeleteCount("abc"))
+    }
 
-        assertTrue(canUndoAutocorrect(state, "write the "))
-        assertFalse(canUndoAutocorrect(state, "changed the "))
-        assertFalse(canUndoAutocorrect(state, "write the later "))
-        assertFalse(canUndoAutocorrect(null, "write the "))
+    @Test
+    fun quickDeleteCountSplitsOnPathSeparator() {
+        // URLs are removed segment by segment rather than all at once.
+        assertEquals(4, quickDeleteCount("https://some.com/path/path")) // last "path"
+        assertEquals(5, quickDeleteCount("https://some.com/path/")) // "path/" (trailing slash)
+        assertEquals(8, quickDeleteCount("https://some.com")) // "some.com"
+        assertEquals(8, quickDeleteCount("https://")) // "https://"
+        assertEquals(1, quickDeleteCount("a/b")) // "b"
+        assertEquals(2, quickDeleteCount("a/b/")) // "b/"
+        assertEquals(1, quickDeleteCount("/b")) // "b"
+    }
+
+    @Test
+    fun quickDeleteUnitsTreatsConnectionDeleteAsSingleInstantEvent() {
+        assertEquals(1, quickDeleteUnits(QuickDeleteResult.Deleted(5)))
+        assertEquals(0, quickDeleteUnits(QuickDeleteResult.KeyBurst(0)))
+        assertEquals(10, quickDeleteUnits(QuickDeleteResult.KeyBurst(10)))
     }
 
     @Test

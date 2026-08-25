@@ -13,7 +13,10 @@ import com.novaboard.ime.R
  * *next* key press (e.g. CTRL then C sends Ctrl+C) then automatically clears, mirroring how
  * hardware-keyboard modifier chording feels on a software keyboard.
  */
-class HotkeyController(private val getInputConnection: () -> InputConnection?) {
+class HotkeyController(
+    private val getInputConnection: () -> InputConnection?,
+    private val sendKeyViaIme: (Int) -> Unit,
+) {
 
     private var ctrlArmed = false
     private var altArmed = false
@@ -49,6 +52,8 @@ class HotkeyController(private val getInputConnection: () -> InputConnection?) {
         row.addView(hotkeyButton(context, "HOME") { sendKey(KeyEvent.KEYCODE_MOVE_HOME) })
         row.addView(hotkeyButton(context, "END") { sendKey(KeyEvent.KEYCODE_MOVE_END) })
         row.addView(hotkeyButton(context, "F5") { sendKey(KeyEvent.KEYCODE_F5) })
+        row.addView(hotkeyButton(context, "PGUP") { sendKey(KeyEvent.KEYCODE_PAGE_UP) })
+        row.addView(hotkeyButton(context, "PGDN") { sendKey(KeyEvent.KEYCODE_PAGE_DOWN) })
     }
 
     /**
@@ -88,9 +93,11 @@ class HotkeyController(private val getInputConnection: () -> InputConnection?) {
     }
 
     private fun sendKey(code: Int) {
-        val ic = getInputConnection() ?: return
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        // Route through the IME-flagged channel (sendDownUpKeyEvents) rather than raw
+        // ic.sendKeyEvent, so editors that ignore unflagged IME-sent keys — notably terminal
+        // emulators and foreign/foreign-origin text — honor DEL/ESC/HOME/END/F5 just like the
+        // Backspace key.
+        sendKeyViaIme(code)
     }
 
     private fun sendTab() {

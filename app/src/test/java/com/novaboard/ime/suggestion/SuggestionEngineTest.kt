@@ -43,9 +43,4 @@ class SuggestionEngineTest {
         assertFalse(engine.suggest("nova", null).contains("novaboard"))
         assertEquals(listOf("am", "think", "know"), engine.suggest("", "I"))
     }
-
-    @Test
-    fun knownWordsDoNotNeedAutocorrection() {
-        assertEquals(null, SuggestionEngine().autocorrect("THE"))
-    }
 }

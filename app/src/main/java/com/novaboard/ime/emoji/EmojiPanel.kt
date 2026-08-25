@@ -73,39 +73,6 @@ object EmojiData {
             "\u2615",
         )
     val all = (smileys + gestures + objects).distinct()
-
-    private val keywords =
-        mapOf(
-            "😀" to "grinning smile happy",
-            "😃" to "smiley smile happy",
-            "😄" to "smile happy",
-            "😁" to "grin happy",
-            "😆" to "laugh happy",
-            "😂" to "joy laugh tears",
-            "🤣" to "rofl laugh",
-            "😊" to "blush smile happy",
-            "😍" to "heart eyes love",
-            "😘" to "kiss love",
-            "👍" to "thumbs up approve",
-            "👏" to "clap applause",
-            "🙏" to "pray thanks please",
-            "❤️" to "heart love red",
-            "🔥" to "fire hot lit",
-            "⭐" to "star",
-            "🎉" to "party celebrate",
-            "💯" to "hundred perfect",
-            "✨" to "sparkles magic",
-            "💡" to "idea light bulb",
-            "☕" to "coffee drink",
-        )
-
-    fun search(query: String): List<String> {
-        val normalized = query.trim().lowercase()
-        if (normalized.isEmpty()) return all
-        return all.filter { emoji ->
-            emoji.contains(normalized) || keywords[emoji].orEmpty().contains(normalized)
-        }
-    }
 }
 
 class EmojiPanel(private val context: Context, private val onPick: (String) -> Unit) {

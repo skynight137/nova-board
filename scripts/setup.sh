@@ -9,13 +9,15 @@ CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-lin
 # ── Paths ─────────────────────────────────────────────────────────────────────
 WORKSPACE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$WORKSPACE"
-TOOLSCHAIN="$WORKSPACE/.local"
+USER_HOME="${HOME:-$WORKSPACE}"
+TOOLSCHAIN="$USER_HOME"
 SDK="$TOOLSCHAIN/android-sdk"
 JAVA_HOME_DIR="$TOOLSCHAIN/java"
 GRADLE_USER_HOME="$WORKSPACE/.gradle"   # Gradle cache dir — binary comes from gradlew
 ENV_FILE="$TOOLSCHAIN/env.sh"
 SKILL_ROOT="$WORKSPACE/.agents/skills"
-OPENCODE_BIN_DIR="${HOME:-$WORKSPACE}/.opencode/bin"
+OPENCODE_BIN_DIR="$USER_HOME/.opencode/bin"
+OPENCODE_CONFIG="$USER_HOME/.opencode/opencode.json"
 INSTALL_ANDROID_TOOLS=false
 INSTALL_OPENCODE=false
 SKILL_REPOS=()
@@ -72,7 +74,7 @@ Examples:
   bash scripts/setup.sh --oc
 
 After installing Android tools, load the generated environment:
-  source .local/env.sh
+  source "$HOME/env.sh"
 
 For OpenCode, ensure its local binary directory is on PATH:
   PATH="$HOME/.opencode/bin:$PATH"
@@ -254,7 +256,7 @@ install_java() {
   mkdir -p "$TMP_DIR"
   tar -xzf "$TMP_TGZ" -C "$TMP_DIR"
 
-  # Temurin extracts to jdk-24.x.x+y/ — move contents into .local/java/
+  # Temurin extracts to jdk-24.x.x+y/ — move contents into ~/java/
   EXTRACTED=$(ls "$TMP_DIR")
   [[ -n "$EXTRACTED" ]] || die "JDK extraction produced empty directory"
   mv "$TMP_DIR/$EXTRACTED"/* "$JAVA_HOME_DIR/"
@@ -303,7 +305,7 @@ export GRADLE_USER_HOME="$GRADLE_USER_HOME"
 
 export JAVA_TOOL_OPTIONS="-XX:-UsePerfData --enable-native-access=ALL-UNNAMED"
 
-export PATH="\$JAVA_HOME/bin:\$ANDROID_HOME/platform-tools:\$ANDROID_HOME/cmdline-tools/bin:/home/runner/.opencode/bin:\$PATH"
+export PATH="\$JAVA_HOME/bin:\$ANDROID_HOME/platform-tools:\$ANDROID_HOME/cmdline-tools/bin:$USER_HOME/.opencode/bin:\$PATH"
 EOF
 }
 
@@ -317,9 +319,9 @@ install_android_tools() {
   echo "  Workspace disk: ${AVAIL_GB} GB available (need ~5 GB)"
   [[ "$AVAIL_GB" -ge 5 ]] || die "Need at least 5 GB free on $WORKSPACE. Currently ${AVAIL_GB} GB."
 
-  step "Creating .local directory tree"
+  step "Creating user-home toolchain directories"
   mkdir -p "$SDK" "$JAVA_HOME_DIR" "$GRADLE_USER_HOME"
-  ok "Created: $TOOLSCHAIN/{android-sdk, java, gradle-home}"
+  ok "Created: $TOOLSCHAIN/{android-sdk, java} and $GRADLE_USER_HOME"
 
   step "Android cmdline-tools and Java prerequisites"
   install_cmdline_tools &
@@ -339,6 +341,7 @@ install_android_tools() {
   step "Writing environment files"
   write_env_file
   ok "env.sh written → $ENV_FILE"
+
   cat > "$WORKSPACE/local.properties" <<EOF
 sdk.dir=$SDK
 EOF
@@ -355,12 +358,45 @@ EOF
 }
 
 install_opencode() {
-  step "Installing OpenCode"
-  need_cmd curl
-  PATH="$OPENCODE_BIN_DIR:$PATH" curl -fsSL https://opencode.ai/install | bash
-  [[ -x "$OPENCODE_BIN_DIR/opencode" ]] ||
-    die "OpenCode installation did not create $OPENCODE_BIN_DIR/opencode"
-  ok "OpenCode installed → $OPENCODE_BIN_DIR/opencode"
+  step "Setup Opencode"
+  git clone --depth=1 --filter=blob:none -q https://github.com/affaan-m/ECC
+  cd ECC
+  rm -rf skills
+  npm i opencode-ai
+  npm i --include=dev && npm run build:opencode && ./install.sh --profile full --target opencode
+  cd ..
+  rm -rf ECC
+
+  step "Linking ECC's Claude-era paths to the OpenCode home"
+  # ECC's install.sh (even with --target opencode) writes its state to ~/.claude,
+  # which is never read under OpenCode — so ECC tooling (e.g. the skill-health
+  # dashboard) comes up empty and state silently splits across two dirs. Migrate
+  # any such content into ~/.opencode and symlink ~/.claude -> ~/.opencode so
+  # ECC paths resolve to a single source of truth.
+  # Safe here because OpenCode is used exclusively; do NOT do this if Claude Code
+  # is also installed (the two would then share one state dir).
+  if [[ -L "$USER_HOME/.claude" ]]; then
+    skip "symlink ~/.claude -> $(readlink -f "$USER_HOME/.claude")"
+  else
+    if [[ -e "$USER_HOME/.claude" ]]; then
+      # Copy (no-clobber) so existing ~/.opencode data wins; then drop the
+      # now-merged ~/.claude and replace it with the symlink.
+      cp -rn "$USER_HOME/.claude/." "$USER_HOME/.opencode/" 2>/dev/null || true
+      rm -rf "$USER_HOME/.claude"
+      ok "Migrated ~/.claude -> ~/.opencode"
+    fi
+    ln -sfn "$USER_HOME/.opencode" "$USER_HOME/.claude"
+    ok "Symlinked ~/.claude -> ~/.opencode"
+  fi
+
+  # Make ECC root resolution short-circuit to the OpenCode home
+  # (resolve-ecc-root.js honours CLAUDE_PLUGIN_ROOT when set).
+  if ! grep -q "CLAUDE_PLUGIN_ROOT" "$ENV_FILE" 2>/dev/null; then
+    printf '\nexport CLAUDE_PLUGIN_ROOT="%s"\n' "$USER_HOME/.opencode" >> "$ENV_FILE"
+    ok "Exported CLAUDE_PLUGIN_ROOT in $ENV_FILE"
+  else
+    skip "CLAUDE_PLUGIN_ROOT already in $ENV_FILE"
+  fi
 }
 
 main() {
@@ -375,43 +411,15 @@ main() {
     echo "  Android toolchain size: $USED"
   fi
 
+
+
   # ── Summary ──────────────────────────────────────────────────────────────────
   cat <<SUMMARY
-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Setup complete!
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  Selected options completed.
-SUMMARY
-
-  if [[ "$INSTALL_ANDROID_TOOLS" == true ]]; then
-    cat <<SUMMARY
-  Android tools: source $ENV_FILE
-
-  To generate or replace the release keystore
-  (ANDROID_MODULE/keystore.jks; defaults to app/keystore.jks)
-  ─────────────────────────────
-  Requires the KEYSTORE_PASSWORD, KEYSTORE_ENTRY_ALIAS, and
-  KEYSTORE_ENTRY_PASSWORD secrets to already be set (see environment
-  secrets). The script deletes any existing keystore before creating a new one:
-
-  bash .github/release-tooling/generate-keystore.sh
-
-  For CI (.github/workflows/release.yml), also add a GitHub Actions repository
-  secret named KEYSTORE_B64 containing \`base64 -w0 "\${ANDROID_MODULE:-app}/keystore.jks"\` — see
-  docs/releasing.md.
-SUMMARY
-  fi
-
-  if [[ "$INSTALL_OPENCODE" == true ]]; then
-    echo "  OpenCode:      export PATH=$OPENCODE_BIN_DIR:\$PATH"
-  fi
-
-  cat <<SUMMARY
-
+  Setup complete!  USAGE: source $ENV_FILE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SUMMARY
+
 }
 
 bash -n "$0"

@@ -118,12 +118,9 @@ class GifPanel(
 
                         override fun onCursorMove(direction: Int) = Unit
 
-                        override fun onQuickDelete() {
+                        override fun onQuickDelete(): Int {
                             search.setText("")
-                        }
-
-                        override fun onGestureWord(path: String) {
-                            search.append(path)
+                            return 0
                         }
                     }
                 applyPreferences()

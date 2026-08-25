@@ -4,7 +4,7 @@ import kotlin.math.min
 
 /**
  * A compact, on-device suggestion engine. It's intentionally simple (frequency dictionary + bigram
- * next-word map + edit-distance autocorrect) so it needs no network calls or model download; swap
+ * next-word map + edit-distance fuzzy completion) so it needs no network calls or model download; swap
  * `wordFrequency`/`bigrams` for a larger corpus, or replace this class with an ML Kit / on-device
  * LLM-backed implementation later without touching the IME service.
  */
@@ -122,7 +122,7 @@ class SuggestionEngine {
 
     /**
      * Returns up to 3 suggestions for the given typing state. If [currentWord] is non-empty:
-     * autocorrect/completion candidates. If [currentWord] is empty: next-word prediction based on
+     * completion candidates. If [currentWord] is empty: next-word prediction based on
      * [previousWord].
      */
     fun suggest(currentWord: String, previousWord: String?): List<String> {
@@ -161,20 +161,6 @@ class SuggestionEngine {
         val next = prev?.let { bigrams[it] } ?: emptyList()
         val fill = wordFrequency.keys.sortedByDescending { wordFrequency[it] }
         return (next + fill).distinct().take(3)
-    }
-
-    /**
-     * Simple word-level autocorrect: replace the typed word if a close, more common match exists.
-     */
-    fun autocorrect(word: String): String? {
-        val lower = word.lowercase()
-        if (wordFrequency.containsKey(lower)) return null // already a known word
-        val best =
-            wordFrequency.keys
-                .map { it to editDistance(it, lower) }
-                .filter { it.second <= 2 }
-                .minByOrNull { it.second * 10 - (wordFrequency[it.first] ?: 0) }
-        return best?.first
     }
 
     private fun editDistance(a: String, b: String): Int {

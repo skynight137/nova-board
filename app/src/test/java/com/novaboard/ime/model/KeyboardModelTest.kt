@@ -15,12 +15,10 @@ class KeyboardModelTest {
     }
 
     @Test
-    fun letterKeysExposeAccentPopupsAndSymbolsReturnToLetters() {
+    fun symbolsReturnToLetters() {
         val eKey = KeyboardLayouts.letters.rows[2].keys[1]
-        val cKey = KeyboardLayouts.letters.rows[3].keys[3]
 
         assertEquals("s", eKey.label)
-        assertTrue(cKey.popupChars.contains("ç"))
         assertEquals(KeyType.LETTERS, KeyboardLayouts.symbols.rows[3].keys.first().type)
     }
 
@@ -97,13 +95,5 @@ class KeyboardModelTest {
             KeyboardLayouts.symbolsSecondary(showNumberRow = false).rows[1].keys.first().type,
         )
         assertEquals(KeyType.LETTERS, KeyboardLayouts.symbolsSecondary.rows.last().keys.first().type)
-    }
-
-    @Test
-    fun punctuationKeysOfferMissingSymbolsOnLongPress() {
-        val bottomRow = KeyboardLayouts.letters.rows.last().keys
-
-        assertTrue(bottomRow.first { it.type == KeyType.COMMA }.popupChars.contains(";"))
-        assertTrue(bottomRow.first { it.type == KeyType.PERIOD }.popupChars.contains("?"))
     }
 }

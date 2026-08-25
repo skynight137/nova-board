@@ -136,11 +136,12 @@ local.properties
 .cxx
 
 
-# Generated skill trees are fully managed by scripts/setup.sh and never committed.
-.agents/skills/
+# Installed skill trees are fully managed by scripts/setup.sh and never committed;
+# only the catalog generator is tracked so catalogs can be regenerated on any clone.
+.agents/skills/*
+!.agents/skills/generate-catalog.mjs
 .local/
 skills-lock.json
 attached_assets/
 # Local linked worktrees
 .worktrees/
-

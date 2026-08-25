@@ -1,0 +1,24 @@
+# ============================================================================
+# SECURITY: Minimum release age for npm packages (supply-chain attack defense)
+# ============================================================================
+#
+# Any npm package version must have been published for at least 1 day
+# (1440 minutes) before pnpm will allow installing it. In most cases,
+# malicious npm releases are discovered and pulled within hours, so a 1-day
+# delay provides a strong safety buffer against supply-chain attacks.
+#
+# DO NOT DISABLE THIS SETTING. Removing or setting it to 0 leaves the entire
+# workspace vulnerable to supply-chain attacks, which have been the #1 vector
+# for npm ecosystem compromises.
+#
+# ============================================================================
+
+minimumReleaseAge: 1440
+
+autoInstallPeers: false
+
+# Node usage at the repo root is limited to semantic-release release tooling
+# (see package.json). There are no workspace packages, no web-dependency
+# catalog, and no platform-specific native binaries in the dependency tree,
+# so no catalog/packages/overrides blocks are needed. Revisit only if a JS
+# build layer is reintroduced (currently a recorded non-goal — see AGENTS.md).

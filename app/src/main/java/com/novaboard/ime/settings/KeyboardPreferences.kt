@@ -7,27 +7,14 @@ object KeyboardPreferences {
 
     const val SHOW_NUMBER_ROW = "show_number_row"
     const val SHOW_ARROW_KEYS = "show_arrow_keys"
-    const val LONG_PRESS_SYMBOLS = "long_press_symbols"
-    const val ACCENTED_CHARACTERS = "accented_characters"
     const val KEY_POPUPS = "key_popups"
-    const val LARGE_KEY_TEXT = "large_key_text"
-    const val AUTOCORRECT = "autocorrect"
-    const val QUICK_PERIOD = "quick_period"
-    const val AUTO_CAPITALIZE = "auto_capitalize"
-    const val AUTO_SPACE = "auto_space"
     const val CURSOR_CONTROL = "cursor_control"
     const val QUICK_DELETE = "quick_delete"
-    const val EMOJI_PREDICTIONS = "emoji_predictions"
     const val DEDICATED_EMOJI_KEY = "dedicated_emoji_key"
-    const val EMOJI_ON_ENTER = "emoji_on_enter"
     const val SOUND_ON_KEYPRESS = "sound_on_keypress"
     const val VIBRATION_ON_KEYPRESS = "vibration_on_keypress"
     const val EMOJI_FONT = "emoji_font"
-    const val UNDO_AUTOCORRECT = "undo_autocorrect"
-    const val QUICK_PREDICTION_INSERT = "quick_prediction_insert"
-    const val LONG_PRESS_DURATION = "long_press_duration"
     const val CLEAR_TYPING_DATA = "clear_typing_data"
-    const val GESTURE_MODE = "gesture_mode"
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
     const val KEYBOARD_HEIGHT_SCALE = "keyboard_height_scale"
@@ -44,17 +31,6 @@ object KeyboardPreferences {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(key, value)
-            .apply()
-    }
-
-    fun getLongPressDuration(context: Context): Int =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(LONG_PRESS_DURATION, 350)
-
-    fun setLongPressDuration(context: Context, value: Int) {
-        context
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(LONG_PRESS_DURATION, value.coerceIn(200, 800))
             .apply()
     }
 
@@ -80,19 +56,6 @@ object KeyboardPreferences {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(EMOJI_FONT, normalizeEmojiFont(value))
-            .apply()
-    }
-
-    fun getGestureMode(context: Context): GestureMode =
-        GestureMode.fromStored(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(GESTURE_MODE, GestureMode.FLOW.storedValue),
-        )
-
-    fun setGestureMode(context: Context, mode: GestureMode) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(GESTURE_MODE, mode.storedValue)
             .apply()
     }
 
