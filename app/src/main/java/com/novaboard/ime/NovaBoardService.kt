@@ -1115,6 +1115,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 textBeforeCursor = ic.getTextBeforeCursor(128, 0)?.toString().orEmpty(),
             )
         learnWordIfAllowed(replacement)
+        previousWord = replacement
+        currentWord.clear()
         return true
     }
 
