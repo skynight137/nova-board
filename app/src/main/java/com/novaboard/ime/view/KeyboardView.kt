@@ -370,8 +370,11 @@ constructor(
                         pressedHit?.key?.type == KeyType.BACKSPACE &&
                         event.x - cursorDragLastX < -18
                 ) {
+                    // Immediate quick-delete on a leftward drag, but do NOT cancel the long-press
+                    // repeat: a slight thumb drift while holding the backspace key would otherwise
+                    // delete once and stop. Letting the repeat continue keeps deletion going
+                    // (char-by-char or word-by-word) for the whole hold.
                     quickDeleteTriggered = true
-                    cancelDeleteRepeat()
                     listener?.onQuickDelete()
                     cancelActivePopup(primaryPointerId)
                 }
@@ -469,7 +472,7 @@ constructor(
                     } else {
                         listener?.onBackspace()
                     }
-                    longPressHandler.postDelayed(this, if (quickDelete) 250L else 90L)
+                    longPressHandler.postDelayed(this, if (quickDelete) 140L else 90L)
                 }
             }
         deleteRepeatRunnable = runnable
