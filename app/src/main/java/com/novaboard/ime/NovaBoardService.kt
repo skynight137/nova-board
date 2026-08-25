@@ -923,11 +923,17 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun typeNullEditorActive(): Boolean =
         currentInputEditorInfo?.let { isTypeNullEditorInputType(it.inputType) } == true
 
+    private val deleteKeyHandler = Handler(Looper.getMainLooper())
+
     private fun sendKeyDeletes(count: Int) {
-        // InputMethodService channel rather than raw ic.sendKeyEvent: it stamps
-        // events with the system/soft-keyboard flags several terminal emulators
-        // require before honoring IME-sent keys.
-        repeat(count) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+        // Deliver DEL key events spaced a few milliseconds apart rather than in a tight loop.
+        // sendDownUpKeyEvents stamps every event with the same uptimeMillis when called
+        // back-to-back, and terminal emulators / foreign editors drop or coalesce those
+        // duplicate-timestamp events (so a burst deleted only one character — or nothing).
+        // Spacing them yields distinct, monotonic timestamps the host reliably honors.
+        repeat(count) { i ->
+            deleteKeyHandler.postDelayed({ sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }, i * 18L)
+        }
     }
 
     private fun deletionController(): DeletionController? {
