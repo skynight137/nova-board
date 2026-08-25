@@ -499,13 +499,9 @@ constructor(
     private fun hitAt(x: Float, y: Float): Hit? = hitRects.firstOrNull { it.rect.contains(x, y) }
 
     private fun schedulePopup(hit: Hit) {
-        if (!longPressSymbols || hit.key.popupChars.isEmpty()) return
-        if (
-            hit.key.type == KeyType.CHAR &&
-                !KeyboardPreferences.getBoolean(context, KeyboardPreferences.ACCENTED_CHARACTERS)
-        ) {
-            return
-        }
+        val accentedCharacters =
+            KeyboardPreferences.getBoolean(context, KeyboardPreferences.ACCENTED_CHARACTERS)
+        if (!shouldShowPopup(hit.key, longPressSymbols, accentedCharacters)) return
         val runnable = Runnable { showPopup(hit) }
         longPressRunnable = runnable
         longPressHandler.postDelayed(runnable, longPressDuration)

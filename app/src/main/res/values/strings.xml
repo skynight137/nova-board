@@ -81,6 +81,7 @@
     <string name="voice_permission_granted">Microphone access granted. Voice typing is ready.</string>
     <string name="voice_permission_denied">Microphone access is required for voice typing. Enable it in system app permissions.</string>
     <string name="layout_keys">Layout &amp; keys</string>
+    <string name="clipboard">Clipboard</string>
     <string name="layout_preview">Preview keyboard</string>
     <string name="keyboard_height">Keyboard height</string>
     <string name="keyboard_height_value">%1$d%% height</string>
@@ -118,8 +119,8 @@
     <string name="long_press_duration_value">Long-press duration: %1$d ms</string>
     <string name="number_row_summary">Always show a number row at the top of the keyboard</string>
     <string name="arrow_keys_summary">Show arrow keys on the keyboard</string>
-    <string name="long_press_symbols_summary">Always show long-press symbols on keys</string>
-    <string name="accented_characters_summary">Long-press to see all available accents</string>
+    <string name="long_press_symbols_summary">Show long-press pop-ups on symbol and number keys</string>
+    <string name="accented_characters_summary">Long-press letter keys to see accented variants (works on its own)</string>
     <string name="key_popups_summary">Show a pop-up when tapping a key</string>
     <string name="large_key_text_summary">Show larger text on keyboard keys</string>
     <string name="image_clipboard_history_summary">Keep copied images in private NovaBoard storage; disabled by default</string>
