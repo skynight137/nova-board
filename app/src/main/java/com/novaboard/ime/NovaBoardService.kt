@@ -1143,7 +1143,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val word =
             suggestionEngine.suggest(path, previousWord).firstOrNull()?.takeIf { it.isNotBlank() }
                 ?: path
-        ic.commitText(word, 1)
+        ic.commitText("$word ", 1)
         learnWordIfAllowed(word)
         previousWord = word
         currentWord.clear()
