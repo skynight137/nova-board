@@ -163,11 +163,6 @@ class MainActivity : AppCompatActivity() {
                         KeyboardPreferences.QUICK_PREDICTION_INSERT,
                     ),
                     PreferenceSpec(
-                        R.string.auto_capitalize,
-                        R.string.auto_capitalize_summary,
-                        KeyboardPreferences.AUTO_CAPITALIZE,
-                    ),
-                    PreferenceSpec(
                         R.string.cursor_control,
                         R.string.cursor_control_summary,
                         KeyboardPreferences.CURSOR_CONTROL,

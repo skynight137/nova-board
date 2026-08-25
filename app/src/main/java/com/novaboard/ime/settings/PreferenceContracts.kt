@@ -6,7 +6,6 @@ private val booleanPreferenceDefaults =
         "show_arrow_keys" to true,
         "key_popups" to false,
         "autocorrect" to false,
-        "auto_capitalize" to true,
         "cursor_control" to true,
         "quick_delete" to true,
         "emoji_predictions" to true,

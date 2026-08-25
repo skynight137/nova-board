@@ -9,7 +9,6 @@ object KeyboardPreferences {
     const val SHOW_ARROW_KEYS = "show_arrow_keys"
     const val KEY_POPUPS = "key_popups"
     const val AUTOCORRECT = "autocorrect"
-    const val AUTO_CAPITALIZE = "auto_capitalize"
     const val CURSOR_CONTROL = "cursor_control"
     const val QUICK_DELETE = "quick_delete"
     const val EMOJI_PREDICTIONS = "emoji_predictions"

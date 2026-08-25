@@ -103,7 +103,6 @@
     <string name="autocorrect">Autocorrect</string>
     <string name="undo_autocorrect">Undo autocorrect on backspace</string>
     <string name="quick_prediction_insert">Quick prediction insert</string>
-    <string name="auto_capitalize">Auto capitalize</string>
     <string name="cursor_control">Cursor control</string>
     <string name="quick_delete">Quick delete</string>
     <string name="clear_typing_data">Clear typing data</string>
@@ -123,7 +122,6 @@
     <string name="autocorrect_summary">Close typos are corrected when you type a word boundary</string>
     <string name="undo_autocorrect_summary">Backspacing after an autocorrection will return the original text</string>
     <string name="quick_prediction_insert_summary">Tapping the spacebar inserts the middle prediction</string>
-    <string name="auto_capitalize_summary">Automatically capitalize after punctuation</string>
     <string name="cursor_control_summary">Tap and hold the spacebar to move the cursor</string>
     <string name="quick_delete_summary">Slide from the delete key to delete the previous word</string>
     <string name="emoji_predictions_summary">Emoji will be suggested on the prediction bar</string>
