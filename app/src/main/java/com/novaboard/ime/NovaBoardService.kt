@@ -31,7 +31,6 @@ import com.novaboard.ime.clipboard.ClipType
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.clipboard.ClipboardItem
 import com.novaboard.ime.clipboard.ClipboardPanel
-import com.novaboard.ime.editing.AutocorrectState
 import com.novaboard.ime.editing.BackspaceResult
 import com.novaboard.ime.editing.DeletingEditor
 import com.novaboard.ime.editing.DeletionController
@@ -39,7 +38,6 @@ import com.novaboard.ime.editing.QuickDeleteResult
 import com.novaboard.ime.editing.RepeatController
 import com.novaboard.ime.editing.RepeatToken
 import com.novaboard.ime.editing.acceptsInputSessionResult
-import com.novaboard.ime.editing.canUndoAutocorrect
 import com.novaboard.ime.editing.shouldResetTrackedTyping
 import com.novaboard.ime.editor.isConversationEditorInputType
 import com.novaboard.ime.editor.isTypeNullEditorInputType
@@ -96,7 +94,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private var emojiPanel: EmojiPanel? = null
     private var gifPanel: GifPanel? = null
     private var toolsMenuView: View? = null
-    private var lastAutocorrectState: AutocorrectState? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var listening = false
     private var inputSession = 0L
@@ -262,7 +259,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun resetTypingState() {
         currentWord.clear()
         previousWord = null
-        lastAutocorrectState = null
     }
 
     private fun resetInputSession() {
@@ -1036,17 +1032,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
         when (key.type) {
             KeyType.CHAR -> {
-                lastAutocorrectState = null
                 ic.commitText(outputChar, 1)
                 currentWord.append(outputChar)
-                maybeAutocorrectLastChar(ic)
             }
             KeyType.SPACE -> {
-                if (currentWord.isNotEmpty() && replaceWithAutocorrect(ic, " ")) {
-                    // The replacement already includes the trailing space.
-                } else {
-                    ic.commitText(" ", 1)
-                }
+                ic.commitText(" ", 1)
                 if (currentWord.isNotEmpty()) {
                     learnWordIfAllowed(currentWord.toString())
                     previousWord = currentWord.toString()
@@ -1057,11 +1047,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             KeyType.COMMA,
             KeyType.PERIOD -> {
                 val suffix = outputChar
-                if (currentWord.isNotEmpty() && replaceWithAutocorrect(ic, suffix)) {
-                    // The replacement already includes punctuation.
-                } else {
-                    ic.commitText(suffix, 1)
-                }
+                ic.commitText(suffix, 1)
                 if (currentWord.isNotEmpty()) {
                     learnWordIfAllowed(currentWord.toString())
                     previousWord = currentWord.toString()
@@ -1077,40 +1063,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (::suggestion1.isInitialized) refreshSuggestions()
     }
 
-    private fun replaceWithAutocorrect(ic: InputConnection, suffix: String): Boolean {
-        if (!KeyboardPreferences.getBoolean(this, KeyboardPreferences.AUTOCORRECT)) {
-            return false
-        }
-        val replacement = suggestionEngine.autocorrect(currentWord.toString()) ?: return false
-        if (
-            replacement.isBlank() || replacement.equals(currentWord.toString(), ignoreCase = true)
-        ) {
-            return false
-        }
-        ic.deleteSurroundingText(currentWord.length, 0)
-        ic.commitText(replacement + suffix, 1)
-        lastAutocorrectState =
-            AutocorrectState(
-                original = currentWord.toString() + suffix,
-                replacement = replacement + suffix,
-                textBeforeCursor = ic.getTextBeforeCursor(128, 0)?.toString().orEmpty(),
-            )
-        learnWordIfAllowed(replacement)
-        previousWord = replacement
-        currentWord.clear()
-        return true
-    }
-
     private fun learnWordIfAllowed(word: String) {
         if (shouldLearnWord(KeyboardPreferences.isIncognitoMode(this), word)) {
             suggestionEngine.learn(word)
         }
     }
-
-    /**
-     * Retained as a hook for future per-character correction; boundary correction happens below.
-     */
-    private fun maybeAutocorrectLastChar(ic: InputConnection) = Unit
 
     override fun onBackspace() {
         if (clipboardPanel?.handleBackspace() == true) return
@@ -1126,20 +1083,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             scheduleSuggestionsRefresh()
             return
         }
-        if (
-            KeyboardPreferences.getBoolean(this, KeyboardPreferences.UNDO_AUTOCORRECT) &&
-                canUndoAutocorrect(
-                    lastAutocorrectState,
-                    currentInputConnection?.getTextBeforeCursor(128, 0)?.toString().orEmpty(),
-                )
-        ) {
-            val state = lastAutocorrectState ?: return
-            currentInputConnection?.deleteSurroundingText(state.replacement.length, 0)
-            currentInputConnection?.commitText(state.original, 1)
-            lastAutocorrectState = null
-            scheduleSuggestionsRefresh()
-            return
-        }
         val result = controller.backspace()
         when (result) {
             is BackspaceResult.Deleted ->
@@ -1150,7 +1093,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             BackspaceResult.Idle -> Unit
         }
         AppLog.i("NovaBoardService", "Backspace typeNull=${typeNullEditorActive()} result=$result")
-        lastAutocorrectState = null
         scheduleSuggestionsRefresh()
     }
 
@@ -1212,7 +1154,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
         if (removedUnits > 0) {
             currentWord.clear()
-            lastAutocorrectState = null
             scheduleSuggestionsRefresh()
         }
         return removedUnits

@@ -100,8 +100,6 @@
     <string name="arrow_keys">Arrow keys</string>
     <string name="key_popups">Key pop-ups</string>
     <string name="image_clipboard_history">Save image clipboard history</string>
-    <string name="autocorrect">Autocorrect</string>
-    <string name="undo_autocorrect">Undo autocorrect on backspace</string>
     <string name="cursor_control">Cursor control</string>
     <string name="quick_delete">Quick delete</string>
     <string name="clear_typing_data">Clear typing data</string>
@@ -118,8 +116,6 @@
     <string name="delete_saved_image_clips_confirmation">This removes saved image clipboard items from NovaBoard. Text clipboard history will remain.</string>
     <string name="saved_image_clips_deleted">Deleted %1$d saved image clips</string>
     <string name="delete">Delete</string>
-    <string name="autocorrect_summary">Close typos are corrected when you type a word boundary</string>
-    <string name="undo_autocorrect_summary">Backspacing after an autocorrection will return the original text</string>
     <string name="cursor_control_summary">Tap and hold the spacebar to move the cursor</string>
     <string name="quick_delete_summary">Slide from the delete key to delete the previous word</string>
     <string name="emoji_predictions_summary">Emoji will be suggested on the prediction bar</string>

@@ -33,16 +33,6 @@ class EditingContractsTest {
     }
 
     @Test
-    fun undoRequiresTheReplacementToRemainAtCursor() {
-        val state = AutocorrectState("teh", "the ", "write the ")
-
-        assertTrue(canUndoAutocorrect(state, "write the "))
-        assertFalse(canUndoAutocorrect(state, "changed the "))
-        assertFalse(canUndoAutocorrect(state, "write the later "))
-        assertFalse(canUndoAutocorrect(null, "write the "))
-    }
-
-    @Test
     fun staleSessionOrRecognizerResultsAreRejected() {
         assertTrue(acceptsInputSessionResult(4L, 4L, 9L, 9L))
         assertFalse(acceptsInputSessionResult(3L, 4L, 9L, 9L))

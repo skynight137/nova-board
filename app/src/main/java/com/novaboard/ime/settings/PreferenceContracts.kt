@@ -5,7 +5,6 @@ private val booleanPreferenceDefaults =
         "show_number_row" to true,
         "show_arrow_keys" to true,
         "key_popups" to false,
-        "autocorrect" to false,
         "cursor_control" to true,
         "quick_delete" to true,
         "emoji_predictions" to true,
@@ -13,7 +12,6 @@ private val booleanPreferenceDefaults =
         "emoji_on_enter" to false,
         "sound_on_keypress" to false,
         "vibration_on_keypress" to false,
-        "undo_autocorrect" to false,
         "image_clipboard_history" to false,
     )
 

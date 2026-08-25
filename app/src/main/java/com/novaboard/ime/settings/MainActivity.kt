@@ -148,16 +148,6 @@ class MainActivity : AppCompatActivity() {
                 R.string.typing,
                 listOf(
                     PreferenceSpec(
-                        R.string.autocorrect,
-                        R.string.autocorrect_summary,
-                        KeyboardPreferences.AUTOCORRECT,
-                    ),
-                    PreferenceSpec(
-                        R.string.undo_autocorrect,
-                        R.string.undo_autocorrect_summary,
-                        KeyboardPreferences.UNDO_AUTOCORRECT,
-                    ),
-                    PreferenceSpec(
                         R.string.cursor_control,
                         R.string.cursor_control_summary,
                         KeyboardPreferences.CURSOR_CONTROL,
