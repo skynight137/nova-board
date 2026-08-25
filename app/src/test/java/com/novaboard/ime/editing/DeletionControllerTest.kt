@@ -44,7 +44,7 @@ class DeletionControllerTest {
     fun typeNullBackspaceSendsOneKeyDeleteAndLeavesConnectionUntouched() {
         val editor = FakeEditor(initialTextBefore = null)
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = true, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = true, ownsText = false, sendKeyDeletes = keys::send)
 
         val result = controller.backspace()
 
@@ -54,10 +54,10 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun normalBackspaceDeletesOneCodePointThroughTheConnection() {
+    fun composingBackspaceDeletesOneCodePointThroughTheConnection() {
         val editor = FakeEditor(initialTextBefore = "abc")
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = false, ownsText = true, sendKeyDeletes = keys::send)
 
         val result = controller.backspace()
 
@@ -68,10 +68,10 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun normalBackspaceRemovesWholeSupplementaryCharacterThroughTheConnection() {
+    fun composingBackspaceRemovesWholeSupplementaryCharacterThroughTheConnection() {
         val editor = FakeEditor(initialTextBefore = "a😀")
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = false, ownsText = true, sendKeyDeletes = keys::send)
 
         val result = controller.backspace()
 
@@ -81,10 +81,10 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun backspaceFallsBackToKeyEventWhenHostHidesBufferFromExtraction() {
+    fun composingBackspaceFallsBackToKeyEventWhenHostHidesBufferFromExtraction() {
         val editor = FakeEditor(initialTextBefore = "", honorsSurroundingDeletes = false)
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = false, ownsText = true, sendKeyDeletes = keys::send)
 
         val result = controller.backspace()
 
@@ -94,10 +94,10 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun backspaceFallsBackToKeyEventWhenHostIgnoresSurroundingDelete() {
+    fun composingBackspaceFallsBackToKeyEventWhenHostIgnoresSurroundingDelete() {
         val editor = FakeEditor(initialTextBefore = "abc", honorsSurroundingDeletes = false)
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = false, ownsText = true, sendKeyDeletes = keys::send)
 
         val result = controller.backspace()
 
@@ -108,10 +108,26 @@ class DeletionControllerTest {
     }
 
     @Test
+    fun committedBackspaceSendsKeyEventWithoutProbingTheConnection() {
+        // Text the IME does not own (pasted, pre-filled, typed by another keyboard): the only
+        // channel hosts honor is a DEL key event, so we must not gamble on deleteSurroundingText.
+        val editor = FakeEditor(initialTextBefore = "abc")
+        val keys = KeyEventRecorder()
+        val controller = DeletionController(editor, typeNull = false, ownsText = false, sendKeyDeletes = keys::send)
+
+        val result = controller.backspace()
+
+        assertEquals(BackspaceResult.KeyDeleted, result)
+        assertEquals(listOf(KeyEvent.KEYCODE_DEL), keys.codes)
+        assertTrue(editor.surroundingDeletes.isEmpty())
+        assertEquals("abc", editor.textBefore)
+    }
+
+    @Test
     fun normalQuickDeleteRemovesPreviousWordThroughTheConnection() {
         val editor = FakeEditor(initialTextBefore = "hello world ")
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = false, ownsText = true, sendKeyDeletes = keys::send)
 
         val result = controller.quickDelete()
 
@@ -122,11 +138,11 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun quickDeleteFallsBackToKeyBurstWhenHostIgnoresSurroundingDelete() {
+    fun composingQuickDeleteFallsBackToKeyBurstWhenHostIgnoresSurroundingDelete() {
         val editor =
             FakeEditor(initialTextBefore = "hello world ", honorsSurroundingDeletes = false)
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = false, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = false, ownsText = true, sendKeyDeletes = keys::send)
 
         val result = controller.quickDelete()
 
@@ -136,10 +152,23 @@ class DeletionControllerTest {
     }
 
     @Test
+    fun committedQuickDeleteUsesWordCountKeyEventsWithoutProbingTheConnection() {
+        val editor = FakeEditor(initialTextBefore = "hello world ")
+        val keys = KeyEventRecorder()
+        val controller = DeletionController(editor, typeNull = false, ownsText = false, sendKeyDeletes = keys::send)
+
+        val result = controller.quickDelete()
+
+        assertEquals(QuickDeleteResult.KeyBurst(6), result)
+        assertEquals(6, keys.codes.size)
+        assertTrue(editor.surroundingDeletes.isEmpty())
+    }
+
+    @Test
     fun typeNullQuickDeleteWithUnobservableTextSendsBoundedBurst() {
         val editor = FakeEditor(initialTextBefore = null)
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = true, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = true, ownsText = false, sendKeyDeletes = keys::send)
 
         val result = controller.quickDelete()
 
@@ -152,7 +181,7 @@ class DeletionControllerTest {
     fun typeNullQuickDeleteUsesWordCountWhenTextIsObservable() {
         val editor = FakeEditor(initialTextBefore = "rm -rf /tmp")
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = true, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = true, ownsText = false, sendKeyDeletes = keys::send)
 
         val result = controller.quickDelete()
 
@@ -164,7 +193,7 @@ class DeletionControllerTest {
     fun typeNullQuickDeleteOnEmptyObservableTextSendsNoEvents() {
         val editor = FakeEditor(initialTextBefore = "")
         val keys = KeyEventRecorder()
-        val controller = DeletionController(editor, typeNull = true, sendKeyDeletes = keys::send)
+        val controller = DeletionController(editor, typeNull = true, ownsText = false, sendKeyDeletes = keys::send)
 
         val result = controller.quickDelete()
 

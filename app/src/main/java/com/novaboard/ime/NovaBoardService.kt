@@ -87,7 +87,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private lateinit var clipboardHistory: ClipboardHistoryManager
     private val suggestionEngine = SuggestionEngine()
-    private val hotkeyController = HotkeyController { currentInputConnection }
+    private val hotkeyController =
+        HotkeyController(
+            getInputConnection = { currentInputConnection },
+            sendKeyViaIme = { sendDownUpKeyEvents(it) },
+        )
     private var clipboardPanel: ClipboardPanel? = null
     private var emojiPanel: EmojiPanel? = null
     private var gifPanel: GifPanel? = null
@@ -932,7 +936,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
                     ic.deleteSurroundingText(beforeChars, afterChars)
             }
-        return DeletionController(editor, typeNullEditorActive(), ::sendKeyDeletes)
+        return DeletionController(
+            editor,
+            typeNullEditorActive(),
+            currentWord.isNotEmpty(),
+            ::sendKeyDeletes,
+        )
     }
 
     private companion object {

@@ -37,19 +37,26 @@ sealed interface QuickDeleteResult {
 const val KEY_EVENT_QUICK_DELETE_BURST = 10
 
 /**
- * Routes Deletion Paths either through InputConnection text mutation or, in Type-Null Editors, as
- * raw KEYCODE_DEL key events. Connection deletes are verified by re-reading the buffer; when the
- * host ignores them or hides the buffer (text inserted by key events, e.g. shell history recall),
- * deletion falls back to key events.
+ * Routes Deletion Paths either through InputConnection text mutation or, when we cannot prove we
+ * own the text before the cursor, as raw KEYCODE_DEL key events.
+ *
+ * The IME cannot tell whose text sits before the cursor, so it must not assume a surrounding-text
+ * delete will be honored for committed text. The only channel every host editor honors for
+ * foreign/foreign-origin text (pasted, pre-filled, typed by another keyboard, shell history recall)
+ * is a DEL key event. We therefore use connection deletes ONLY while we own the text immediately
+ * before the cursor (i.e. we just typed it into `currentWord`), and send key events otherwise — the
+ * strategy SwiftKey and other robust IMEs use. When a connection delete is attempted but the host
+ * ignores it or hides its buffer, deletion still falls back to key events.
  */
 class DeletionController(
     private val editor: DeletingEditor?,
     private val typeNull: Boolean,
+    private val ownsText: Boolean,
     private val sendKeyDeletes: (count: Int) -> Unit,
 ) {
     fun backspace(): BackspaceResult {
         if (editor == null) return BackspaceResult.Idle
-        if (typeNull) {
+        if (typeNull || !ownsText) {
             sendKeyDeletes(1)
             return BackspaceResult.KeyDeleted
         }
@@ -63,37 +70,36 @@ class DeletionController(
             return BackspaceResult.Deleted(before.length - after.length)
         }
         // The host ignored the surrounding-text delete or hides its buffer
-        // from extraction. This is how text inserted by key events (shell
-        // history recall, terminal line editing) looks to us: fall back to a
-        // raw DEL key event, the only channel those editors honor.
+        // from extraction. Fall back to a raw DEL key event, the only channel
+        // those editors honor.
         sendKeyDeletes(1)
         return BackspaceResult.KeyDeleted
     }
 
     fun quickDelete(): QuickDeleteResult {
         if (editor == null) return QuickDeleteResult.KeyBurst(0)
-        if (!typeNull) {
-            val before = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
-            val count = previousWordDeletionCount(before)
-            if (count > 0) {
-                editor.deleteSurroundingText(count, 0)
-                val after = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
-                if (after.length < before.length) {
-                    return QuickDeleteResult.Deleted(before.length - after.length)
+        if (typeNull || !ownsText) {
+            val observable = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT)
+            val events =
+                if (observable == null) {
+                    KEY_EVENT_QUICK_DELETE_BURST
+                } else {
+                    previousWordDeletionCount(observable)
                 }
-            }
-            sendKeyDeletes(KEY_EVENT_QUICK_DELETE_BURST)
-            return QuickDeleteResult.KeyBurst(KEY_EVENT_QUICK_DELETE_BURST)
+            sendKeyDeletes(events)
+            return QuickDeleteResult.KeyBurst(events)
         }
-        val observable = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT)
-        val events =
-            if (observable == null) {
-                KEY_EVENT_QUICK_DELETE_BURST
-            } else {
-                previousWordDeletionCount(observable)
+        val before = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
+        val count = previousWordDeletionCount(before)
+        if (count > 0) {
+            editor.deleteSurroundingText(count, 0)
+            val after = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
+            if (after.length < before.length) {
+                return QuickDeleteResult.Deleted(before.length - after.length)
             }
-        sendKeyDeletes(events)
-        return QuickDeleteResult.KeyBurst(events)
+        }
+        sendKeyDeletes(KEY_EVENT_QUICK_DELETE_BURST)
+        return QuickDeleteResult.KeyBurst(KEY_EVENT_QUICK_DELETE_BURST)
     }
 
     private companion object {
