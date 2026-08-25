@@ -2,7 +2,9 @@ package com.novaboard.ime.view
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -12,6 +14,7 @@ import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.View.MeasureSpec
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -118,6 +121,13 @@ constructor(
     private val QUICK_DELETE_KEY_SPACING_MS = 80L
     private var longPressRunnable: Runnable? = null
     private var popup: PopupWindow? = null
+    private var popupKey: Key? = null
+    private var popupCharRects: List<Rect> = emptyList()
+    private var popupPosX = 0
+    private var popupPosY = 0
+    private var popupViewLocX = 0
+    private var popupViewLocY = 0
+    private var popupSelectedIndex = -1
     private val keyPreviewPopups = mutableMapOf<Int, PopupWindow>()
     private var lastDoubleTapTime = 0L
     private var longPressDuration = 350L
@@ -197,13 +207,7 @@ constructor(
         longPressSymbols =
             KeyboardPreferences.getBoolean(context, KeyboardPreferences.LONG_PRESS_SYMBOLS)
         keyPopups = KeyboardPreferences.getBoolean(context, KeyboardPreferences.KEY_POPUPS)
-        val keyTextSize =
-            if (KeyboardPreferences.getBoolean(context, KeyboardPreferences.LARGE_KEY_TEXT)) {
-                22
-            } else {
-                20
-            }
-        textPaint.textSize = keyTextSize * resources.displayMetrics.scaledDensity
+        textPaint.textSize = 20f * resources.displayMetrics.scaledDensity
         keypressSound =
             KeyboardPreferences.getBoolean(context, KeyboardPreferences.SOUND_ON_KEYPRESS)
         keypressVibration =
@@ -350,6 +354,10 @@ constructor(
                 }
             }
             MotionEvent.ACTION_MOVE -> {
+                if (popup != null && popupKey != null) {
+                    updatePopupSelection(event)
+                    return true
+                }
                 val hit = hitAt(event.x, event.y)
                 if (gestureActive) {
                     gestureDistance +=
@@ -416,6 +424,17 @@ constructor(
                 }
             }
             MotionEvent.ACTION_UP -> {
+                if (popup != null && popupKey != null && popupSelectedIndex >= 0) {
+                    val key = popupKey!!
+                    val ch = key.popupChars[popupSelectedIndex]
+                    cancelPopup()
+                    listener?.onKey(key, ch)
+                    pressedHit = null
+                    pointerHits.clear()
+                    primaryPointerId = MotionEvent.INVALID_POINTER_ID
+                    invalidate()
+                    return true
+                }
                 cancelPopup()
                 cancelDeleteRepeat()
                 if (pointerHits.size > 1 || pressedHit == null) {
@@ -499,9 +518,7 @@ constructor(
     private fun hitAt(x: Float, y: Float): Hit? = hitRects.firstOrNull { it.rect.contains(x, y) }
 
     private fun schedulePopup(hit: Hit) {
-        val accentedCharacters =
-            KeyboardPreferences.getBoolean(context, KeyboardPreferences.ACCENTED_CHARACTERS)
-        if (!shouldShowPopup(hit.key, longPressSymbols, accentedCharacters)) return
+        if (!shouldShowPopup(hit.key, longPressSymbols)) return
         val runnable = Runnable { showPopup(hit) }
         longPressRunnable = runnable
         longPressHandler.postDelayed(runnable, longPressDuration)
@@ -546,6 +563,9 @@ constructor(
         cancelLongPressPopup()
         keyPreviewPopups.values.forEach(PopupWindow::dismiss)
         keyPreviewPopups.clear()
+        popupKey = null
+        popupCharRects = emptyList()
+        popupSelectedIndex = -1
     }
 
     private fun cancelActivePopup(pointerId: Int) {
@@ -581,12 +601,19 @@ constructor(
                     textSize = 20f
                     setTextColor(themeColor(R.color.kb_key_text))
                     setPadding(24, 8, 24, 8)
-                    setOnClickListener {
-                        listener?.onKey(hit.key, ch)
-                        cancelPopup()
-                    }
                 }
             )
+        }
+        // Measure the row so we can map pointer position to a specific alternate character.
+        row.measure(
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        row.layout(0, 0, row.measuredWidth, row.measuredHeight)
+        val rects = mutableListOf<Rect>()
+        for (i in 0 until row.childCount) {
+            val child = row.getChildAt(i)
+            rects.add(Rect(child.left, child.top, child.right, child.bottom))
         }
         val pw =
             PopupWindow(
@@ -597,13 +624,43 @@ constructor(
             )
         val loc = IntArray(2)
         getLocationInWindow(loc)
+        val x = loc[0] + hit.rect.left.toInt()
+        val y = popupTop(loc[1], hit.rect.top, row.measuredHeight)
+        popupPosX = x
+        popupPosY = y
+        popupViewLocX = loc[0]
+        popupViewLocY = loc[1]
+        popupCharRects = rects
+        popupKey = hit.key
+        popupSelectedIndex = -1
         pw.showAtLocation(
             this,
             android.view.Gravity.NO_GRAVITY,
-            loc[0] + hit.rect.left.toInt(),
-            popupTop(loc[1], hit.rect.top, row.measuredHeight),
+            x,
+            y,
         )
         popup = pw
+    }
+
+    /** Track which alternate character the pointer is over while a popup is open. */
+    private fun updatePopupSelection(event: MotionEvent) {
+        val px = event.x + popupViewLocX
+        val py = event.y + popupViewLocY
+        popupSelectedIndex = popupCharRects.indexOfFirst { r ->
+            px >= popupPosX + r.left && px <= popupPosX + r.right &&
+                py >= popupPosY + r.top && py <= popupPosY + r.bottom
+        }
+        (popup?.contentView as? ViewGroup)?.let { row ->
+            for (i in 0 until row.childCount) {
+                row.getChildAt(i).setBackgroundColor(
+                    if (i == popupSelectedIndex) {
+                        themeColor(R.color.kb_on_accent)
+                    } else {
+                        Color.TRANSPARENT
+                    }
+                )
+            }
+        }
     }
 
     private fun popupTop(windowTop: Int, keyTop: Float, popupHeight: Int): Int =

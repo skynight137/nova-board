@@ -133,24 +133,14 @@ class MainActivity : AppCompatActivity() {
                         KeyboardPreferences.SHOW_ARROW_KEYS,
                     ),
                     PreferenceSpec(
-                        R.string.long_press_symbols,
-                        R.string.long_press_symbols_summary,
+                        R.string.long_press_popups,
+                        R.string.long_press_popups_summary,
                         KeyboardPreferences.LONG_PRESS_SYMBOLS,
-                    ),
-                    PreferenceSpec(
-                        R.string.accented_characters,
-                        R.string.accented_characters_summary,
-                        KeyboardPreferences.ACCENTED_CHARACTERS,
                     ),
                     PreferenceSpec(
                         R.string.key_popups,
                         R.string.key_popups_summary,
                         KeyboardPreferences.KEY_POPUPS,
-                    ),
-                    PreferenceSpec(
-                        R.string.large_key_text,
-                        R.string.large_key_text_summary,
-                        KeyboardPreferences.LARGE_KEY_TEXT,
                     ),
                 ),
             )

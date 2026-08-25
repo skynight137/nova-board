@@ -98,10 +98,8 @@
     <string name="settings_reset">Keyboard settings reset</string>
     <string name="number_row">Number row</string>
     <string name="arrow_keys">Arrow keys</string>
-    <string name="long_press_symbols">Long-press symbols</string>
-    <string name="accented_characters">Accented characters</string>
+    <string name="long_press_popups">Long-press pop-ups</string>
     <string name="key_popups">Key pop-ups</string>
-    <string name="large_key_text">Large key text</string>
     <string name="image_clipboard_history">Save image clipboard history</string>
     <string name="autocorrect">Autocorrect</string>
     <string name="quick_period">Quick period</string>
@@ -119,10 +117,8 @@
     <string name="long_press_duration_value">Long-press duration: %1$d ms</string>
     <string name="number_row_summary">Always show a number row at the top of the keyboard</string>
     <string name="arrow_keys_summary">Show arrow keys on the keyboard</string>
-    <string name="long_press_symbols_summary">Show long-press pop-ups on symbol and number keys</string>
-    <string name="accented_characters_summary">Long-press letter keys to see accented variants (works on its own)</string>
+    <string name="long_press_popups_summary">Long-press a key to see and pick its alternate characters</string>
     <string name="key_popups_summary">Show a pop-up when tapping a key</string>
-    <string name="large_key_text_summary">Show larger text on keyboard keys</string>
     <string name="image_clipboard_history_summary">Keep copied images in private NovaBoard storage; disabled by default</string>
     <string name="delete_saved_image_clips">Delete saved image clips</string>
     <string name="delete_saved_image_clips_summary">Remove stored image clipboard items and private files; text clips are kept</string>

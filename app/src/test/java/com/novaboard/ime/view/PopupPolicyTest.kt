@@ -7,38 +7,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PopupPolicyTest {
-    private fun charKey(popupChars: List<String>) =
-        Key(KeyType.CHAR, "e", 'e'.code, popupChars)
-
-    private fun symbolKey(popupChars: List<String>) =
-        Key(KeyType.SYMBOLS, "#", '#'.code, popupChars)
+    private fun key(type: KeyType, popupChars: List<String>) =
+        Key(type, "x", 'x'.code, popupChars)
 
     @Test
-    fun charKeyWithAccentsOnShowsPopup() {
-        assertTrue(shouldShowPopup(charKey(listOf("è", "é")), longPressSymbols = false, accentedCharacters = true))
+    fun popupShowsForAnyKeyWithAlternatesWhenEnabled() {
+        assertTrue(shouldShowPopup(key(KeyType.CHAR, listOf("è", "é")), longPressSymbols = true))
+        assertTrue(shouldShowPopup(key(KeyType.SYMBOLS, listOf("£", "¥")), longPressSymbols = true))
     }
 
     @Test
-    fun charKeyWithAccentsOffHidesPopupEvenIfLongPressSymbolsOn() {
-        assertFalse(shouldShowPopup(charKey(listOf("è", "é")), longPressSymbols = true, accentedCharacters = false))
+    fun popupHiddenWhenSwitchOff() {
+        assertFalse(shouldShowPopup(key(KeyType.CHAR, listOf("è", "é")), longPressSymbols = false))
+        assertFalse(shouldShowPopup(key(KeyType.SYMBOLS, listOf("£", "¥")), longPressSymbols = false))
     }
 
     @Test
-    fun charKeyPopupIndependentOfLongPressSymbols() {
-        assertFalse(shouldShowPopup(charKey(listOf("è", "é")), longPressSymbols = false, accentedCharacters = false))
-        assertTrue(shouldShowPopup(charKey(listOf("è", "é")), longPressSymbols = true, accentedCharacters = true))
-    }
-
-    @Test
-    fun symbolKeyShowsPopupOnlyWhenLongPressSymbolsOn() {
-        assertTrue(shouldShowPopup(symbolKey(listOf("£", "¥")), longPressSymbols = true, accentedCharacters = true))
-        assertTrue(shouldShowPopup(symbolKey(listOf("£", "¥")), longPressSymbols = true, accentedCharacters = false))
-        assertFalse(shouldShowPopup(symbolKey(listOf("£", "¥")), longPressSymbols = false, accentedCharacters = true))
-    }
-
-    @Test
-    fun emptyPopupCharsNeverShowsPopup() {
-        assertFalse(shouldShowPopup(charKey(emptyList()), longPressSymbols = true, accentedCharacters = true))
-        assertFalse(shouldShowPopup(symbolKey(emptyList()), longPressSymbols = true, accentedCharacters = true))
+    fun emptyAlternatesNeverShowPopup() {
+        assertFalse(shouldShowPopup(key(KeyType.CHAR, emptyList()), longPressSymbols = true))
+        assertFalse(shouldShowPopup(key(KeyType.SYMBOLS, emptyList()), longPressSymbols = true))
     }
 }

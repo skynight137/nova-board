@@ -1,20 +1,15 @@
 package com.novaboard.ime.view
 
 import com.novaboard.ime.model.Key
-import com.novaboard.ime.model.KeyType
 
 /**
  * Decides whether a long-press popup should be offered for [key].
  *
- * The two flags are intentionally decoupled: accented-character popups on letter keys
- * ([KeyType.CHAR]) are governed solely by [accentedCharacters], while popups on symbol and
- * number keys are governed solely by [longPressSymbols]. Neither flag gates the other.
+ * A single switch ([longPressSymbols]) governs every popup: any key that defines
+ * [Key.popupChars] (letter accents such as è/é as well as symbol alternatives such as £/¥)
+ * shows its alternates on long-press when the switch is on.
  */
 fun shouldShowPopup(
     key: Key,
     longPressSymbols: Boolean,
-    accentedCharacters: Boolean,
-): Boolean {
-    if (key.popupChars.isEmpty()) return false
-    return if (key.type == KeyType.CHAR) accentedCharacters else longPressSymbols
-}
+): Boolean = longPressSymbols && key.popupChars.isNotEmpty()
