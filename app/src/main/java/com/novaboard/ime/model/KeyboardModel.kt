@@ -19,15 +19,13 @@ enum class KeyType {
 /**
  * A single key on the keyboard.
  *
- * [label] is what's drawn on the key. [popupChars] holds alternate characters historically offered
- * on long-press; the long-press popup feature was removed, so this data is currently unused by the UI.
- * [flexWeight] lets keys size proportionally within a row (e.g. space bar is much wider).
+ * [label] is what's drawn on the key. [flexWeight] lets keys size proportionally within a row
+ * (e.g. space bar is much wider).
  */
 data class Key(
     val type: KeyType,
     val label: String = "",
     val code: Int = 0,
-    val popupChars: List<String> = emptyList(),
     val flexWeight: Float = 1f,
 )
 
@@ -40,25 +38,7 @@ object KeyboardLayouts {
 
     private val numberRow = KeyRow("1234567890".map { Key(KeyType.CHAR, it.toString(), it.code) })
 
-    private val popups =
-        mapOf(
-            'a' to listOf("à", "á", "â", "ä", "ã", "å"),
-            'e' to listOf("è", "é", "ê", "ë"),
-            'i' to listOf("ì", "í", "î", "ï"),
-            'o' to listOf("ò", "ó", "ô", "ö", "õ"),
-            'u' to listOf("ù", "ú", "û", "ü"),
-            's' to listOf("ß", "$"),
-            'c' to listOf("ç"),
-            'n' to listOf("ñ"),
-        )
-
-    private fun letterKey(c: Char) =
-        Key(
-            KeyType.CHAR,
-            c.toString(),
-            c.code,
-            popupChars = popups[c] ?: emptyList(),
-        )
+    private fun letterKey(c: Char) = Key(KeyType.CHAR, c.toString(), c.code)
 
     private val qwertyRow1 = KeyRow("qwertyuiop".map(::letterKey))
     private val qwertyRow2 = KeyRow("asdfghjkl".map(::letterKey))
@@ -77,7 +57,6 @@ object KeyboardLayouts {
                     KeyType.COMMA,
                     ",",
                     ','.code,
-                    popupChars = listOf(";", ":", "·"),
                     flexWeight = 1f,
                 ),
                 Key(KeyType.SPACE, "", ' '.code, flexWeight = 4f),
@@ -85,7 +64,6 @@ object KeyboardLayouts {
                     KeyType.PERIOD,
                     ".",
                     '.'.code,
-                    popupChars = listOf("!", "?", "…"),
                     flexWeight = 1f,
                 ),
                 Key(KeyType.ENTER, "\u23ce", flexWeight = 1.5f),
