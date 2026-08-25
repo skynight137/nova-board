@@ -1,5 +1,6 @@
 package com.novaboard.ime.view
 
+import com.novaboard.ime.QUICK_DELETE_KEY_SPACING_MS
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -113,9 +114,9 @@ constructor(
 
     private val longPressHandler = Handler(Looper.getMainLooper())
 
-    // Per-event spacing NovaBoardService uses for foreign/terminal DEL bursts (keep in sync with
-    // sendKeyDeletes). The repeat reschedules after the full burst so events aren't coalesced.
-    private val QUICK_DELETE_KEY_SPACING_MS = 80L
+    // Per-event spacing NovaBoardService uses for foreign/terminal DEL bursts. Defined once in
+    // NovaBoardService (QUICK_DELETE_KEY_SPACING_MS); the repeat reschedules after the full burst
+    // so events aren't coalesced.
     private val keyPreviewPopups = mutableMapOf<Int, PopupWindow>()
     private var lastDoubleTapTime = 0L
     private var keyPopups = true
@@ -469,7 +470,9 @@ constructor(
                     // don't overlap and get coalesced into a single deletion. Single-event deletes use
                     // the steady 90ms cadence.
                     val delay =
-                        if (queued > 1) (queued - 1) * QUICK_DELETE_KEY_SPACING_MS + 160L else 90L
+                        if (queued > 1)
+                        (queued - 1) * QUICK_DELETE_KEY_SPACING_MS + 160L
+                    else 90L
                     longPressHandler.postDelayed(this, delay)
                 }
             }

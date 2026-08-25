@@ -33,6 +33,15 @@ class EditingContractsTest {
     }
 
     @Test
+    fun quickDeleteCountHandlesWordThenWhitespaceAndEmptyBuffer() {
+        assertEquals(0, quickDeleteCount(""))
+        assertEquals(3, quickDeleteCount("   "))
+        assertEquals(6, quickDeleteCount("hello "))
+        assertEquals(6, quickDeleteCount("hello world "))
+        assertEquals(3, quickDeleteCount("abc"))
+    }
+
+    @Test
     fun staleSessionOrRecognizerResultsAreRejected() {
         assertTrue(acceptsInputSessionResult(4L, 4L, 9L, 9L))
         assertFalse(acceptsInputSessionResult(3L, 4L, 9L, 9L))

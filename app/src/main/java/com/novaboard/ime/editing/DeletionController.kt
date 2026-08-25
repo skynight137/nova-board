@@ -102,6 +102,7 @@ class DeletionController(
                 return QuickDeleteResult.Deleted(before.length - after.length)
             }
         }
+        if (count == 0) return QuickDeleteResult.KeyBurst(0)
         sendKeyDeletes(KEY_EVENT_QUICK_DELETE_BURST)
         return QuickDeleteResult.KeyBurst(KEY_EVENT_QUICK_DELETE_BURST)
     }

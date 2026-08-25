@@ -66,6 +66,9 @@ import java.net.URL
 import java.util.UUID
 import java.util.concurrent.Executors
 
+/** Spacing used when delivering a burst of DEL key events to foreign/terminal editors. */
+internal const val QUICK_DELETE_KEY_SPACING_MS = 80L
+
 class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private lateinit var keyboardView: KeyboardView
@@ -155,6 +158,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onDestroy() {
+        deleteKeyHandler.removeCallbacksAndMessages(null)
         resetInputSession()
         emojiPanel?.dismiss()
         gifPanel?.dismiss()
@@ -213,6 +217,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onFinishInput() {
+        deleteKeyHandler.removeCallbacksAndMessages(null)
         resetInputSession()
         super.onFinishInput()
     }
@@ -925,10 +930,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         // sendDownUpKeyEvents stamps every event with the same uptimeMillis when called
         // back-to-back, and terminal emulators / foreign editors coalesce those
         // duplicate-timestamp events (so a burst deleted only one character — or nothing).
-        // 80ms matches the rate at which char-by-char deletion is already reliable; the
-        // repeat reschedules after the whole burst via the count onQuickDelete reports.
+        // The session guard drops any event whose delivery straddles an input-switch.
+        val session = inputSession
         repeat(count) { i ->
-            deleteKeyHandler.postDelayed({ sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }, i * 80L)
+            deleteKeyHandler.postDelayed(
+                { if (session == inputSession) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) },
+                i * QUICK_DELETE_KEY_SPACING_MS,
+            )
         }
     }
 
@@ -1092,7 +1100,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             BackspaceResult.KeyDeleted -> currentWord.clear()
             BackspaceResult.Idle -> Unit
         }
-        AppLog.i("NovaBoardService", "Backspace typeNull=${typeNullEditorActive()} result=$result")
         scheduleSuggestionsRefresh()
     }
 
@@ -1149,7 +1156,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val controller = deletionController() ?: return 0
         val removedUnits =
             when (val result = controller.quickDelete()) {
-                is QuickDeleteResult.Deleted -> result.utf16Units
+                is QuickDeleteResult.Deleted -> 1
                 is QuickDeleteResult.KeyBurst -> result.events
             }
         if (removedUnits > 0) {
