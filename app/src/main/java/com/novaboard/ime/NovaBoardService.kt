@@ -97,6 +97,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private var gifPanel: GifPanel? = null
     private var toolsMenuView: View? = null
     private var lastAutocorrectState: AutocorrectState? = null
+    private var capsLock = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var listening = false
     private var inputSession = 0L
@@ -212,6 +213,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         resetInputSession()
         applyKeyboardPreferences()
         keyboardView.setShiftState(false)
+        currentInputConnection?.let { maybeAutoCapitalize(it) }
         scheduleSuggestionsRefresh()
     }
 
@@ -959,6 +961,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         const val CURSOR_REPEAT_INTERVAL_MS = 70L
         const val SUGGESTION_REFRESH_DELAY_MS = 40L
         const val GIF_CACHE_DIRECTORY = "gif-share"
+        val SENTENCE_ENDERS = setOf('.', '!', '?')
         const val GIF_SHARE_AUTHORITY = "com.novaboard.ime.gif-share"
         const val MAX_GIF_BYTES = 15L * 1024L * 1024L
         const val DOWNLOAD_BUFFER_SIZE = 16 * 1024
@@ -1040,6 +1043,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 ic.commitText(outputChar, 1)
                 currentWord.append(outputChar)
                 maybeAutocorrectLastChar(ic)
+                maybeAutoCapitalize(ic)
             }
             KeyType.SPACE -> {
                 if (currentWord.isNotEmpty() && replaceWithPrediction(ic, " ")) {
@@ -1067,17 +1071,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     previousWord = currentWord.toString()
                     currentWord.clear()
                 }
-                if (key.type == KeyType.PERIOD) {
-                    // simple auto-cap after sentence end
-                    if (
-                        KeyboardPreferences.getBoolean(
-                            this,
-                            KeyboardPreferences.AUTO_CAPITALIZE,
-                        )
-                    ) {
-                        keyboardView.setShiftState(true)
-                    }
-                }
+                maybeAutoCapitalize(ic)
             }
             else -> Unit
         }
@@ -1110,7 +1104,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         ic.commitText(replacement + suffix, 1)
         lastAutocorrectState =
             AutocorrectState(
-                original = currentWord.toString(),
+                original = currentWord.toString() + suffix,
                 replacement = replacement + suffix,
                 textBeforeCursor = ic.getTextBeforeCursor(128, 0)?.toString().orEmpty(),
             )
@@ -1130,6 +1124,16 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
      * Retained as a hook for future per-character correction; boundary correction happens below.
      */
     private fun maybeAutocorrectLastChar(ic: InputConnection) = Unit
+
+    private fun maybeAutoCapitalize(ic: InputConnection) {
+        if (capsLock) return
+        if (!KeyboardPreferences.getBoolean(this, KeyboardPreferences.AUTO_CAPITALIZE)) return
+        val before = ic.getTextBeforeCursor(128, 0)?.toString().orEmpty()
+        val cap =
+            before.isEmpty() ||
+                SENTENCE_ENDERS.any { terminator -> before.trimEnd().endsWith(terminator) }
+        if (cap) keyboardView.setShiftState(true)
+    }
 
     override fun onBackspace() {
         if (clipboardPanel?.handleBackspace() == true) return
@@ -1196,7 +1200,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
-        // KeyboardView already redraws itself; hook left here for future auto-cap integration.
+        this.capsLock = capsLock
     }
 
     override fun onSwitchToSymbols() = Unit
