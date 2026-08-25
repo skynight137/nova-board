@@ -926,13 +926,14 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private val deleteKeyHandler = Handler(Looper.getMainLooper())
 
     private fun sendKeyDeletes(count: Int) {
-        // Deliver DEL key events spaced a few milliseconds apart rather than in a tight loop.
+        // Deliver DEL key events spaced at a reliable cadence rather than in a tight loop.
         // sendDownUpKeyEvents stamps every event with the same uptimeMillis when called
-        // back-to-back, and terminal emulators / foreign editors drop or coalesce those
+        // back-to-back, and terminal emulators / foreign editors coalesce those
         // duplicate-timestamp events (so a burst deleted only one character — or nothing).
-        // Spacing them yields distinct, monotonic timestamps the host reliably honors.
+        // 80ms matches the rate at which char-by-char deletion is already reliable; the
+        // repeat reschedules after the whole burst via the count onQuickDelete reports.
         repeat(count) { i ->
-            deleteKeyHandler.postDelayed({ sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }, i * 18L)
+            deleteKeyHandler.postDelayed({ sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }, i * 80L)
         }
     }
 
@@ -1234,8 +1235,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         sendDpad(if (direction > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
     }
 
-    override fun onQuickDelete() {
-        val controller = deletionController() ?: return
+    override fun onQuickDelete(): Int {
+        val controller = deletionController() ?: return 0
         val removedUnits =
             when (val result = controller.quickDelete()) {
                 is QuickDeleteResult.Deleted -> result.utf16Units
@@ -1244,8 +1245,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (removedUnits > 0) {
             currentWord.clear()
             lastAutocorrectState = null
-            refreshSuggestions()
+            scheduleSuggestionsRefresh()
         }
+        return removedUnits
     }
 
     override fun onGestureWord(path: String) {

@@ -55,7 +55,7 @@ constructor(
 
         fun onCursorMove(direction: Int)
 
-        fun onQuickDelete()
+        fun onQuickDelete(): Int
 
         fun onGestureWord(path: String)
     }
@@ -112,6 +112,10 @@ constructor(
     private var primaryPointerId = MotionEvent.INVALID_POINTER_ID
 
     private val longPressHandler = Handler(Looper.getMainLooper())
+
+    // Per-event spacing NovaBoardService uses for foreign/terminal DEL bursts (keep in sync with
+    // sendKeyDeletes). The repeat reschedules after the full burst so events aren't coalesced.
+    private val QUICK_DELETE_KEY_SPACING_MS = 80L
     private var longPressRunnable: Runnable? = null
     private var popup: PopupWindow? = null
     private val keyPreviewPopups = mutableMapOf<Int, PopupWindow>()
@@ -467,12 +471,20 @@ constructor(
                 override fun run() {
                     if (pressedHit?.key?.type != KeyType.BACKSPACE) return
                     deleteRepeatTriggered = true
-                    if (quickDelete) {
-                        listener?.onQuickDelete()
-                    } else {
-                        listener?.onBackspace()
-                    }
-                    longPressHandler.postDelayed(this, if (quickDelete) 140L else 90L)
+                    val queued =
+                        if (quickDelete) {
+                            listener?.onQuickDelete() ?: 0
+                        } else {
+                            listener?.onBackspace()
+                            0
+                        }
+                    // A key-event burst (foreign/terminal editors) is delivered at QUICK_DELETE_KEY_SPACING_MS
+                    // per event; reschedule only after the whole burst has been honored so the events
+                    // don't overlap and get coalesced into a single deletion. Single-event deletes use
+                    // the steady 90ms cadence.
+                    val delay =
+                        if (queued > 1) (queued - 1) * QUICK_DELETE_KEY_SPACING_MS + 160L else 90L
+                    longPressHandler.postDelayed(this, delay)
                 }
             }
         deleteRepeatRunnable = runnable

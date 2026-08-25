@@ -784,7 +784,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onSwitchToSymbols() = Unit
                 override fun onSwitchToLetters() = Unit
                 override fun onCursorMove(direction: Int) = Unit
-                override fun onQuickDelete() = Unit
+                override fun onQuickDelete(): Int = 0
                 override fun onGestureWord(path: String) = Unit
 
                 override fun onEmoji() {

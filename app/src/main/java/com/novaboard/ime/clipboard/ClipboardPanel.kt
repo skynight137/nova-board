@@ -168,8 +168,9 @@ class ClipboardPanel(
 
                         override fun onCursorMove(direction: Int) = Unit
 
-                        override fun onQuickDelete() {
+                        override fun onQuickDelete(): Int {
                             searchField.setText("")
+                            return 0
                         }
 
                         override fun onGestureWord(path: String) {
