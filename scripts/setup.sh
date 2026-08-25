@@ -341,6 +341,7 @@ install_android_tools() {
   step "Writing environment files"
   write_env_file
   ok "env.sh written → $ENV_FILE"
+
   cat > "$WORKSPACE/local.properties" <<EOF
 sdk.dir=$SDK
 EOF
@@ -357,22 +358,14 @@ EOF
 }
 
 install_opencode() {
-  step "Installing OpenCode"
-  need_cmd curl
-  mkdir -p "$(dirname "$OPENCODE_CONFIG")"
-  PATH="$OPENCODE_BIN_DIR:$PATH" curl -fsSL https://opencode.ai/install | bash
-  [[ -x "$OPENCODE_BIN_DIR/opencode" ]] ||
-    die "OpenCode installation did not create $OPENCODE_BIN_DIR/opencode"
-  cat > "$OPENCODE_CONFIG" <<EOF
-{
-  "\$schema": "https://opencode.ai/config.json",
-  "skills": {
-    "paths": ["$WORKSPACE/.agents/skills"]
-  }
-}
-EOF
-  ok "OpenCode installed → $OPENCODE_BIN_DIR/opencode"
-  ok "OpenCode config written → $OPENCODE_CONFIG"
+  step "Setup Opencode"
+  git clone --depth=1 --filter=blob:none -q https://github.com/affaan-m/ECC
+  cd ECC
+  npm i opencode-ai
+  npm i --include=dev && npm run build:opencode && ./install.sh --profile full --target opencode
+  cd ..
+  rm -rf ECC
+  curl https://gist.githubusercontent.com/skynight137/8fa648abfd5f20b99235dda0b2cd663b/raw/6616c742dc68c3d7c9bf056d3393260d9805a772/opencode.json -o ~/.opencode/opencode.json
 }
 
 main() {
@@ -386,6 +379,8 @@ main() {
     echo ""
     echo "  Android toolchain size: $USED"
   fi
+
+
 
   # ── Summary ──────────────────────────────────────────────────────────────────
   cat <<SUMMARY

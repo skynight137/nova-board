@@ -15,7 +15,6 @@ First-time provisioning (installs Java 24 + Android SDK into `$HOME`, writes `~/
 ```bash
 bash scripts/setup.sh --android-tools          # toolchain
 bash scripts/setup.sh --skills <owner>/<repo>  # skills into .agents/skills/
-bash scripts/setup.sh --oc                     # OpenCode CLI
 ```
 
 Verification commands:
@@ -60,7 +59,7 @@ Agent-owned knowledge base at `.agents/` (mostly git-local):
 
 - `.agents/memory/` — consolidated **codebase** knowledge by domain (`keyboard-input`, `ime-overlay-tools`, `clipboard-and-gif`, `theme-settings-ui`, `release-ci-security`, `data-contracts`); index in `MEMORY.md`.
 - `.agents/skills/<author>/<skill>/SKILL.md` — installed skills; catalog auto-generated via `node .agents/skills/generate-catalog.mjs > .agents/skills/README.md`.
-- `.agents/rules/` — full ECC coding-rules pack (all languages kept as reference); apply `common/` always and `kotlin/` for `*.kt`/`*.kts` changes today, other language packs when the stack grows.
+- `.agents/rules/` — full coding-rules pack (all languages kept as reference); apply `common/` always and `kotlin/` for `*.kt`/`*.kts` changes today, other language packs when the stack grows.
 - `.agents/plans/` — transient plans, deleted once executed.
 - Policy: memory holds codebase facts only; workflow/tooling rules live here in `AGENTS.md`.
 

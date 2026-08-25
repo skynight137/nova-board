@@ -40,15 +40,6 @@ task = "shell.exec"
 args = "git pull origin dev --rebase continue"
 
 [[workflows.workflow]]
-name = "Opencode"
-mode = "sequential"
-author = 47571172
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "if ! source \"$HOME/env.sh\" 2>/dev/null || ! command -v opencode >/dev/null 2>&1; then bash scripts/setup.sh --oc && source \"$HOME/env.sh\"; fi; exec opencode web --port 8000"
-
-[[workflows.workflow]]
 name = "Setup Android Tools"
 mode = "sequential"
 author = 47591184
@@ -68,17 +59,3 @@ PIP_TRUSTED_HOST = "pypi.org"
 UV_PYTHON_PREFERENCE = "managed"
 UV_PYTHON_DOWNLOADS = "auto"
 UV_PROJECT_ENVIRONMENT = ".venv"
-
-[[ports]]
-localPort = 80
-externalPort = 80
-exposeLocalhost = true
-
-[[ports]]
-localPort = 8000
-externalPort = 8000
-exposeLocalhost = true
-
-[[ports]]
-localPort = 8080
-externalPort = 8080

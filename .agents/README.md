@@ -34,8 +34,6 @@ Skills are stored as `SKILL.md` files under `.agents/skills/<author>/<skill>/`. 
 ---
 name: <skill-name>
 description: <when to use — must mention concrete triggers>
-metadata:
-  origin: ECC
 ---
 ```
 
