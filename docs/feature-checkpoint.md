@@ -45,7 +45,7 @@ These behaviors were manually confirmed in the active keyboard:
 - [✓] Backspace/delete
 - [✓] Multi-touch letter input
 - [✓] Per-touch key previews
-- [✓] Long-press accented characters and symbols
+- [ ] Long-press accented characters and symbols — removed (long-press popup picker retired)
 - [~] Gesture typing is implemented with bounded recognition; broader manual
   device coverage is still recommended
 
@@ -67,8 +67,8 @@ These behaviors were manually confirmed in the active keyboard:
 
 - [✓] Suggestion strip
 - [✓] Next-word prediction
-- [✓] Basic autocorrect helpers
-- [✓] Small grammar helpers
+- [ ] Basic autocorrect helpers — removed (Auto Correct retired; grammar capability was the missing dependency)
+- [ ] Small grammar helpers — removed (retired with Auto Correct)
 - [✓] Learned-word support
 - [~] Seed dictionary is intentionally small and should be expanded before
   production release
@@ -187,7 +187,6 @@ The current seed dictionary is useful for a prototype but limits accuracy.
 Recommended scope:
 
 - replace the seed list with a larger on-device frequency list
-- make autocorrect undoable and visibly understandable
 - add a clear “do not learn”/incognito status indicator
 - test punctuation, emoji, URLs, names, and mixed-language input
 
