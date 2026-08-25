@@ -7,7 +7,6 @@ object KeyboardPreferences {
 
     const val SHOW_NUMBER_ROW = "show_number_row"
     const val SHOW_ARROW_KEYS = "show_arrow_keys"
-    const val LONG_PRESS_SYMBOLS = "long_press_symbols"
     const val KEY_POPUPS = "key_popups"
     const val AUTOCORRECT = "autocorrect"
     const val QUICK_PERIOD = "quick_period"
@@ -23,7 +22,6 @@ object KeyboardPreferences {
     const val EMOJI_FONT = "emoji_font"
     const val UNDO_AUTOCORRECT = "undo_autocorrect"
     const val QUICK_PREDICTION_INSERT = "quick_prediction_insert"
-    const val LONG_PRESS_DURATION = "long_press_duration"
     const val CLEAR_TYPING_DATA = "clear_typing_data"
     const val GESTURE_MODE = "gesture_mode"
     const val INCOGNITO_MODE = "incognito_mode"
@@ -42,17 +40,6 @@ object KeyboardPreferences {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(key, value)
-            .apply()
-    }
-
-    fun getLongPressDuration(context: Context): Int =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(LONG_PRESS_DURATION, 350)
-
-    fun setLongPressDuration(context: Context, value: Int) {
-        context
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(LONG_PRESS_DURATION, value.coerceIn(200, 800))
             .apply()
     }
 

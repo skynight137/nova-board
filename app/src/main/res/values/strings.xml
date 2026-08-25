@@ -98,7 +98,6 @@
     <string name="settings_reset">Keyboard settings reset</string>
     <string name="number_row">Number row</string>
     <string name="arrow_keys">Arrow keys</string>
-    <string name="long_press_popups">Long-press pop-ups</string>
     <string name="key_popups">Key pop-ups</string>
     <string name="image_clipboard_history">Save image clipboard history</string>
     <string name="autocorrect">Autocorrect</string>
@@ -114,10 +113,8 @@
     <string name="emoji_predictions">Emoji predictions</string>
     <string name="dedicated_emoji_key">Dedicated emoji key</string>
     <string name="emoji_on_enter">Emoji access on enter</string>
-    <string name="long_press_duration_value">Long-press duration: %1$d ms</string>
     <string name="number_row_summary">Always show a number row at the top of the keyboard</string>
     <string name="arrow_keys_summary">Show arrow keys on the keyboard</string>
-    <string name="long_press_popups_summary">Long-press a key to see and pick its alternate characters</string>
     <string name="key_popups_summary">Show a pop-up when tapping a key</string>
     <string name="image_clipboard_history_summary">Keep copied images in private NovaBoard storage; disabled by default</string>
     <string name="delete_saved_image_clips">Delete saved image clips</string>

@@ -133,11 +133,6 @@ class MainActivity : AppCompatActivity() {
                         KeyboardPreferences.SHOW_ARROW_KEYS,
                     ),
                     PreferenceSpec(
-                        R.string.long_press_popups,
-                        R.string.long_press_popups_summary,
-                        KeyboardPreferences.LONG_PRESS_SYMBOLS,
-                    ),
-                    PreferenceSpec(
                         R.string.key_popups,
                         R.string.key_popups_summary,
                         KeyboardPreferences.KEY_POPUPS,
@@ -388,45 +383,6 @@ class MainActivity : AppCompatActivity() {
             content.addView(row)
         }
         if (titleRes == R.string.layout_keys) {
-            val durationLabel =
-                TextView(this).apply {
-                    text =
-                        getString(
-                            R.string.long_press_duration_value,
-                            KeyboardPreferences.getLongPressDuration(this@MainActivity),
-                        )
-                    setPadding(0, 18, 0, 4)
-                }
-            content.addView(durationLabel)
-            content.addView(
-                SeekBar(this).apply {
-                    max = 600
-                    progress = KeyboardPreferences.getLongPressDuration(this@MainActivity) - 200
-                    setOnSeekBarChangeListener(
-                        object : SeekBar.OnSeekBarChangeListener {
-                            override fun onProgressChanged(
-                                seekBar: SeekBar?,
-                                progress: Int,
-                                fromUser: Boolean,
-                            ) {
-                                KeyboardPreferences.setLongPressDuration(
-                                    this@MainActivity,
-                                    progress + 200,
-                                )
-                                durationLabel.text =
-                                    getString(
-                                        R.string.long_press_duration_value,
-                                        progress + 200,
-                                    )
-                            }
-
-                            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-
-                            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-                        }
-                    )
-                }
-            )
             val heightLabel =
                 TextView(this).apply {
                     text =

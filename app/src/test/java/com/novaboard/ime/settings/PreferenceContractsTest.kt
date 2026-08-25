@@ -7,7 +7,6 @@ class PreferenceContractsTest {
     @Test
     fun retainedBooleanPreferencesHaveExplicitDefaults() {
         assertEquals(true, defaultBooleanPreference(KeyboardPreferences.SHOW_NUMBER_ROW))
-        assertEquals(false, defaultBooleanPreference(KeyboardPreferences.LONG_PRESS_SYMBOLS))
         assertEquals(false, defaultBooleanPreference(KeyboardPreferences.KEY_POPUPS))
         assertEquals(false, defaultBooleanPreference(KeyboardPreferences.EMOJI_ON_ENTER))
         assertEquals(true, defaultBooleanPreference(KeyboardPreferences.QUICK_DELETE))

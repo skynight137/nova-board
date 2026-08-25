@@ -4,7 +4,6 @@ private val booleanPreferenceDefaults =
     mapOf(
         "show_number_row" to true,
         "show_arrow_keys" to true,
-        "long_press_symbols" to false,
         "key_popups" to false,
         "autocorrect" to false,
         "quick_period" to true,

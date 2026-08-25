@@ -19,9 +19,9 @@ enum class KeyType {
 /**
  * A single key on the keyboard.
  *
- * [label] is what's drawn on the key. [popupChars] are the characters offered on long-press (e.g.
- * long-pressing "e" offers "è é ê ë 3"), matching the "long press symbol" requirement. [flexWeight]
- * lets keys size proportionally within a row (e.g. space bar is much wider).
+ * [label] is what's drawn on the key. [popupChars] holds alternate characters historically offered
+ * on long-press; the long-press popup feature was removed, so this data is currently unused by the UI.
+ * [flexWeight] lets keys size proportionally within a row (e.g. space bar is much wider).
  */
 data class Key(
     val type: KeyType,
