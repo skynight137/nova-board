@@ -52,6 +52,8 @@ class HotkeyController(
         row.addView(hotkeyButton(context, "HOME") { sendKey(KeyEvent.KEYCODE_MOVE_HOME) })
         row.addView(hotkeyButton(context, "END") { sendKey(KeyEvent.KEYCODE_MOVE_END) })
         row.addView(hotkeyButton(context, "F5") { sendKey(KeyEvent.KEYCODE_F5) })
+        row.addView(hotkeyButton(context, "PGUP") { sendKey(KeyEvent.KEYCODE_PAGE_UP) })
+        row.addView(hotkeyButton(context, "PGDN") { sendKey(KeyEvent.KEYCODE_PAGE_DOWN) })
     }
 
     /**
