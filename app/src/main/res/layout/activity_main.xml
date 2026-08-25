@@ -78,6 +78,12 @@
                 android:text="@string/emoji" />
 
             <Button
+                android:id="@+id/btnClipboardSettings"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/clipboard" />
+
+            <Button
                 android:id="@+id/btnSoundSettings"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"
