@@ -163,19 +163,9 @@ class MainActivity : AppCompatActivity() {
                         KeyboardPreferences.QUICK_PREDICTION_INSERT,
                     ),
                     PreferenceSpec(
-                        R.string.quick_period,
-                        R.string.quick_period_summary,
-                        KeyboardPreferences.QUICK_PERIOD,
-                    ),
-                    PreferenceSpec(
                         R.string.auto_capitalize,
                         R.string.auto_capitalize_summary,
                         KeyboardPreferences.AUTO_CAPITALIZE,
-                    ),
-                    PreferenceSpec(
-                        R.string.auto_space,
-                        R.string.auto_space_summary,
-                        KeyboardPreferences.AUTO_SPACE,
                     ),
                     PreferenceSpec(
                         R.string.cursor_control,

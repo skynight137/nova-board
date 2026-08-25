@@ -96,7 +96,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private var emojiPanel: EmojiPanel? = null
     private var gifPanel: GifPanel? = null
     private var toolsMenuView: View? = null
-    private var lastSpaceTime = 0L
     private var lastAutocorrectState: AutocorrectState? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var listening = false
@@ -1043,16 +1042,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 maybeAutocorrectLastChar(ic)
             }
             KeyType.SPACE -> {
-                val now = System.currentTimeMillis()
-                if (
-                    KeyboardPreferences.getBoolean(this, KeyboardPreferences.QUICK_PERIOD) &&
-                        now - lastSpaceTime in 80..500 &&
-                        currentWord.isEmpty()
-                ) {
-                    ic.deleteSurroundingText(1, 0)
-                    ic.commitText(". ", 1)
-                    keyboardView.setShiftState(true)
-                } else if (currentWord.isNotEmpty() && replaceWithPrediction(ic, " ")) {
+                if (currentWord.isNotEmpty() && replaceWithPrediction(ic, " ")) {
                     // The replacement already includes the trailing space.
                 } else {
                     ic.commitText(" ", 1)
@@ -1061,17 +1051,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     learnWordIfAllowed(currentWord.toString())
                     previousWord = currentWord.toString()
                 }
-                lastSpaceTime = now
                 currentWord.clear()
                 scheduleSuggestionsRefresh()
             }
             KeyType.COMMA,
             KeyType.PERIOD -> {
-                val suffix =
-                    outputChar +
-                        if (KeyboardPreferences.getBoolean(this, KeyboardPreferences.AUTO_SPACE))
-                            " "
-                        else ""
+                val suffix = outputChar
                 if (currentWord.isNotEmpty() && replaceWithPrediction(ic, suffix)) {
                     // The replacement already includes punctuation.
                 } else {
@@ -1255,9 +1240,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val word =
             suggestionEngine.suggest(path, previousWord).firstOrNull()?.takeIf { it.isNotBlank() }
                 ?: path
-        val suffix =
-            if (KeyboardPreferences.getBoolean(this, KeyboardPreferences.AUTO_SPACE)) " " else ""
-        ic.commitText(word + suffix, 1)
+        ic.commitText(word, 1)
         learnWordIfAllowed(word)
         previousWord = word
         currentWord.clear()
