@@ -22,3 +22,7 @@ Keep it a minimal system-emoji-only surface: no custom font selector, duplicate 
 ## Symbol layout switchers
 
 Primary and secondary symbol pages place their layout switcher and backspace on the same row for the active number-row preference; build secondary symbols with the same number-row preference as primary so touch targets do not jump when toggling `{&=` ↔ `123`. Keep the four-row shape; order punctuation around the switcher row instead of adding/removing rows.
+
+## In-IME panel layout
+
+Panels (clipboard / gif / emoji) are in-view overlays rendered inside `keyboardSurface` (a FrameLayout that wraps hotkeys + `keyboardView` + `cursorRow`), so they cover only the keyboard region — never the prediction/suggestion strip above. The prediction strip (`suggestionBar`) stays visible and hosts the single shared search field + close button via `PanelSearchController`; the toolbar row only holds tool icons. `computePanelHeight()` returns `keyboardSurface.height`, which already includes the number row (in `keyboardView`) and the arrow/cursor row (when `SHOW_ARROW_KEYS` is on), so the overlay matches the keyboard exactly with no empty gap above the keyboard. Each panel attaches a `PanelSearchController.Sink` on show and detaches on dismiss; the active panel is the only sink driving the shared field.

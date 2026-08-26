@@ -1,8 +1,6 @@
 package com.novaboard.ime.clipboard
 
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -18,7 +16,7 @@ import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
-import com.novaboard.ime.panel.PanelChrome
+import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.view.KeyboardView
 
@@ -32,6 +30,7 @@ class ClipboardPanel(
     private val context: Context,
     private val history: ClipboardHistoryManager,
     private val panelHeight: Int = 0,
+    private val searchController: PanelSearchController,
     private val onPick: (ClipboardItem) -> Unit,
     private val onTogglePin: (ClipboardItem) -> Unit,
     private val onDelete: (ClipboardItem) -> Unit,
@@ -64,21 +63,34 @@ class ClipboardPanel(
         // the list has. This must be set before the first measure pass.
         if (panelHeight > 0) maxPanelHeight = panelHeight
         val root = FrameLayout(context)
-        val chrome =
-            PanelChrome.create(
-                context,
-                context.getString(R.string.clipboard_back_to_keyboard),
-                context.getString(R.string.clipboard_search_hint),
-            )
-        val header = chrome.view
-        searchField = chrome.searchField
-        chrome.closeButton.setOnClickListener { onClose() }
-        searchField.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus && state != PanelState.SEARCH) {
-                state = PanelState.SEARCH
-                updatePanelState()
+        searchField = searchController.getField()
+        searchController.attach(
+            object : PanelSearchController.Sink {
+                override fun onTextChanged(query: String) {
+                    searchQuery = query
+                    refresh()
+                    updateListVisibility()
+                }
+
+                override fun onFocusChanged(hasFocus: Boolean) {
+                    if (hasFocus && state != PanelState.SEARCH) {
+                        state = PanelState.SEARCH
+                        updatePanelState()
+                    }
+                }
+
+                override fun onEditorAction(): Boolean {
+                    if (state == PanelState.SEARCH) {
+                        state = PanelState.RESULTS
+                        updatePanelState()
+                        return true
+                    }
+                    return false
+                }
+
+                override fun onCloseRequested() = onClose()
             }
-        }
+        )
         searchKeyboard =
             KeyboardView(context).apply {
                 listener =
@@ -185,12 +197,6 @@ class ClipboardPanel(
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        root.addView(header, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-        (recycler.layoutParams as FrameLayout.LayoutParams)
-            .apply {
-                topMargin = dp(56)
-            }
-            .also { recycler.layoutParams = it }
         root.addView(
             emptyLabel,
             FrameLayout.LayoutParams(
@@ -198,11 +204,6 @@ class ClipboardPanel(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        (emptyLabel.layoutParams as FrameLayout.LayoutParams)
-            .apply {
-                topMargin = dp(56)
-            }
-            .also { emptyLabel.layoutParams = it }
         root.addView(
             searchKeyboard,
             FrameLayout.LayoutParams(
@@ -256,24 +257,6 @@ class ClipboardPanel(
                 },
             )
         recycler.adapter = adapter
-        searchField.addTextChangedListener(
-            object : TextWatcher {
-                override fun beforeTextChanged(
-                    s: CharSequence?,
-                    start: Int,
-                    count: Int,
-                    after: Int,
-                ) = Unit
-
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    searchQuery = s?.toString().orEmpty()
-                    refresh()
-                    updateListVisibility()
-                }
-
-                override fun afterTextChanged(s: Editable?) = Unit
-            }
-        )
 
         ItemTouchHelper(
                 object :
@@ -312,8 +295,8 @@ class ClipboardPanel(
         // Lock the panel height to the IME window (keyboard) height so it never
         // grows past the screen regardless of how many clipboard rows there are.
         root.post {
-            val kbRoot = (target.parent as? ViewGroup)?.findViewById<View>(R.id.keyboardRoot)
-            val height = kbRoot?.height ?: 0
+            val surface = (target.parent as? ViewGroup)?.findViewById<View>(R.id.keyboardSurface)
+            val height = surface?.height ?: 0
             if (height > 0) {
                 maxPanelHeight = height
                 recycler.requestLayout()
@@ -486,6 +469,7 @@ class ClipboardPanel(
     }
 
     fun dismiss() {
+        searchController.detach()
         history.removeOnChangedListener()
         dismissItemDetail()
         panel?.let { view ->

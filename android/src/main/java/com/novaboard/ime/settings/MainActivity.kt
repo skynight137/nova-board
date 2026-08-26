@@ -714,7 +714,23 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onEmoji() {
                     val container = root.findViewById<FrameLayout>(R.id.emojiPanelContainer)
-                    EmojiPanel(this@MainActivity, 0) {}.show(container)
+                    val previewContext = this@MainActivity
+                    val field =
+                        android.widget.EditText(previewContext).apply {
+                            isFocusable = false
+                            visibility = View.GONE
+                        }
+                    val close =
+                        android.widget.ImageButton(previewContext).apply { visibility = View.GONE }
+                    val controller = com.novaboard.ime.panel.PanelSearchController(field, close)
+                    EmojiPanel(
+                            previewContext,
+                            controller,
+                            0,
+                            onPick = {},
+                            onClose = {},
+                        )
+                        .show(container)
                 }
             }
     }

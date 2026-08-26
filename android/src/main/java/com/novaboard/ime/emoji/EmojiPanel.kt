@@ -3,12 +3,9 @@ package com.novaboard.ime.emoji
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -19,7 +16,7 @@ import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyboardLayouts
-import com.novaboard.ime.panel.PanelChrome
+import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.view.KeyboardView
@@ -38,11 +35,12 @@ private enum class EmojiSearchState {
  */
 class EmojiPanel(
     context: Context,
+    private val searchController: PanelSearchController,
     private val panelHeight: Int,
     private val onPick: (String) -> Unit,
+    private val onClose: () -> Unit = {},
 ) {
     private val ctx: Context = ThemeManager.keyboardContext(context)
-    private val rawContext: Context = context
     private val emojiToItem: Map<String, EmojiItem> = EMOJI_ITEMS.associateBy { it.emoji }
 
     private var container: ViewGroup? = null
@@ -79,44 +77,33 @@ class EmojiPanel(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
             }
-        val header =
-            PanelChrome.create(
-                rawContext,
-                ctx.getString(R.string.emoji_panel_close),
-                ctx.getString(R.string.emoji_search_hint),
-            )
-        content.addView(header.view)
-        searchField = header.searchField
-        header.closeButton.setOnClickListener {
-            if (searchState != EmojiSearchState.BROWSE) resetEmojiSearch() else dismiss()
-        }
-        searchField?.apply {
-            addTextChangedListener(
-                object : TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, p: Int, c: Int, a: Int) = Unit
+        searchField = searchController.getField()
+        searchController.attach(
+            object : PanelSearchController.Sink {
+                override fun onTextChanged(query: String) {
+                    searchQuery = query.trim()
+                    refresh()
+                }
 
-                    override fun onTextChanged(s: CharSequence?, p: Int, c: Int, a: Int) {
-                        searchQuery = s?.toString()?.trim() ?: ""
-                        refresh()
+                override fun onFocusChanged(hasFocus: Boolean) {
+                    if (hasFocus) {
+                        searchState = EmojiSearchState.SEARCH
+                        updateEmojiSearchUi()
                     }
+                }
 
-                    override fun afterTextChanged(s: Editable?) = Unit
-                }
-            )
-            setOnFocusChangeListener { _, hasFocus ->
-                if (hasFocus) {
-                    searchState = EmojiSearchState.SEARCH
-                    updateEmojiSearchUi()
-                }
-            }
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_NULL) {
+                override fun onEditorAction(): Boolean {
                     commitEmojiSearch()
-                    true
-                } else {
-                    false
+                    return true
+                }
+
+                override fun onCloseRequested() {
+                    if (searchState != EmojiSearchState.BROWSE) resetEmojiSearch() else onClose()
                 }
             }
+        )
+        searchField?.apply {
+            // Listeners are wired by PanelSearchController; nothing extra here.
         }
 
         recycler =
@@ -420,6 +407,7 @@ class EmojiPanel(
     }
 
     fun dismiss() {
+        searchController.detach()
         hidePopup()
         panel?.let { container?.removeView(it) }
         container?.visibility = View.GONE

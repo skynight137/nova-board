@@ -20,7 +20,7 @@ import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
-import com.novaboard.ime.panel.PanelChrome
+import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.view.KeyboardView
@@ -31,12 +31,13 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class GifPanel(
     private val context: android.content.Context,
-    private val client: GifClient = GifClient(),
+    private val searchController: PanelSearchController,
     private val onPick: (GifItem) -> Unit,
     private val onClose: () -> Unit,
     private val panelHeight: Int = 0,
 ) {
     private var executor: ExecutorService? = null
+    private val client: GifClient = GifClient()
     private val requestId = AtomicInteger()
     private var target: ViewGroup? = null
     private var root: View? = null
@@ -73,41 +74,42 @@ class GifPanel(
             FrameLayout(context).apply {
                 setBackgroundColor(context.getColor(R.color.kb_background))
             }
-        val chrome =
-            PanelChrome.create(
-                context,
-                context.getString(R.string.gif_close),
-                context.getString(R.string.gif_search_hint),
-            )
-        val header = chrome.view
-        search = chrome.searchField
-        chrome.closeButton.setOnClickListener {
-            if (searchActive) {
-                search.setText("")
-                searchActive = false
-                load("", true)
-                content.visibility = View.VISIBLE
-                setSearchKeyboardVisible(false)
-                search.clearFocus()
-            } else {
-                onClose()
+        search = searchController.getField()
+        searchController.attach(
+            object : PanelSearchController.Sink {
+                override fun onTextChanged(query: String) {
+                    if (searchActive) currentQuery = query
+                }
+
+                override fun onFocusChanged(hasFocus: Boolean) {
+                    if (hasFocus) {
+                        searchActive = true
+                        content.visibility = View.GONE
+                        setSearchKeyboardVisible(true)
+                    }
+                }
+
+                override fun onEditorAction(): Boolean {
+                    load(search.text.toString(), true)
+                    showGifResults()
+                    search.clearFocus()
+                    return true
+                }
+
+                override fun onCloseRequested() {
+                    if (searchActive) {
+                        search.setText("")
+                        searchActive = false
+                        load("", true)
+                        content.visibility = View.VISIBLE
+                        setSearchKeyboardVisible(false)
+                        search.clearFocus()
+                    } else {
+                        onClose()
+                    }
+                }
             }
-        }
-        search.setOnEditorActionListener { _, _, _ ->
-            load(search.text.toString(), true)
-            showGifResults()
-            search.clearFocus()
-            true
-        }
-        // Search is a two-step takeover: focusing the field hides the grid and shows
-        // only the keyboard + search bar; pressing Enter reveals the results.
-        search.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) {
-                searchActive = true
-                content.visibility = View.GONE
-                setSearchKeyboardVisible(true)
-            }
-        }
+        )
         status =
             TextView(context).apply {
                 gravity = Gravity.CENTER
@@ -238,16 +240,14 @@ class GifPanel(
             } else {
                 4
             }
-        val headerHeight = dp(56)
         keyboardHeight = dp(keyboardRows * 58)
         panel.addView(
             content,
             FrameLayout.LayoutParams(-1, -1).apply {
-                topMargin = headerHeight
+                topMargin = 0
                 bottomMargin = keyboardHeight
             },
         )
-        panel.addView(header, FrameLayout.LayoutParams(-1, headerHeight))
         panel.addView(
             searchKeyboard,
             FrameLayout.LayoutParams(-1, keyboardHeight, Gravity.BOTTOM),
@@ -359,6 +359,7 @@ class GifPanel(
     }
 
     fun dismiss() {
+        searchController.detach()
         scrollHandler.removeCallbacks(loadMoreRunnable)
         requestId.incrementAndGet()
         executor?.shutdownNow()

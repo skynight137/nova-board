@@ -76,72 +76,86 @@
 
     <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/kb_divider" />
 
-    <!-- Collapsible hotkeys row: ESC / TAB / CTRL / ALT / nav, for external-keyboard-style input -->
-    <HorizontalScrollView
-        android:id="@+id/hotkeysScroller"
+    <!-- Keyboard surface: hotkeys + keys + arrows, with the panel overlays stacked on top. The
+         prediction/suggestion strip above stays visible and hosts the panel search bar, so the
+         overlay only ever covers the keyboard region (no empty gap above the keyboard). -->
+    <FrameLayout
+        android:id="@+id/keyboardSurface"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:visibility="gone"
-        android:scrollbars="none">
+        android:layout_height="wrap_content">
+
         <LinearLayout
-            android:id="@+id/hotkeysRow"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Collapsible hotkeys row: ESC / TAB / CTRL / ALT / nav, for external-keyboard-style input -->
+            <HorizontalScrollView
+                android:id="@+id/hotkeysScroller"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:visibility="gone"
+                android:scrollbars="none">
+                <LinearLayout
+                    android:id="@+id/hotkeysRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp" />
+            </HorizontalScrollView>
+
+            <!-- Custom-drawn number row + QWERTY + bottom row (see KeyboardView.kt) -->
+            <com.novaboard.ime.view.KeyboardView
+                android:id="@+id/keyboardView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <!-- Row 5: cursor / navigation arrows -->
+            <LinearLayout
+                android:id="@+id/cursorRow"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/nb_cursor_row_height"
+                android:orientation="horizontal"
+                android:gravity="center">
+
+                <ImageButton
+                    android:id="@+id/btnCursorUp"
+                    style="@style/NovaBoardCursorArrow"
+                    android:src="@drawable/ic_arrow_up"
+                    android:contentDescription="@string/cd_cursor_up" />
+                <ImageButton
+                    android:id="@+id/btnCursorDown"
+                    style="@style/NovaBoardCursorArrow"
+                    android:src="@drawable/ic_arrow_down"
+                    android:contentDescription="@string/cd_cursor_down" />
+                <ImageButton
+                    android:id="@+id/btnCursorLeft"
+                    style="@style/NovaBoardCursorArrow"
+                    android:src="@drawable/ic_arrow_left"
+                    android:contentDescription="@string/cd_cursor_left" />
+                <ImageButton
+                    android:id="@+id/btnCursorRight"
+                    style="@style/NovaBoardCursorArrow"
+                    android:src="@drawable/ic_arrow_right"
+                    android:contentDescription="@string/cd_cursor_right" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/emojiPanelContainer"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp" />
-    </HorizontalScrollView>
+            android:visibility="gone" />
 
-    <!-- Custom-drawn number row + QWERTY + bottom row (see KeyboardView.kt) -->
-    <com.novaboard.ime.view.KeyboardView
-        android:id="@+id/keyboardView"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-
-    <!-- Row 5: cursor / navigation arrows -->
-    <LinearLayout
-        android:id="@+id/cursorRow"
-        android:layout_width="match_parent"
-         android:layout_height="@dimen/nb_cursor_row_height"
-        android:orientation="horizontal"
-        android:gravity="center">
-
-        <ImageButton
-            android:id="@+id/btnCursorUp"
-            style="@style/NovaBoardCursorArrow"
-            android:src="@drawable/ic_arrow_up"
-            android:contentDescription="@string/cd_cursor_up" />
-        <ImageButton
-            android:id="@+id/btnCursorDown"
-            style="@style/NovaBoardCursorArrow"
-            android:src="@drawable/ic_arrow_down"
-            android:contentDescription="@string/cd_cursor_down" />
-        <ImageButton
-            android:id="@+id/btnCursorLeft"
-            style="@style/NovaBoardCursorArrow"
-            android:src="@drawable/ic_arrow_left"
-            android:contentDescription="@string/cd_cursor_left" />
-        <ImageButton
-            android:id="@+id/btnCursorRight"
-            style="@style/NovaBoardCursorArrow"
-            android:src="@drawable/ic_arrow_right"
-            android:contentDescription="@string/cd_cursor_right" />
+        <FrameLayout
+            android:id="@+id/overlayPanelContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/kb_background"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone" />
+    </FrameLayout>
     </LinearLayout>
-
-    </LinearLayout>
-
-    <FrameLayout
-        android:id="@+id/emojiPanelContainer"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone" />
-
-    <FrameLayout
-        android:id="@+id/overlayPanelContainer"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/kb_background"
-        android:clickable="true"
-        android:focusable="true"
-        android:visibility="gone" />
 </FrameLayout>

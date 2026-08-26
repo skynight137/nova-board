@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
 import android.os.Bundle
@@ -23,6 +24,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
+import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -51,6 +53,7 @@ import com.novaboard.ime.hotkeys.HotkeyController
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
+import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
 import com.novaboard.ime.suggestion.SuggestionEngine
@@ -83,6 +86,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private lateinit var emojiPanelContainer: android.widget.FrameLayout
     private lateinit var overlayPanelContainer: android.widget.FrameLayout
     private var keyboardRootView: android.view.View? = null
+    private lateinit var keyboardSurface: android.view.View
+    private lateinit var panelSearchField: android.widget.EditText
+    private lateinit var panelCloseButton: android.widget.ImageButton
+    private var panelSearchController: PanelSearchController? = null
     private lateinit var incognitoBanner: TextView
     private var keyboardContext: Context? = null
 
@@ -189,6 +196,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         emojiPanelContainer = root.findViewById(R.id.emojiPanelContainer)
         overlayPanelContainer = root.findViewById(R.id.overlayPanelContainer)
         keyboardRootView = root.findViewById(R.id.keyboardRoot)
+        keyboardSurface = root.findViewById(R.id.keyboardSurface)
         incognitoBanner = root.findViewById(R.id.incognitoBanner)
         incognitoBanner.setOnClickListener {
             KeyboardPreferences.setIncognitoMode(this, false)
@@ -206,6 +214,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         wireToolsBar(root)
         wireCursorRow(root)
         wireSuggestions()
+        createPanelSearchChrome(themedContext)
 
         return root
     }
@@ -563,19 +572,26 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
 
     private fun computePanelHeight(): Int =
-        keyboardRootView?.height?.takeIf { it > 0 }
-            ?: keyboardView?.height?.takeIf { it > 0 }
+        keyboardSurface.height.takeIf { it > 0 }
+            ?: run {
+                    val kb = keyboardView?.height?.takeIf { it > 0 } ?: return@run 0
+                    kb + if (cursorRow.visibility == View.VISIBLE) cursorRow.height else 0
+                }
+                .takeIf { it > 0 }
             ?: (resources.displayMetrics.heightPixels * 2 / 3)
 
     private fun openClipboard(root: View) {
         clipboardPanel?.dismiss()
         dismissToolsMenu()
         val panelHeight = computePanelHeight()
+        enterPanelMode(getString(R.string.clipboard_search_hint))
         clipboardPanel =
             ClipboardPanel(
                 ThemeManager.keyboardContext(this),
                 clipboardHistory,
                 panelHeight,
+                panelSearchController
+                    ?: throw IllegalStateException("panel search chrome not initialized"),
                 onPick = { item -> pasteClipboardItem(item) },
                 onTogglePin = { item -> clipboardHistory.togglePin(item.id) },
                 onDelete = { item -> clipboardHistory.delete(item.id) },
@@ -583,6 +599,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 onClose = {
                     clipboardPanel?.dismiss()
                     clipboardPanel = null
+                    exitPanelMode()
                 },
             )
         clipboardPanel?.show(overlayPanelContainer)
@@ -607,15 +624,20 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         gifPanel?.dismiss()
         val session = inputSession
         val panelHeight = computePanelHeight()
+        enterPanelMode(getString(R.string.gif_search_hint))
         gifPanel =
             GifPanel(
                 this,
+                panelSearchController
+                    ?: throw IllegalStateException("panel search chrome not initialized"),
                 onPick = { item ->
                     if (session == inputSession) insertGif(item)
+                    exitPanelMode()
                 },
                 onClose = {
                     gifPanel?.dismiss()
                     gifPanel = null
+                    exitPanelMode()
                 },
                 panelHeight = panelHeight,
             )
@@ -1035,6 +1057,70 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
     }
 
+    // ---- panel search chrome hosted in the prediction strip ----
+
+    private fun createPanelSearchChrome(ctx: Context) {
+        val density = ctx.resources.displayMetrics.density
+        panelSearchField =
+            android.widget.EditText(ctx).apply {
+                hint = getString(R.string.clipboard_search_hint)
+                setSingleLine(true)
+                showSoftInputOnFocus = false
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setPadding((16 * density).toInt(), 0, (16 * density).toInt(), 0)
+                textSize = 16f
+                background = null
+                setTextColor(ctx.getColor(R.color.kb_key_text))
+                setHintTextColor(dimColor(ctx, R.color.kb_key_text))
+                visibility = View.GONE
+            }
+        panelCloseButton =
+            android.widget.ImageButton(ctx).apply {
+                setImageResource(R.drawable.ic_arrow_back)
+                contentDescription = getString(R.string.cd_close_tools)
+                setBackgroundColor(Color.TRANSPARENT)
+                setColorFilter(ctx.getColor(R.color.kb_toolbar_icon))
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+                minimumWidth = (56 * density).toInt()
+                minimumHeight = (56 * density).toInt()
+                visibility = View.GONE
+            }
+        suggestionBar.addView(
+            panelCloseButton,
+            LinearLayout.LayoutParams((56 * density).toInt(), (56 * density).toInt()),
+        )
+        suggestionBar.addView(
+            panelSearchField,
+            LinearLayout.LayoutParams(0, (56 * density).toInt(), 1f),
+        )
+        panelSearchController = PanelSearchController(panelSearchField, panelCloseButton)
+    }
+
+    private fun dimColor(ctx: Context, colorRes: Int): Int {
+        val c = ctx.getColor(colorRes)
+        return Color.argb(140, Color.red(c), Color.green(c), Color.blue(c))
+    }
+
+    private fun enterPanelMode(hint: String) {
+        panelSearchController?.detach()
+        panelSearchField.hint = hint
+        listOf(suggestion1, suggestion2, suggestion3, toolsToggleFromSuggestions).forEach {
+            it.visibility = View.GONE
+        }
+        panelSearchField.visibility = View.VISIBLE
+        panelCloseButton.visibility = View.VISIBLE
+    }
+
+    private fun exitPanelMode() {
+        panelSearchController?.detach()
+        panelSearchField.visibility = View.GONE
+        panelCloseButton.visibility = View.GONE
+        listOf(suggestion1, suggestion2, suggestion3, toolsToggleFromSuggestions).forEach {
+            it.visibility = View.VISIBLE
+        }
+    }
+
     private fun refreshSuggestions() {
         val typed = typing.currentWord.toString()
         val list = suggestionEngine.suggest(typed, typing.previousWord)
@@ -1162,21 +1248,35 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     override fun onEmoji() {
         if (emojiPanelContainer.visibility == View.VISIBLE) {
             emojiPanel?.dismiss()
+            emojiPanel = null
+            exitPanelMode()
             return
         }
         try {
+            enterPanelMode(getString(R.string.emoji_search_hint))
             emojiPanel =
-                EmojiPanel(this, computePanelHeight()) { emoji ->
-                    currentInputConnection?.commitText(emoji, 1)
-                    resetTypingState()
-                    refreshSuggestionsIfReady()
-                }
+                EmojiPanel(
+                    this,
+                    panelSearchController
+                        ?: throw IllegalStateException("panel search chrome not initialized"),
+                    computePanelHeight(),
+                    onPick = { emoji ->
+                        currentInputConnection?.commitText(emoji, 1)
+                        resetTypingState()
+                        refreshSuggestionsIfReady()
+                    },
+                    onClose = {
+                        emojiPanel = null
+                        exitPanelMode()
+                    },
+                )
             AppLog.i("NovaBoardService", "Emoji panel opened")
             emojiPanel?.show(emojiPanelContainer)
         } catch (t: Throwable) {
             AppLog.e("NovaBoardService", "Emoji panel open failed", t)
             runCatching { emojiPanel?.dismiss() }
             emojiPanel = null
+            exitPanelMode()
         }
     }
 
