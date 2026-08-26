@@ -2,7 +2,9 @@ package com.novaboard.ime.editor
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -112,5 +114,39 @@ class EditorPolicyTest {
     fun nonTextEditorsAreNotConversationEditors() {
         assertFalse(isConversationEditorInputType(InputType.TYPE_CLASS_NUMBER))
         assertFalse(isConversationEditorInputType(InputType.TYPE_CLASS_PHONE))
+    }
+
+    @Test
+    fun enterPerformsExplicitEditorActions() {
+        assertEquals(EditorInfo.IME_ACTION_SEND, enterEditorAction(EditorInfo.IME_ACTION_SEND))
+        assertEquals(EditorInfo.IME_ACTION_DONE, enterEditorAction(EditorInfo.IME_ACTION_DONE))
+        assertEquals(EditorInfo.IME_ACTION_GO, enterEditorAction(EditorInfo.IME_ACTION_GO))
+        assertEquals(
+            EditorInfo.IME_ACTION_NEXT,
+            enterEditorAction(EditorInfo.IME_ACTION_NEXT or EditorInfo.IME_FLAG_NAVIGATE_NEXT),
+        )
+    }
+
+    @Test
+    fun enterInsertsNewlineWithoutExplicitAction() {
+        assertNull(enterEditorAction(EditorInfo.IME_ACTION_NONE))
+        assertNull(enterEditorAction(EditorInfo.IME_ACTION_UNSPECIFIED))
+        assertNull(enterEditorAction(0))
+        assertNull(enterEditorAction(EditorInfo.IME_FLAG_NAVIGATE_NEXT))
+    }
+
+    @Test
+    fun noEnterActionFlagForcesNewlineOverAction() {
+        // WhatsApp-style multi-line chat inputs pair an action label with
+        // IME_FLAG_NO_ENTER_ACTION; Enter must insert a newline, not perform the action.
+        assertNull(
+            enterEditorAction(EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION)
+        )
+        assertNull(
+            enterEditorAction(EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION)
+        )
+        assertNull(
+            enterEditorAction(EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION)
+        )
     }
 }

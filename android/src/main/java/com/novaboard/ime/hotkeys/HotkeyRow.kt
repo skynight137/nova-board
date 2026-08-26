@@ -16,6 +16,10 @@ import com.novaboard.ime.R
 class HotkeyController(
     private val getInputConnection: () -> InputConnection?,
     private val sendKeyViaIme: (Int) -> Unit,
+    private val sendKeyWithMetaViaIme: (keyCode: Int, metaState: Int) -> Unit,
+    private val resolveKeyCode: (Char) -> Int = {
+        KeyEvent.keyCodeFromString("KEYCODE_${it.uppercaseChar()}")
+    },
 ) {
 
     private var ctrlArmed = false
@@ -26,6 +30,14 @@ class HotkeyController(
     fun isCtrlArmed() = ctrlArmed
 
     fun isAltArmed() = altArmed
+
+    fun setCtrlArmed(armed: Boolean) {
+        ctrlArmed = armed
+    }
+
+    fun setAltArmed(armed: Boolean) {
+        altArmed = armed
+    }
 
     fun disarm() {
         ctrlArmed = false
@@ -40,13 +52,13 @@ class HotkeyController(
         row.addView(hotkeyButton(context, "TAB") { sendTab() })
         ctrlView =
             toggleButton(context, "CTRL", { ctrlArmed }) {
-                ctrlArmed = it
+                setCtrlArmed(it)
                 onModifierChanged()
             }
         row.addView(ctrlView)
         altView =
             toggleButton(context, "ALT", { altArmed }) {
-                altArmed = it
+                setAltArmed(it)
                 onModifierChanged()
             }
         row.addView(altView)
@@ -82,12 +94,12 @@ class HotkeyController(
         var meta = 0
         if (ctrlArmed) meta = meta or KeyEvent.META_CTRL_ON
         if (altArmed) meta = meta or KeyEvent.META_ALT_ON
-        val keyCode = KeyEvent.keyCodeFromString("KEYCODE_${char.uppercaseChar()}")
+        val keyCode = resolveKeyCode(char)
         if (meta != 0 && keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-            val now = android.os.SystemClock.uptimeMillis()
-            val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta)
-            ic?.sendKeyEvent(down)
-            ic?.sendKeyEvent(KeyEvent.changeAction(down, KeyEvent.ACTION_UP))
+            // Chords travel through the IME-flagged channel, same as DEL/ESC/ENTER: terminal
+            // emulators (Termux) ignore unflagged IME-sent keys, so a raw ic.sendKeyEvent chord
+            // never arrives. Flagged Ctrl+V reaches Termux as a real ^V control character.
+            sendKeyWithMetaViaIme(keyCode, meta)
         } else {
             ic?.commitText(char.toString(), 1)
         }

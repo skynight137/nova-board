@@ -29,3 +29,21 @@ fun isConversationEditorInputType(inputType: Int): Boolean {
  * zero, so this is an equality check rather than a flag test.
  */
 fun isTypeNullEditorInputType(inputType: Int): Boolean = inputType == EditorInfo.TYPE_NULL
+
+/**
+ * Resolves the Enter key behavior for an editor's [EditorInfo.imeOptions]. Returns the editor
+ * action id to perform, or null when Enter should insert a newline.
+ *
+ * Multi-line chat inputs (e.g. WhatsApp's message box) pair an action label with
+ * [EditorInfo.IME_FLAG_NO_ENTER_ACTION] to request newline-on-Enter; standard keyboards honor the
+ * flag. Performing the action anyway sends or dismisses the editor instead of breaking the line.
+ */
+fun enterEditorAction(imeOptions: Int): Int? {
+    if (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return null
+    val action = imeOptions and EditorInfo.IME_MASK_ACTION
+    return when (action) {
+        EditorInfo.IME_ACTION_NONE,
+        EditorInfo.IME_ACTION_UNSPECIFIED -> null
+        else -> action
+    }
+}
