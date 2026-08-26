@@ -63,7 +63,7 @@ jobs:
           _JAVA_OPTIONS: "-Djava.awt.headless=true"
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleDebug -PnoProguard -PsignAsDebug
+          ./gradlew :android:assembleDebug -PnoProguard -PsignAsDebug
 
       # Step 3: Checkout dev branch to prepare for merging
       - name: Checkout dev branch for merge

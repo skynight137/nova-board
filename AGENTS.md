@@ -20,8 +20,8 @@ bash scripts/setup.sh --skills <owner>/<repo>  # skills into .agents/skills/
 Verification commands:
 
 ```bash
-./gradlew :app:testDebugUnitTest   # JVM unit tests
-./gradlew :app:assembleDebug       # debug build
+./gradlew :android:testDebugUnitTest   # JVM unit tests
+./gradlew :android:assembleDebug       # debug build
 adb devices -l                     # required before any instrumentation test
 ```
 
@@ -45,7 +45,7 @@ Conventional Commits only (`feat:`, `fix:`, `chore:`, scoped like `fix(clipboard
 
 | Path | Purpose |
 |---|---|
-| `app/src/main/java/com/novaboard/ime/` | App source: `NovaBoardService.kt` (IME core), `view/` (KeyboardView), `clipboard/`, `emoji/`, `gesture/`, `settings/` |
+| `android/src/main/java/com/novaboard/ime/` | App source: `NovaBoardService.kt` (IME core), `view/` (KeyboardView), `clipboard/`, `emoji/`, `gesture/`, `settings/` |
 | `docs/releasing.md` | Release pipeline reference |
 | `.releaserc.cjs`, `package.json` | Semantic-release config and deps |
 | `.github/workflows/` | CI: PR build, release, CodeQL, Crowdin |

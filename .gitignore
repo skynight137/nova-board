@@ -118,7 +118,7 @@ gradle-app.setting
 *.apk
 
 # Release signing material
-app/keystore.jks
+android/keystore.jks
 
 # Ignore vscode config
 .vscode/

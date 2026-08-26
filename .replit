@@ -49,11 +49,10 @@ task = "shell.exec"
 args = "bash scripts/setup.sh --android-tools"
 
 [userenv.shared]
-NODE_ENV = "production"
 YARN_REGISTRY = "https://registry.yarnpkg.com/"
 YARN_NPM_REGISTRY_SERVER = "https://registry.yarnpkg.com/"
 PIP_INDEX_URL = "https://pypi.org/simple/"
-npm_config_registry = "https://registry.npmjs.org/"
+NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
 GOPROXY = "https://proxy.golang.org,direct"
 PIP_TRUSTED_HOST = "pypi.org"
 UV_PYTHON_PREFERENCE = "managed"
@@ -67,15 +66,3 @@ externalPort = 8080
 [[ports]]
 localPort = 8091
 externalPort = 80
-
-[[ports]]
-localPort = 8092
-externalPort = 3000
-
-[[ports]]
-localPort = 8093
-externalPort = 3001
-
-[[ports]]
-localPort = 8094
-externalPort = 3002

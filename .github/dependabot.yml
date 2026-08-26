@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Gradle dependencies (root build.gradle.kts, app/build.gradle.kts) and the
+  # Gradle dependencies (root build.gradle.kts, android/build.gradle.kts) and the
   # Gradle wrapper version in gradle/wrapper/gradle-wrapper.properties — both
   # are handled by the "gradle" ecosystem scanning from the repo root.
   - package-ecosystem: "gradle"

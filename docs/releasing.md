@@ -24,7 +24,7 @@ main ──> stable release
 The release workflow uses:
 
 - `KEYSTORE_B64` — base64-encoded PKCS12 keystore stored at
-  `app/keystore.jks`
+  `android/keystore.jks`
 - `KEYSTORE_PASSWORD` — Android keystore password
 - `KEYSTORE_ENTRY_ALIAS` — alias of the release key inside the keystore
 - `KEYSTORE_ENTRY_PASSWORD` — password of the release key entry; for PKCS12,
@@ -228,13 +228,13 @@ committed files.
 ## APK size and inspection
 
 The release build enables R8 minification and resource shrinking in
-`app/build.gradle.kts`. Measure the current artifact after each dependency or
+`android/build.gradle.kts`. Measure the current artifact after each dependency or
 resource change instead of carrying forward a size claim from the source
 template:
 
 ```bash
 source "$HOME/env.sh"
-./gradlew :app:assembleRelease
+./gradlew :android:assembleRelease
 stat -c '%s bytes' "${ANDROID_MODULE:-app}/build/outputs/apk/release/<ProjectName>-release.apk"
 unzip -lv "${ANDROID_MODULE:-app}/build/outputs/apk/release/<ProjectName>-release.apk" \
   | grep -E 'lib/.+\\.so|classes\\.dex|resources\\.arsc'

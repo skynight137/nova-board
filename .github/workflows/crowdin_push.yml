@@ -9,8 +9,8 @@ on:
     branches:
       - dev
     paths:
-      - app/src/main/res/values/plurals.xml
-      - app/src/main/res/values/strings.xml
+      - android/src/main/res/values/plurals.xml
+      - android/src/main/res/values/strings.xml
 
 jobs:
   push:

@@ -56,7 +56,7 @@ android {
     }
 
     signingConfigs {
-        // Private release keystore (app/keystore.jks) — gitignored, never committed.
+        // Private release keystore (android/keystore.jks) — gitignored, never committed.
         // In CI it's written from the base64-encoded KEYSTORE secret (see
         // .github/workflows/release.yml); locally it's generated via keytool.
         create("release") {
@@ -166,7 +166,7 @@ spotless {
         target(
             "*.json",
             ".github/**/*.yml",
-            "app/src/**/*.xml",
+            "android/src/**/*.xml",
             "*.md",
             "*.gitignore",
             "*.properties",
@@ -183,15 +183,15 @@ spotless {
 // secrets are missing — but only when a release variant is actually being
 // assembled/bundled. Checking eagerly inside the `release {}` signing config
 // above would break every task (including `tasks`, `assembleDebug`, `test`)
-// on a fresh checkout that hasn't generated app/keystore.jks yet.
+// on a fresh checkout that hasn't generated android/keystore.jks yet.
 gradle.taskGraph.whenReady {
     val buildingRelease = allTasks.any { it.name.matches(Regex("(?i).*release.*")) }
     if (buildingRelease && android.signingConfigs.getByName("release").storeFile == null) {
         throw GradleException(
-            "Release signing is not configured: app/keystore.jks is missing, or " +
+            "Release signing is not configured: android/keystore.jks is missing, or " +
                 "KEYSTORE_PASSWORD / KEYSTORE_ENTRY_ALIAS / KEYSTORE_ENTRY_PASSWORD are not " +
                 "set. Generate a private release keystore (keytool -genkeypair ... -keystore " +
-                "app/keystore.jks) and set all three env vars/secrets before building a " +
+                "android/keystore.jks) and set all three env vars/secrets before building a " +
                 "release APK. The release build type must never fall back to signingConfigs.debug."
         )
     }
