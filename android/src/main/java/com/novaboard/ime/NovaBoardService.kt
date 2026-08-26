@@ -10,10 +10,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.Gravity
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -38,6 +40,7 @@ import com.novaboard.ime.editing.RepeatToken
 import com.novaboard.ime.editing.acceptsInputSessionResult
 import com.novaboard.ime.editing.quickDeleteUnits
 import com.novaboard.ime.editing.shouldResetTrackedTyping
+import com.novaboard.ime.editor.enterEditorAction
 import com.novaboard.ime.editor.isConversationEditorInputType
 import com.novaboard.ime.editor.isTypeNullEditorInputType
 import com.novaboard.ime.emoji.EmojiPanel
@@ -89,6 +92,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         HotkeyController(
             getInputConnection = { currentInputConnection },
             sendKeyViaIme = { sendDownUpKeyEvents(it) },
+            sendKeyWithMetaViaIme = { keyCode, metaState ->
+                sendDownUpKeyEvents(keyCode, metaState)
+            },
         )
     private var clipboardPanel: ClipboardPanel? = null
     private var emojiPanel: EmojiPanel? = null
@@ -580,6 +586,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 },
             )
         clipboardPanel?.show(overlayPanelContainer)
+        // Pick up items stored by other components (e.g. the share target) while the IME was
+        // alive. Enqueued after show() so the panel's change listener is already registered
+        // and refreshes the list once the reload completes.
+        clipboardHistory.reloadFromStorage()
     }
 
     private fun openGif() {
@@ -721,7 +731,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun commitGifFile(item: GifItem, file: File) {
         runCatching {
-                val gifUri = Uri.parse("content://$AppConfig.GIF_SHARE_AUTHORITY/${file.name}")
+                val gifUri = Uri.parse("content://${AppConfig.GIF_SHARE_AUTHORITY}/${file.name}")
                 val inputConnection = currentInputConnection
                 if (inputConnection == null) {
                     file.delete()
@@ -932,6 +942,43 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun typeNullEditorActive(): Boolean =
         currentInputEditorInfo?.let { isTypeNullEditorInputType(it.inputType) } == true
 
+    /**
+     * [sendDownUpKeyEvents] variant carrying a modifier metaState for Ctrl/Alt chords. Uses the
+     * same IME-flagged event construction as the platform helper: terminal emulators (Termux)
+     * ignore unflagged IME-sent keys, so chords must travel through the flagged channel too.
+     */
+    private fun sendDownUpKeyEvents(keyCode: Int, metaState: Int) {
+        val ic = currentInputConnection ?: return
+        val eventTime = SystemClock.uptimeMillis()
+        val flags = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        ic.sendKeyEvent(
+            KeyEvent(
+                eventTime,
+                eventTime,
+                KeyEvent.ACTION_DOWN,
+                keyCode,
+                0,
+                metaState,
+                KeyCharacterMap.VIRTUAL_KEYBOARD,
+                0,
+                flags,
+            )
+        )
+        ic.sendKeyEvent(
+            KeyEvent(
+                SystemClock.uptimeMillis(),
+                eventTime,
+                KeyEvent.ACTION_UP,
+                keyCode,
+                0,
+                metaState,
+                KeyCharacterMap.VIRTUAL_KEYBOARD,
+                0,
+                flags,
+            )
+        )
+    }
+
     private val deleteKeyHandler = Handler(Looper.getMainLooper())
 
     private fun sendKeyDeletes(count: Int) {
@@ -1096,12 +1143,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
             return
         }
-        val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
-        if (
-            action != null &&
-                action != EditorInfo.IME_ACTION_NONE &&
-                action != EditorInfo.IME_ACTION_UNSPECIFIED
-        ) {
+        val action = currentInputEditorInfo?.imeOptions?.let { enterEditorAction(it) }
+        if (action != null) {
             ic.performEditorAction(action)
         } else {
             ic.commitText("\n", 1)
