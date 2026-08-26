@@ -2,6 +2,8 @@ package com.novaboard.ime.settings
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -98,13 +100,7 @@ class MainActivity : AppCompatActivity() {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
-        findViewById<Button>(R.id.btnExportLog).setOnClickListener {
-            try {
-                createReport.launch("NovaBoard-diagnostic-report.txt")
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(this, R.string.app_log_export_failed, Toast.LENGTH_LONG).show()
-            }
-        }
+        findViewById<Button>(R.id.btnExportLog).setOnClickListener { showExportLogDialog() }
         findViewById<Button>(R.id.btnCheckForUpdates).setOnClickListener {
             try {
                 startActivity(
@@ -266,6 +262,49 @@ class MainActivity : AppCompatActivity() {
                 },
             )
             recreate()
+        }
+    }
+
+    private fun showExportLogDialog() {
+        val options =
+            arrayOf(
+                getString(R.string.app_log_copy_to_clipboard),
+                getString(R.string.app_log_export_as_file),
+            )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.export_app_log)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> copyReportToClipboard()
+                    else -> launchReportExport()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun copyReportToClipboard() {
+        runCatching {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                val report = AppLog.buildReport(this)
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText("NovaBoard diagnostic report", report)
+                )
+            }
+            .onSuccess {
+                Toast.makeText(this, R.string.app_log_copied, Toast.LENGTH_SHORT).show()
+            }
+            .onFailure {
+                AppLog.e("MainActivity", "Failed to copy diagnostic report", it)
+                Toast.makeText(this, R.string.app_log_copy_failed, Toast.LENGTH_LONG).show()
+            }
+    }
+
+    private fun launchReportExport() {
+        try {
+            createReport.launch("NovaBoard-diagnostic-report.txt")
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.app_log_export_failed, Toast.LENGTH_LONG).show()
         }
     }
 
