@@ -44,6 +44,7 @@ class GifPanel(
     private lateinit var search: EditText
     private lateinit var searchKeyboard: KeyboardView
     private lateinit var content: LinearLayout
+    private var searchActive = false
     private var keyboardHeight = 0
 
     fun show(target: ViewGroup) {
@@ -62,16 +63,32 @@ class GifPanel(
             )
         val header = chrome.view
         search = chrome.searchField
+        chrome.closeButton.setOnClickListener {
+            if (searchActive) {
+                search.setText("")
+                searchActive = false
+                load("")
+                content.visibility = View.VISIBLE
+                setSearchKeyboardVisible(false)
+                search.clearFocus()
+            } else {
+                onClose()
+            }
+        }
         search.setOnEditorActionListener { _, _, _ ->
             load(search.text.toString())
+            showGifResults()
             search.clearFocus()
-            setSearchKeyboardVisible(false)
             true
         }
-        // Search is a "takeover": the keyboard only appears while the search field
-        // is focused, so the grid gets the full panel height when just browsing.
+        // Search is a two-step takeover: focusing the field hides the grid and shows
+        // only the keyboard + search bar; pressing Enter reveals the results.
         search.setOnFocusChangeListener { _, hasFocus ->
-            setSearchKeyboardVisible(hasFocus)
+            if (hasFocus) {
+                searchActive = true
+                content.visibility = View.GONE
+                setSearchKeyboardVisible(true)
+            }
         }
         status =
             TextView(context).apply {
@@ -112,8 +129,8 @@ class GifPanel(
 
                         override fun onEnter() {
                             load(search.text.toString())
+                            showGifResults()
                             search.clearFocus()
-                            setSearchKeyboardVisible(false)
                         }
 
                         override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
@@ -283,6 +300,13 @@ class GifPanel(
     }
 
     private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
+
+    // Reveal search results: grid back, embedded keyboard hidden.
+    private fun showGifResults() {
+        searchActive = true
+        content.visibility = View.VISIBLE
+        setSearchKeyboardVisible(false)
+    }
 
     // Toggle the embedded search keyboard. When hidden, the grid reclaims the
     // bottom space so browsing uses the full panel height.

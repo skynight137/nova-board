@@ -25,6 +25,12 @@ import com.novaboard.ime.view.KeyboardView
 
 private const val SPAN_COUNT = 8
 
+private enum class EmojiSearchState {
+    BROWSE,
+    SEARCH,
+    RESULTS,
+}
+
 /**
  * Full Unicode emoji panel: category tabs, search, skin-tone variants (long-press) and recents.
  * Height is bound to the keyboard band ([panelHeight]) so the IME window never exceeds the screen.
@@ -49,6 +55,7 @@ class EmojiPanel(
     private var recentsPosition = -1
     private var searchQuery = ""
     private var activeCategory: EmojiCategory? = null
+    private var searchState = EmojiSearchState.BROWSE
 
     fun show(target: ViewGroup) {
         val root =
@@ -78,7 +85,9 @@ class EmojiPanel(
             )
         content.addView(header.view)
         searchField = header.searchField
-        header.closeButton.setOnClickListener { dismiss() }
+        header.closeButton.setOnClickListener {
+            if (searchState != EmojiSearchState.BROWSE) resetEmojiSearch() else dismiss()
+        }
         searchField?.apply {
             addTextChangedListener(
                 object : TextWatcher {
@@ -93,12 +102,14 @@ class EmojiPanel(
                 }
             )
             setOnFocusChangeListener { _, hasFocus ->
-                setSearchKeyboardVisible(hasFocus)
-                if (hasFocus) setActiveCategory(null)
+                if (hasFocus) {
+                    searchState = EmojiSearchState.SEARCH
+                    updateEmojiSearchUi()
+                }
             }
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_NULL) {
-                    clearFocus()
+                    commitEmojiSearch()
                     true
                 } else {
                     false
@@ -211,7 +222,7 @@ class EmojiPanel(
                         }
 
                         override fun onEnter() {
-                            searchField?.clearFocus()
+                            commitEmojiSearch()
                         }
 
                         override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
@@ -279,8 +290,26 @@ class EmojiPanel(
         }
     }
 
-    private fun setSearchKeyboardVisible(visible: Boolean) {
-        searchKeyboard?.visibility = if (visible) View.VISIBLE else View.GONE
+    private fun commitEmojiSearch() {
+        searchState = EmojiSearchState.RESULTS
+        searchField?.clearFocus()
+        updateEmojiSearchUi()
+    }
+
+    private fun resetEmojiSearch() {
+        searchQuery = ""
+        searchField?.setText("")
+        searchState = EmojiSearchState.BROWSE
+        searchField?.clearFocus()
+        updateEmojiSearchUi()
+    }
+
+    private fun updateEmojiSearchUi() {
+        val searching = searchState == EmojiSearchState.SEARCH
+        recycler?.visibility = if (searching) View.GONE else View.VISIBLE
+        tabBar?.visibility = if (searching) View.GONE else View.VISIBLE
+        searchKeyboard?.visibility = if (searching) View.VISIBLE else View.GONE
+        if (!searching) refresh()
     }
 
     private fun refresh() {
