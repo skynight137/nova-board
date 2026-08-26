@@ -9,3 +9,17 @@ Interactive panels that replace or cover the keyboard (clipboard, GIF, emoji, to
 A modal panel is a replacement for the keyboard, not a decoration above it. Its full-size overlay container must be clickable/focusable so taps cannot reach the hidden key renderer behind it, even where child views do not cover every pixel. When anchoring replacement controls (e.g. close button) use the live source view's window coordinates rather than fixed overlay coordinates — the expandable tools row changes toolbar Y positions.
 
 Concrete case: the tools screen's three-dot/close controls drifted apart when fixed coordinates were used, and a missing touch boundary routed taps through to the hidden keyboard.
+
+## Panel chrome & search consistency contract
+
+All replacement panels (clipboard, GIF, emoji) MUST share one look and one search flow, implemented once in `panel/PanelChrome.kt` (`PanelChrome.create(ctx, closeContentDesc, searchHint)` → `Header(view, closeButton, searchField)`). The contract:
+
+- **Height**: bound to the keyboard band (`panelHeight` from `NovaBoardService.computePanelHeight()`); never full-window.
+- **Navigation**: the close/back control is a left-aligned `ImageButton` (back arrow, `R.color.kb_toolbar_icon`) at the TOP-LEFT of the single-row header.
+- **Header**: one row only — left close button + an always-visible top search `EditText`. No separate per-panel title row or search-icon trigger.
+- **Two-step search takeover** (identical across panels):
+  1. Tap the search field → content (grid/list/tabs) is hidden, only the embedded search keyboard + search field remain (panel looks clean).
+  2. Type the keyword (live filter may update a hidden list, but content stays hidden).
+  3. Press Enter (`IME_ACTION_SEARCH` / embedded keyboard `onEnter`) → content reappears showing results, keyboard hides; panel looks like first open.
+  4. Close/back while searching or in results → reset all search state (clear query, clear focus, show normal content) and only fully dismiss when already in the normal browse state.
+- Clipboard already drove this via `PanelState` (NORMAL/SEARCH/RESULTS) with a focus listener; GIF and emoji were refactored to the same pattern (`searchActive` / `EmojiSearchState`). When adding a new panel, reuse `PanelChrome` and this takeover — do not invent a second search model.
