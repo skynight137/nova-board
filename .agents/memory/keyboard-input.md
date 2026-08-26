@@ -15,9 +15,15 @@ Editors hide or ignore InputConnection text mutation for text they did not origi
 
 Quick delete removes one word at a time, splitting the buffer on whitespace **and** `/` so URLs (`https://a/b/c`) delete segment by segment. It locates the previous word via `getTextBeforeCursor`; when that returns null/empty — common in webviews that withhold their buffer — it falls back to `getSurroundingText`, which those editors still expose, so word-by-word deletion works in inputs like Replit prompts that hide `getTextBeforeCursor`. Only when both are empty does it send a bounded `KEYCODE_DEL` burst (`KEY_EVENT_QUICK_DELETE_BURST`), which is correct for true terminals (Termux) whose buffer is genuinely unavailable. A short pause (`QUICK_DELETE_WORD_PAUSE_MS`) follows each deleted word so the deletion is perceptible. Type-Null editors always take the key-event path directly.
 
-## Enter in Type-Null editors
+## Enter handling
 
 `onEnter()` commits `"\n"` for normal editors, but terminals (Termux) ignore committed text and only react to IME-flagged key events — the same reason DPAD/DEL use `sendDownUpKeyEvents`. For a Type-Null editor, `onEnter()` therefore sends `KEYCODE_ENTER` key events, so prompts such as `[Process completed (code 127) - press Enter]` actually advance.
+
+For non-Type-Null editors, Enter performs an editor action only when `enterEditorAction()` (`editor/EditorPolicy`) resolves one from `imeOptions`. Multi-line chat inputs (WhatsApp's message box) pair an action label with `IME_FLAG_NO_ENTER_ACTION` to request newline-on-Enter; the flag must win over the action, and `IME_ACTION_NONE`/`IME_ACTION_UNSPECIFIED` mean no action. Performing the action despite the flag sends the message or dismisses the keyboard instead of inserting a newline.
+
+## Modifier chords (Ctrl/Alt hotkeys)
+
+Ctrl/Alt chords from the hotkeys row must travel through the IME-flagged channel (`FLAG_SOFT_KEYBOARD | FLAG_KEEP_TOUCH_MODE` down/up events with the metaState), exactly like DEL/ESC/ENTER: terminal emulators (Termux) ignore unflagged IME-sent keys, so a raw `ic.sendKeyEvent` chord silently never arrives, while browsers/editors mask the bug because they handle the context-menu path first. For Ctrl+A/C/X/V, `HotkeyController` tries `performContextMenuAction` first (editor semantics in browsers); terminals return false and fall through to the flagged chord, delivering the real control character (^C, ^V, …) to the terminal.
 
 ## Session boundaries
 

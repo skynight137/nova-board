@@ -84,6 +84,8 @@ Clipboard history (pin, per-item overflow menu, web search, embedded search keyb
 
 ## Gotchas
 
+- **Kotlin templates: `$Object.CONST` is a silent bug** — `"$AppConfig.X"` interpolates the object's `toString()` and appends literal `.X`; property access needs braces (`${AppConfig.X}`). Compiles clean. Grep `\$AppConfig\.` before shipping template edits; full postmortem in `.agents/memory/clipboard-and-gif.md`.
+- **Server rejected the request? Log what you actually sent first** — capture the exact URL/bytes before probing network, edge, TLS, or MITM theories. The Klipy 422 hunt burned hours on environment probes; one logged (redacted) URL line exposed the bug instantly.
 - **New text files need a terminal newline** — patch-added files can fail Spotless on the final byte alone. Check with `git diff --check`; run `./gradlew spotlessApply` after Kotlin edits before the final build.
 - **Spotless has pre-existing repo-wide violations** — don't broad-format unrelated files in a focused change; treat out-of-scope failures as documented limitation.
 - **Gradle daemon loss ≠ source failure** — this environment is memory-constrained. Rely on `gradle.properties`; if a daemon dies, inspect daemon logs first, retry boundedly, and report both results. Never hide the failure with ad hoc `--max-workers`/jvmargs overrides.

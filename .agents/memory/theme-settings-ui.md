@@ -4,6 +4,7 @@
 
 - `InputMethodService` views do not follow `AppCompatDelegate` night-mode changes. Inflate the keyboard from a configuration-bound context for the selected mode (`ThemeManager.keyboardContext`) and rebuild the input view when the stored mode changes — the settings activity and the IME window resolve different resource configurations.
 - Native keyboard button styles must avoid unresolved theme-dependent attributes: some Android 12 device IME windows (e.g. Redmi Note 9 Pro) fail to resolve `?attr/selectableItemBackgroundBorderless` during inflation and crash on the first toolbar button. Use concrete drawable/color resources; keep IME styles self-contained.
+- Icon tint in IME-inflated layouts must use `android:tint`, not `app:tint`. Keyboard views inflate from the non-AppCompat `ThemeManager.keyboardContext`, so `app:tint` (AppCompat-only) is silently ignored and a black-fill drawable (e.g. `ic_more`, `ic_pin`) vanishes on dark rows. Toolbar icons set in code use `setColorFilter(kb_toolbar_icon)` and are unaffected. Likewise, a `GONE` child's `layout_weight` does not absorb space in a `LinearLayout`; keep a weighted always-visible spacer so trailing row buttons stay pinned to the right edge on image rows (see `clipboard_item.xml`).
 
 ## Cursor controls dispatch
 

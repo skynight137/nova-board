@@ -14,7 +14,7 @@ jobs:
   release:
     name: Release
     env:
-      ANDROID_MODULE: ${{ vars.ANDROID_MODULE || 'app' }}
+      ANDROID_MODULE: ${{ vars.ANDROID_MODULE || 'android' }}
     permissions:
       contents: write
       issues: read

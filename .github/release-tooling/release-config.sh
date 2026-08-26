@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 release_tooling_android_module() {
-  local module="${ANDROID_MODULE:-app}"
+  local module="${ANDROID_MODULE:-android}"
 
   if [[ ! "${module}" =~ ^[A-Za-z0-9_.-]+$ ]]; then
     echo "ERROR: ANDROID_MODULE must be a simple Gradle module directory name" >&2

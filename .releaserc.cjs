@@ -1,4 +1,4 @@
-const androidModule = process.env.ANDROID_MODULE || "app";
+const androidModule = process.env.ANDROID_MODULE || "android";
 
 if (!/^[A-Za-z0-9_.-]+$/.test(androidModule)) {
   throw new Error(
