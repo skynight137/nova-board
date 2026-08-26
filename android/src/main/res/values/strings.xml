@@ -85,6 +85,15 @@
     <string name="export_app_log">Export diagnostic report</string>
     <string name="app_log_exported">Diagnostic report exported</string>
     <string name="app_log_export_failed">Unable to export diagnostic report</string>
+    <string name="app_log_copy_to_clipboard">Copy to clipboard</string>
+    <string name="app_log_export_as_file">Export as file</string>
+    <string name="app_log_copied">Diagnostic report copied to clipboard</string>
+    <string name="app_log_copy_failed">Unable to copy diagnostic report</string>
+    <string name="share_target_label">Save to NovaBoard clipboard</string>
+    <string name="share_saved_to_clipboard">Saved to NovaBoard clipboard</string>
+    <string name="share_saved_to_clipboard_count">Saved %1$d items to NovaBoard clipboard</string>
+    <string name="share_save_failed">Unable to save shared content to clipboard</string>
+    <string name="share_blocked_incognito">Incognito mode is on — shared content was not saved</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="release_page_open_failed">Unable to open the release page</string>
     <string name="voice_permission_granted">Microphone access granted. Voice typing is ready.</string>

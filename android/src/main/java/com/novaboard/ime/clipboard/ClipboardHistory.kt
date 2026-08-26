@@ -55,6 +55,74 @@ class ClipboardHistoryManager(private val context: Context) {
             }
             return cleanup.removedCount
         }
+
+        /**
+         * Stores an image explicitly shared from another app into the persisted history. Explicit
+         * sharing expresses user intent directly, so it bypasses the passive image-retention
+         * preference; incognito mode still suppresses storage. Returns the stored item, or null
+         * when nothing was stored.
+         */
+        fun addSharedImage(context: Context, source: Uri, mimeType: String): ClipboardItem? {
+            if (KeyboardPreferences.isIncognitoMode(context)) return null
+            val storedUri = copyImage(context, source, mimeType) ?: return null
+            return addSharedEntry(
+                context,
+                ClipboardItem(0L, ClipType.IMAGE, imageUri = storedUri.toString()),
+            )
+        }
+
+        /**
+         * Stores text explicitly shared from another app into the persisted history. Incognito mode
+         * suppresses storage. Returns the stored item, or null when nothing was stored.
+         */
+        fun addSharedText(context: Context, text: String): ClipboardItem? {
+            if (KeyboardPreferences.isIncognitoMode(context)) return null
+            val clean = clipboardText(directText = text, coercedText = null) ?: return null
+            return addSharedEntry(context, ClipboardItem(0L, ClipType.TEXT, text = clean))
+        }
+
+        private fun addSharedEntry(context: Context, candidate: ClipboardItem): ClipboardItem? {
+            val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val result =
+                ClipboardPersistence.addEntry(
+                    preferences.getString(KEY_ITEMS, null),
+                    candidate,
+                    MAX_UNPINNED,
+                )
+            if (result == null) {
+                // Consecutive duplicate: content is already at the head of the history.
+                if (candidate.type == ClipType.IMAGE) {
+                    candidate.imageUri?.let { deleteImageFile(context, Uri.parse(it)) }
+                }
+                return candidate
+            }
+            preferences.edit().putString(KEY_ITEMS, result.json).apply()
+            result.evictedImageUris.forEach { deleteImageFile(context, Uri.parse(it)) }
+            return result.storedItem
+        }
+
+        private fun copyImage(context: Context, source: Uri, mimeType: String): Uri? {
+            val extension = if (mimeType.endsWith("png")) ".png" else ".bin"
+            val directory = File(context.filesDir, IMAGE_DIR).apply { mkdirs() }
+            val file = File(directory, "${UUID.randomUUID()}$extension")
+            return runCatching {
+                    context.contentResolver.openInputStream(source).use { input ->
+                        checkNotNull(input) { "Image source is unreadable" }
+                        file.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    Uri.parse("content://$OWN_AUTHORITY/${file.name}")
+                }
+                .getOrElse {
+                    file.delete()
+                    null
+                }
+        }
+
+        private fun deleteImageFile(context: Context, uri: Uri) {
+            if (uri.authority == OWN_AUTHORITY) {
+                File(File(context.filesDir, IMAGE_DIR), uri.lastPathSegment.orEmpty()).delete()
+            }
+        }
     }
 
     private val systemClipboard =
@@ -114,6 +182,22 @@ class ClipboardHistoryManager(private val context: Context) {
         listener = null
     }
 
+    /**
+     * Re-reads persisted history from storage, picking up items written by other components (for
+     * example the share target) while this manager instance was alive. Notifies the registered
+     * listener once the reload completes.
+     */
+    fun reloadFromStorage() {
+        if (stopped) return
+        runCatching {
+            worker.execute {
+                if (stopped) return@execute
+                load()
+                notifyChanged()
+            }
+        }
+    }
+
     fun getItems(): List<ClipboardItem> =
         synchronized(items) {
             items.sortedWith(
@@ -152,7 +236,7 @@ class ClipboardHistoryManager(private val context: Context) {
                             ClipboardItem(nextId++, ClipType.TEXT, text = text)
                         }
                 item.uri != null && desc.hasMimeType("image/*") ->
-                    copyImage(item.uri, desc.getMimeType(0) ?: "image/*")?.let { uri ->
+                    copyImage(context, item.uri, desc.getMimeType(0) ?: "image/*")?.let { uri ->
                         ClipboardItem(nextId++, ClipType.IMAGE, imageUri = uri.toString())
                     }
                 else -> null
@@ -207,28 +291,9 @@ class ClipboardHistoryManager(private val context: Context) {
         }
     }
 
-    private fun copyImage(source: Uri, mimeType: String): Uri? {
-        val extension = if (mimeType.endsWith("png")) ".png" else ".bin"
-        val directory = File(context.filesDir, IMAGE_DIR).apply { mkdirs() }
-        val file = File(directory, "${UUID.randomUUID()}$extension")
-        return runCatching {
-                context.contentResolver.openInputStream(source).use { input ->
-                    checkNotNull(input) { "Image source is unreadable" }
-                    file.outputStream().use { output -> input.copyTo(output) }
-                }
-                Uri.parse("content://$OWN_AUTHORITY/${file.name}")
-            }
-            .getOrElse {
-                file.delete()
-                null
-            }
-    }
-
     private fun deleteImageFile(item: ClipboardItem) {
         val uri = item.imageUri?.let(Uri::parse) ?: return
-        if (uri.authority == OWN_AUTHORITY) {
-            File(File(context.filesDir, IMAGE_DIR), uri.lastPathSegment.orEmpty()).delete()
-        }
+        deleteImageFile(context, uri)
     }
 
     private fun save() {
@@ -263,7 +328,7 @@ class ClipboardHistoryManager(private val context: Context) {
                 File(File(context.filesDir, IMAGE_DIR), uri.lastPathSegment.orEmpty()).isFile
             }
         } else {
-            copyImage(uri, "image/*")?.let { item.copy(imageUri = it.toString()) }
+            copyImage(context, uri, "image/*")?.let { item.copy(imageUri = it.toString()) }
         }
     }
 

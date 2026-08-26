@@ -85,4 +85,114 @@ class ClipboardPersistenceTest {
         assertEquals(0, second.removedCount)
         assertEquals(first.remainingJson, second.remainingJson)
     }
+
+    @Test
+    fun addEntryToEmptyHistoryAssignsFirstId() {
+        val result =
+            ClipboardPersistence.addEntry(
+                null,
+                ClipboardItem(0L, ClipType.TEXT, text = "shared"),
+                maxUnpinned = 40,
+            )!!
+
+        assertEquals(1L, result.storedItem.id)
+        assertEquals(
+            listOf("shared"),
+            ClipboardPersistence.decode(result.json).items.map { it.text },
+        )
+        assertTrue(result.evictedImageUris.isEmpty())
+    }
+
+    @Test
+    fun addEntryPrependsAndAssignsNextIdAboveExistingMaximum() {
+        val raw =
+            ClipboardPersistence.encode(
+                listOf(
+                    ClipboardItem(4L, ClipType.TEXT, text = "newest"),
+                    ClipboardItem(2L, ClipType.TEXT, text = "oldest"),
+                )
+            )
+
+        val result =
+            ClipboardPersistence.addEntry(
+                raw,
+                ClipboardItem(0L, ClipType.TEXT, text = "shared"),
+                maxUnpinned = 40,
+            )!!
+
+        assertEquals(5L, result.storedItem.id)
+        assertEquals(
+            listOf("shared", "newest", "oldest"),
+            ClipboardPersistence.decode(result.json).items.map { it.text },
+        )
+    }
+
+    @Test
+    fun addEntrySkipsConsecutiveDuplicateText() {
+        val raw =
+            ClipboardPersistence.encode(listOf(ClipboardItem(1L, ClipType.TEXT, text = "same")))
+
+        val result =
+            ClipboardPersistence.addEntry(
+                raw,
+                ClipboardItem(0L, ClipType.TEXT, text = "same"),
+                maxUnpinned = 40,
+            )
+
+        assertEquals(null, result)
+    }
+
+    @Test
+    fun addEntryTrimEvictsOldestUnpinnedAndReportsImageUris() {
+        val raw =
+            ClipboardPersistence.encode(
+                listOf(
+                    ClipboardItem(2L, ClipType.TEXT, text = "keep"),
+                    ClipboardItem(
+                        1L,
+                        ClipType.IMAGE,
+                        imageUri = "content://com.novaboard.ime.clipboard/a.bin",
+                    ),
+                )
+            )
+
+        val result =
+            ClipboardPersistence.addEntry(
+                raw,
+                ClipboardItem(0L, ClipType.TEXT, text = "shared"),
+                maxUnpinned = 2,
+            )!!
+
+        assertEquals(
+            listOf("shared", "keep"),
+            ClipboardPersistence.decode(result.json).items.map { it.text },
+        )
+        assertEquals(
+            listOf("content://com.novaboard.ime.clipboard/a.bin"),
+            result.evictedImageUris,
+        )
+    }
+
+    @Test
+    fun addEntryTrimNeverEvictsPinnedItems() {
+        val raw =
+            ClipboardPersistence.encode(
+                listOf(
+                    ClipboardItem(2L, ClipType.TEXT, text = "pinned", pinned = true),
+                    ClipboardItem(1L, ClipType.TEXT, text = "old unpinned"),
+                )
+            )
+
+        val result =
+            ClipboardPersistence.addEntry(
+                raw,
+                ClipboardItem(0L, ClipType.TEXT, text = "shared"),
+                maxUnpinned = 1,
+            )!!
+
+        val decoded = ClipboardPersistence.decode(result.json).items
+        assertEquals(listOf("shared", "pinned"), decoded.map { it.text })
+        assertTrue(decoded.single { it.text == "pinned" }.pinned)
+        assertTrue(result.evictedImageUris.isEmpty())
+    }
 }

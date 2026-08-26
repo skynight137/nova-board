@@ -2,11 +2,20 @@
 
 ## Product boundary: image retention
 
-Image clipboard history is opt-in, defaults off for new installs, and must never capture image bytes while disabled. Clipboard images can contain sensitive content. Translation UI is not part of the product surface — do not reintroduce translation controls without a new product/privacy decision.
+Image clipboard history is opt-in, defaults off for new installs, and must never *passively* capture image bytes while disabled. Clipboard images can contain sensitive content. The one exception is the explicit share target: sharing content to NovaBoard from another app is direct user intent and stores the image regardless of the passive preference (incognito still blocks). Translation UI is not part of the product surface — do not reintroduce translation controls without a new product/privacy decision.
 
 ## Durable storage
 
 Store copied image bytes in app-private storage and expose them through the app's own non-exported content provider; provider-owned clipboard URIs are legacy input only. Clipboard provider grants can expire across process restarts and reboots while `InputContentInfo` still needs a readable content URI. Copy new and legacy URIs during capture/load, rewrite migrated entries to the app-owned URI, and delete retained files when entries are deleted or trimmed.
+
+## Share target (save from other apps)
+
+NovaBoard is a system share target so users can share a photo (or text) from another app (e.g. gallery) straight into clipboard history. `ShareReceiverActivity` (`clipboard/ShareReceiverActivity.kt`) is a no-UI activity (`Theme.NoDisplay`, empty `taskAffinity`, `excludeFromRecents`) registered in the manifest for `ACTION_SEND` (`image/*`, `text/plain`) and `ACTION_SEND_MULTIPLE` (`image/*`). Because shared `content://` grants only live for the lifetime of the receiving activity, it copies bytes into app-private storage synchronously in `onCreate` before calling `finish()`.
+
+- Storage goes through `ClipboardHistoryManager.addSharedImage` / `addSharedText` (companion). These express explicit user intent, so shared images are kept regardless of the passive `IMAGE_CLIPBOARD_HISTORY` preference; incognito mode still suppresses storage (checked in the activity for the toast and again in the manager).
+- Persistence is delegated to the pure `ClipboardPersistence.addEntry(raw, candidate, maxUnpinned)`, which assigns the next id, skips a consecutive duplicate (returns null), prepends, trims unpinned entries, and reports evicted image URIs so the caller deletes their files. Unit-tested directly.
+- Multi-image shares are capped at `AppConfig.SHARE_MAX_IMAGES = 10`.
+- The running IME's in-memory history goes stale when the share target writes to the prefs file, so `NovaBoardService.openClipboard` calls `clipboardHistory.reloadFromStorage()` after the panel's change listener is registered; the panel refreshes when the worker reload completes.
 
 ## Item row UI
 
@@ -36,5 +45,14 @@ GIF share cache files stay valid for the full URI handoff window: target editors
   - `gif_rate_limited` — HTTP 429 → `GifClientException.RateLimited` (new); shows "GIF limit reached — try again shortly." so users don't mistake it for a connection error.
   - `gif_error` — any other failure (HTTP non-2xx, unparseable JSON) → "Unable to load GIFs. Check your connection and try again."
 - `GifPanel` debounces scroll load-more (`AppConfig.GIF_LOAD_MORE_DEBOUNCE_MS = 250`) via a main-looper `Handler`, so a single fling can't fire a burst of requests; the pending callback is cleared in `dismiss()`.
-- Logging tag `NovaBoardGif` (`GifClient`) / `NovaBoardGifPanel` (`GifPanel`): logs request, `code=... ratelimit=<remaining>/<limit>`, cache hits, rate-limit/HTTP/JSON failures, and item counts. The API key is redacted in logs (only `query`/`page` are logged, never the keyed URL).
-- Klipy request shape: `GET api/v1/{key}/gifs/trending` and `.../gifs/search?q=...`, params `page` (default 1) and `per_page` (pinned to `AppConfig.GIF_PER_PAGE = 24`). Rate-limit headers: `x-ratelimit-limit`, `x-ratelimit-remaining`.
+- Logging tag `NovaBoardGif` (`GifClient`) / `NovaBoardGifPanel` (`GifPanel`): logs request, `code=... ratelimit=<remaining>/<limit>`, cache hits, rate-limit/HTTP/JSON failures, and item counts. The API key is redacted in logs; HTTP-failure lines additionally record the request URL with the key replaced by `<redacted>`, `cf-ray`/`cf-cache-status`, and a bounded body slice — this URL line is what exposed the 422 template bug below.
+- Klipy request shape: `GET api/v1/{key}/gifs/trending` and `.../gifs/search?q=...`, params `page` (default 1) and `per_page` (pinned to `AppConfig.GIF_PER_PAGE = 24`). Rate-limit headers: `x-ratelimit-limit`, `x-ratelimit-remaining`. `GifClient.endpoint()` is the single place that builds the Klipy URL.
+- Klipy response shape: every `file.{hd,md,sm}` variant (`gif`/`webp`/`jpg`/`mp4`/`webm`) carries `url`, `width`, `height`, `size`. `GifItem` keeps the chosen preview variant's `width`/`height` (0 when absent).
+- GIF grid is a 3-span `StaggeredGridLayoutManager` (`GifPanel` + `GifAdapter`): each tile's height is derived from the API aspect ratio (`spanWidth * h/w`, clamped 64–220dp, 116dp fallback) with `FIT_CENTER` — no center-cropping. Preview binds are tag-guarded (`image.tag == item.slug`) because RecyclerView recycles cells under async loads. Do not wrap the grid in a ScrollView (breaks recycling).
+
+## Klipy 422 postmortem: `$Object.CONST` template trap
+
+- 2026-08-26: GIF panel failed with HTTP 422 `{"errors":{"per_page":["The per page must be an integer."]}}`. Root cause: `"per_page=$AppConfig.GIF_PER_PAGE"` — Kotlin parses `$AppConfig` as an interpolation of the object reference (`toString()` → `com.novaboard.ime.AppConfig@<hash>`) and `.GIF_PER_PAGE` as literal trailing text, so the request sent `per_page=com.novaboard.ime.AppConfig@f6975fb.GIF_PER_PAGE`. This compiles without error; property access in templates always needs braces: `${AppConfig.GIF_PER_PAGE}`.
+- The same bug silently broke GIF sharing: `content://$AppConfig.GIF_SHARE_AUTHORITY/...` in `NovaBoardService.commitGifFile` produced a bogus authority. Both fixed 2026-08-26.
+- Guard: `GifClientTest.endpointEmbedsPerPageAsIntegerLiteral` pins the exact endpoint strings. When touching any string template that embeds `AppConfig` (or any `object`) members, grep for `\$AppConfig\.` — a match is a bug.
+- Debugging lesson: when a server rejects a request, capture the exact bytes/URL the app actually sends FIRST. Curl/env/TLS/MITM probes consumed hours; one logged URL line exposed the bug instantly.

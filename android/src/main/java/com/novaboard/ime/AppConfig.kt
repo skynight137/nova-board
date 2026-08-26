@@ -36,6 +36,11 @@ object AppConfig {
     const val GIF_CACHE_MAX_ENTRIES = 64
     // endregion
 
+    // region Sharing
+    /** Maximum number of images stored from a single ACTION_SEND_MULTIPLE share. */
+    const val SHARE_MAX_IMAGES = 10
+    // endregion
+
     // region Deletion
     /**
      * Key-event burst size for quick delete in a Type-Null Editor where the text before the cursor
