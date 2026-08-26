@@ -3,6 +3,8 @@ package com.novaboard.ime.gif
 import android.util.Log
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.BuildConfig
+import com.novaboard.ime.util.AppLog
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -15,6 +17,8 @@ data class GifItem(
     val title: String,
     val previewUrl: String,
     val contentUrl: String,
+    val width: Int,
+    val height: Int,
 )
 
 data class GifResult(
@@ -33,25 +37,19 @@ class GifClient {
 
     fun load(query: String, page: Int = 1): GifResult {
         val cacheKey = cacheKey(query, page)
-        cache[cacheKey]?.let {
-            Log.d(TAG, "GifClient cache HIT query='${query.take(40)}' page=$page")
-            return it
-        }
+        // The access-order LRU mutates on every read, and panel loads run on a small thread
+        // pool, so all cache access is synchronized.
+        synchronized(cache) { cache[cacheKey] }
+            ?.let {
+                Log.d(TAG, "GifClient cache HIT query='${query.take(40)}' page=$page")
+                return it
+            }
         val apiKey = BuildConfig.KLIPY_API_KEY.trim()
         if (apiKey.isEmpty()) {
-            Log.w(TAG, "GifClient load skipped: KLIPY_API_KEY not configured")
+            AppLog.w(TAG, "GifClient load skipped: KLIPY_API_KEY not configured")
             throw GifClientException.NotConfigured
         }
-        val base =
-            if (query.isBlank()) {
-                "/api/v1/$apiKey/gifs/trending"
-            } else {
-                "/api/v1/$apiKey/gifs/search?q=${URLEncoder.encode(query.trim(), "UTF-8")}"
-            }
-        val separator = if (base.contains("?")) "&" else "?"
-        val endpoint =
-            "$base${separator}per_page=$AppConfig.GIF_PER_PAGE" +
-                if (page > 1) "&page=$page" else ""
+        val endpoint = endpoint(query, page, apiKey)
         Log.d(TAG, "GifClient load query='${query.take(40)}' page=$page (key redacted)")
         val connection =
             (URL("https://api.klipy.com$endpoint").openConnection() as HttpURLConnection).apply {
@@ -70,11 +68,36 @@ class GifClient {
             )
             when {
                 code == 429 -> {
-                    Log.w(TAG, "GifClient rate limited (HTTP 429)")
+                    AppLog.w(TAG, "GifClient rate limited (HTTP 429)")
                     throw GifClientException.RateLimited
                 }
                 code !in 200..299 -> {
-                    Log.w(TAG, "GifClient HTTP failure code=$code")
+                    // Log a bounded, redacted slice of the error body plus the Cloudflare edge
+                    // identity: Klipy JSON errors, edge/WAF rejections, and intermediary block
+                    // pages (carrier proxies, DNS filters) need different fixes. The read itself
+                    // is capped (hostile error bodies must not be materialized in full), and the
+                    // key is redacted before truncation so a cut cannot orphan a key fragment.
+                    val detail =
+                        runCatching {
+                                connection.errorStream?.bufferedReader()?.use { reader ->
+                                    val sample = CharArray(ERROR_BODY_SAMPLE_CHARS)
+                                    val count = reader.read(sample, 0, sample.size)
+                                    if (count > 0) String(sample, 0, count) else ""
+                                }
+                            }
+                            .getOrNull()
+                            .orEmpty()
+                            .replace(apiKey, "<redacted>")
+                            .take(200)
+                            .ifBlank { "<empty>" }
+                    val cfRay = connection.getHeaderField("cf-ray").orEmpty().take(48)
+                    val cfCache = connection.getHeaderField("cf-cache-status").orEmpty().take(16)
+                    val url = "https://api.klipy.com$endpoint".replace(apiKey, "<redacted>")
+                    AppLog.w(
+                        TAG,
+                        "GifClient HTTP failure code=$code url=$url cf-ray=$cfRay " +
+                            "cf-cache=$cfCache body=$detail",
+                    )
                     throw GifClientException.HttpFailure(code)
                 }
             }
@@ -83,21 +106,38 @@ class GifClient {
                 try {
                     parse(body)
                 } catch (e: JSONException) {
-                    Log.w(TAG, "GifClient invalid JSON response (len=${body.length})")
+                    AppLog.w(TAG, "GifClient invalid JSON response (len=${body.length})")
                     throw GifClientException.InvalidResponse
                 }
-            cache[cacheKey] = result
+            synchronized(cache) { cache[cacheKey] = result }
             Log.d(
                 TAG,
                 "GifClient loaded items=${result.items.size} hasMore=${result.hasMore} (cached)",
             )
             return result
+        } catch (e: IOException) {
+            // Connection-level failures (DNS, timeout, TLS, reset) never reach the HTTP-code
+            // checks; record the cause in the exportable app log before surfacing the error.
+            AppLog.w(TAG, "GifClient network failure: ${e.javaClass.simpleName}: ${e.message}")
+            throw e
         } finally {
             connection.disconnect()
         }
     }
 
     private fun cacheKey(query: String, page: Int) = "${query.take(64)}#$page"
+
+    internal fun endpoint(query: String, page: Int, apiKey: String): String {
+        val base =
+            if (query.isBlank()) {
+                "/api/v1/$apiKey/gifs/trending"
+            } else {
+                "/api/v1/$apiKey/gifs/search?q=${URLEncoder.encode(query.trim(), "UTF-8")}"
+            }
+        val separator = if (base.contains("?")) "&" else "?"
+        return "$base${separator}per_page=${AppConfig.GIF_PER_PAGE}" +
+            if (page > 1) "&page=$page" else ""
+    }
 
     internal fun parse(body: String): GifResult {
         val root = JSONObject(body)
@@ -109,11 +149,19 @@ class GifClient {
                 val item = items.optJSONObject(index) ?: continue
                 val file = item.optJSONObject("file") ?: continue
                 val medium = file.optJSONObject("md") ?: file.optJSONObject("sm") ?: continue
-                val preview =
-                    medium.optJSONObject("webp")?.optString("url").orEmpty().ifBlank {
-                        medium.optJSONObject("jpg")?.optString("url").orEmpty()
+                val webp = medium.optJSONObject("webp")
+                val previewVariant =
+                    if (webp != null && webp.optString("url").isNotBlank()) {
+                        webp
+                    } else {
+                        medium.optJSONObject("jpg")
                     }
+                val preview = previewVariant?.optString("url").orEmpty()
                 val content = medium.optJSONObject("gif")?.optString("url").orEmpty()
+                // Klipy reports width/height per file variant; the panel uses them to render
+                // each tile at its native aspect ratio instead of center-cropping.
+                val width = previewVariant?.optInt("width") ?: 0
+                val height = previewVariant?.optInt("height") ?: 0
                 if (
                     item.optString("slug").isNotBlank() &&
                         preview.isNotBlank() &&
@@ -125,6 +173,8 @@ class GifClient {
                             title = item.optString("title").ifBlank { "GIF" },
                             previewUrl = preview,
                             contentUrl = content,
+                            width = width,
+                            height = height,
                         )
                     )
                 }
@@ -157,3 +207,5 @@ sealed class GifClientException : Exception() {
 }
 
 private const val TAG = "NovaBoardGif"
+
+private const val ERROR_BODY_SAMPLE_CHARS = 4096

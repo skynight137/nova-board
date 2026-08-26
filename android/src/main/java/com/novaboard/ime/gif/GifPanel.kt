@@ -10,10 +10,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
@@ -21,6 +22,7 @@ import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.panel.PanelChrome
 import com.novaboard.ime.settings.KeyboardPreferences
+import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.view.KeyboardView
 import java.net.URL
 import java.util.concurrent.ExecutorService
@@ -38,7 +40,8 @@ class GifPanel(
     private val requestId = AtomicInteger()
     private var target: ViewGroup? = null
     private var root: View? = null
-    private lateinit var grid: GridLayout
+    private lateinit var grid: RecyclerView
+    private lateinit var adapter: GifAdapter
 
     private lateinit var status: TextView
     private lateinit var search: EditText
@@ -53,6 +56,14 @@ class GifPanel(
     private val scrollHandler = Handler(Looper.getMainLooper())
     private val loadMoreRunnable = Runnable { load(currentQuery, false) }
     private val gifTag = "NovaBoardGifPanel"
+
+    private companion object {
+        const val GIF_SPAN_COUNT = 3
+        const val GIF_CELL_MIN_HEIGHT_DP = 64
+        const val GIF_CELL_MAX_HEIGHT_DP = 220
+        const val GIF_CELL_DEFAULT_HEIGHT_DP = 116
+        const val GIF_LOAD_MORE_THRESHOLD = 6
+    }
 
     fun show(target: ViewGroup) {
         dismiss()
@@ -108,25 +119,45 @@ class GifPanel(
                 orientation = LinearLayout.VERTICAL
             }
         content.addView(status, LinearLayout.LayoutParams(-1, dp(52)))
-        val scroll = android.widget.ScrollView(context)
         grid =
-            GridLayout(context).apply {
-                columnCount = 3
-                useDefaultMargins = false
+            RecyclerView(context).apply {
+                layoutManager =
+                    StaggeredGridLayoutManager(GIF_SPAN_COUNT, StaggeredGridLayoutManager.VERTICAL)
                 setPadding(dp(4), 0, dp(4), dp(8))
+                clipToPadding = false
             }
-        scroll.addView(grid)
-        content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        scroll.viewTreeObserver.addOnScrollChangedListener {
-            val child = scroll.getChildAt(0) ?: return@addOnScrollChangedListener
-            val distanceToBottom = child.bottom - (scroll.height + scroll.scrollY)
-            if (distanceToBottom <= dp(160) && hasMore && !loading) {
-                // Debounce: only fire once scrolling settles near the bottom so a single
-                // fling doesn't burn multiple requests against the API rate limit.
-                scrollHandler.removeCallbacks(loadMoreRunnable)
-                scrollHandler.postDelayed(loadMoreRunnable, AppConfig.GIF_LOAD_MORE_DEBOUNCE_MS)
+        adapter =
+            GifAdapter(
+                spanWidthProvider = ::spanWidth,
+                minCellHeightPx = dp(GIF_CELL_MIN_HEIGHT_DP),
+                maxCellHeightPx = dp(GIF_CELL_MAX_HEIGHT_DP),
+                defaultCellHeightPx = dp(GIF_CELL_DEFAULT_HEIGHT_DP),
+                marginPx = dp(2),
+                onPick = onPick,
+                onBindPreview = ::bindPreview,
+            )
+        grid.adapter = adapter
+        content.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        grid.addOnScrollListener(
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    if (!hasMore || loading) return
+                    val layoutManager =
+                        recyclerView.layoutManager as? StaggeredGridLayoutManager ?: return
+                    val lastVisible =
+                        layoutManager.findLastVisibleItemPositions(null).maxOrNull() ?: return
+                    if (lastVisible >= adapter.itemCount - GIF_LOAD_MORE_THRESHOLD) {
+                        // Debounce: only fire once scrolling settles near the bottom so a single
+                        // fling doesn't burn multiple requests against the API rate limit.
+                        scrollHandler.removeCallbacks(loadMoreRunnable)
+                        scrollHandler.postDelayed(
+                            loadMoreRunnable,
+                            AppConfig.GIF_LOAD_MORE_DEBOUNCE_MS,
+                        )
+                    }
+                }
             }
-        }
+        )
         searchKeyboard =
             KeyboardView(context).apply {
                 listener =
@@ -243,7 +274,7 @@ class GifPanel(
         if (reset) {
             currentQuery = query
             currentPage = 1
-            grid.removeAllViews()
+            adapter.clear()
             status.text = context.getString(R.string.gif_loading)
             status.visibility = View.VISIBLE
         } else {
@@ -262,7 +293,7 @@ class GifPanel(
                     } else {
                         status.visibility = View.GONE
                     }
-                    result.items.forEach(::addGif)
+                    adapter.addAll(result.items)
                     hasMore = result.hasMore
                     if (hasMore) currentPage = page + 1
                     if (!reset && result.items.isEmpty()) hasMore = false
@@ -281,7 +312,8 @@ class GifPanel(
                     status.visibility = View.VISIBLE
                     loading = false
                 }
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                AppLog.w(gifTag, "GIF load failed: $error")
                 postIfCurrent(id) {
                     status.text = context.getString(R.string.gif_error)
                     status.visibility = View.VISIBLE
@@ -291,23 +323,13 @@ class GifPanel(
         }
     }
 
-    private fun addGif(item: GifItem) {
-        val image =
-            ImageView(context).apply {
-                contentDescription = item.title
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(context.getColor(R.color.kb_surface))
-                setOnClickListener { onPick(item) }
-            }
-        grid.addView(
-            image,
-            GridLayout.LayoutParams().apply {
-                width = 0
-                height = dp(116)
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(dp(2), dp(2), dp(2), dp(2))
-            },
-        )
+    private fun spanWidth(): Int {
+        val width = if (grid.width > 0) grid.width else context.resources.displayMetrics.widthPixels
+        return (width - grid.paddingLeft - grid.paddingRight) / GIF_SPAN_COUNT
+    }
+
+    private fun bindPreview(image: ImageView, item: GifItem) {
+        image.setImageBitmap(null)
         submit {
             try {
                 val bytes =
@@ -315,7 +337,12 @@ class GifPanel(
                 if (bytes != null) {
                     val bitmap = decodeSampled(bytes, dp(128))
                     if (bitmap != null)
-                        image.post { if (image.parent != null) image.setImageBitmap(bitmap) }
+                        image.post {
+                            // The tag check drops stale results delivered to a recycled cell
+                            // that has since been rebound to a different item.
+                            if (image.parent != null && image.tag == item.slug)
+                                image.setImageBitmap(bitmap)
+                        }
                 }
             } catch (_: Exception) {
                 // Keep the neutral tile when a single remote preview is unavailable.
