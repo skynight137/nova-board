@@ -4,9 +4,9 @@ import kotlin.math.min
 
 /**
  * A compact, on-device suggestion engine. It's intentionally simple (frequency dictionary + bigram
- * next-word map + edit-distance fuzzy completion) so it needs no network calls or model download; swap
- * `wordFrequency`/`bigrams` for a larger corpus, or replace this class with an ML Kit / on-device
- * LLM-backed implementation later without touching the IME service.
+ * next-word map + edit-distance fuzzy completion) so it needs no network calls or model download;
+ * swap `wordFrequency`/`bigrams` for a larger corpus, or replace this class with an ML Kit /
+ * on-device LLM-backed implementation later without touching the IME service.
  */
 class SuggestionEngine {
 

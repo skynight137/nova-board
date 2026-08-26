@@ -1,16 +1,16 @@
 package com.novaboard.ime.editing
 
+import com.novaboard.ime.AppConfig
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-private class FakeEditor(
-    var text: String,
-) : DeletingEditor {
+private class FakeEditor(var text: String) : DeletingEditor {
     override fun textBeforeCursor(maxChars: Int): String? = text.takeLast(maxChars)
 
     override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean {
         if (beforeChars > text.length) return false
-        text = text.substring(0, text.length - beforeChars) + text.substring(text.length - afterChars)
+        text =
+            text.substring(0, text.length - beforeChars) + text.substring(text.length - afterChars)
         return true
     }
 }
@@ -24,7 +24,9 @@ class DeletionControllerTest {
                 editor = editor,
                 typeNull = false,
                 ownsText = true,
-                sendKeyDeletes = { throw AssertionError("key events should not be used for normal editor") },
+                sendKeyDeletes = {
+                    throw AssertionError("key events should not be used for normal editor")
+                },
             )
 
         val first = controller.quickDelete()
@@ -53,7 +55,10 @@ class DeletionControllerTest {
         // that withhold their buffer), fall back to a bounded DEL burst (a harmless no-op here).
         val result = controller.quickDelete()
         assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
+        assertEquals(
+            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
+            (result as QuickDeleteResult.KeyBurst).events,
+        )
     }
 
     @Test
@@ -81,7 +86,8 @@ class DeletionControllerTest {
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = null
 
-                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
+                    false
             }
         val controller =
             DeletionController(
@@ -93,8 +99,11 @@ class DeletionControllerTest {
 
         val result = controller.quickDelete()
         assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, sent)
+        assertEquals(
+            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
+            (result as QuickDeleteResult.KeyBurst).events,
+        )
+        assertEquals(AppConfig.KEY_EVENT_QUICK_DELETE_BURST, sent)
     }
 
     @Test
@@ -105,7 +114,8 @@ class DeletionControllerTest {
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = "hello world"
 
-                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = true
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
+                    true
             }
         val controller =
             DeletionController(
@@ -130,7 +140,8 @@ class DeletionControllerTest {
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = ""
 
-                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
+                    false
             }
         val controller =
             DeletionController(
@@ -142,8 +153,11 @@ class DeletionControllerTest {
 
         val result = controller.quickDelete()
         assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, sent)
+        assertEquals(
+            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
+            (result as QuickDeleteResult.KeyBurst).events,
+        )
+        assertEquals(AppConfig.KEY_EVENT_QUICK_DELETE_BURST, sent)
     }
 
     @Test
@@ -153,7 +167,8 @@ class DeletionControllerTest {
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = null
 
-                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
+                    false
             }
         val controller =
             DeletionController(
@@ -164,8 +179,11 @@ class DeletionControllerTest {
             )
 
         val result = controller.quickDelete()
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, sent)
+        assertEquals(
+            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
+            (result as QuickDeleteResult.KeyBurst).events,
+        )
+        assertEquals(AppConfig.KEY_EVENT_QUICK_DELETE_BURST, sent)
     }
 
     @Test
@@ -176,7 +194,8 @@ class DeletionControllerTest {
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = ""
 
-                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
+                    false
 
                 override fun surroundingTextBeforeCursor(): String? = "hello world"
             }
@@ -201,7 +220,8 @@ class DeletionControllerTest {
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = null
 
-                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
+                    false
 
                 override fun surroundingTextBeforeCursor(): String? = "https://some.com/path/path"
             }
@@ -226,7 +246,8 @@ class DeletionControllerTest {
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = ""
 
-                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean = false
+                override fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean =
+                    false
 
                 override fun surroundingTextBeforeCursor(): String? = null
             }
@@ -239,7 +260,10 @@ class DeletionControllerTest {
             )
 
         val result = controller.quickDelete()
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, (result as QuickDeleteResult.KeyBurst).events)
-        assertEquals(KEY_EVENT_QUICK_DELETE_BURST, sent)
+        assertEquals(
+            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
+            (result as QuickDeleteResult.KeyBurst).events,
+        )
+        assertEquals(AppConfig.KEY_EVENT_QUICK_DELETE_BURST, sent)
     }
 }

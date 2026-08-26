@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.novaboard.ime.AppConfig
 import java.io.File
 
 class GifShareContentProvider : ContentProvider() {
@@ -52,14 +53,10 @@ class GifShareContentProvider : ContentProvider() {
         ) {
             return null
         }
-        val root = File(requireNotNull(context).cacheDir, GIF_CACHE_DIRECTORY)
+        val root = File(requireNotNull(context).cacheDir, AppConfig.GIF_CACHE_DIRECTORY)
         val file = File(root, name)
         return file.takeIf {
             it.canonicalPath.startsWith(root.canonicalPath + File.separator) && it.isFile
         }
-    }
-
-    private companion object {
-        const val GIF_CACHE_DIRECTORY = "gif-share"
     }
 }

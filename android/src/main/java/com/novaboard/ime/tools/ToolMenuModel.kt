@@ -11,5 +11,6 @@ data class ToolMenuItem(
     val availability: ToolAvailability = ToolAvailability.AVAILABLE,
 )
 
-fun visibleToolMenuItems(items: List<ToolMenuItem>): List<ToolMenuItem> =
-    items.filter { it.availability == ToolAvailability.AVAILABLE }
+fun visibleToolMenuItems(items: List<ToolMenuItem>): List<ToolMenuItem> = items.filter {
+    it.availability == ToolAvailability.AVAILABLE
+}

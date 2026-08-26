@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyboardLayouts
@@ -41,6 +42,7 @@ class EmojiPanel(
     private val onPick: (String) -> Unit,
 ) {
     private val ctx: Context = ThemeManager.keyboardContext(context)
+    private val rawContext: Context = context
     private val emojiToItem: Map<String, EmojiItem> = EMOJI_ITEMS.associateBy { it.emoji }
 
     private var container: ViewGroup? = null
@@ -79,7 +81,7 @@ class EmojiPanel(
             }
         val header =
             PanelChrome.create(
-                ctx,
+                rawContext,
                 ctx.getString(R.string.emoji_panel_close),
                 ctx.getString(R.string.emoji_search_hint),
             )
@@ -167,10 +169,11 @@ class EmojiPanel(
         )
 
         target.removeAllViews()
+        val rootHeight = if (panelHeight > 0) panelHeight else ViewGroup.LayoutParams.MATCH_PARENT
         target.addView(
             root,
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            rootHeight,
         )
         target.visibility = View.VISIBLE
         container = target
@@ -230,7 +233,7 @@ class EmojiPanel(
                         }
 
                         override fun onSwitchToSymbols() {
-                            setPage(KeyboardLayouts.symbols(showNumberRow()))
+                            setPage(KeyboardLayouts.symbols())
                         }
 
                         override fun onSwitchToLetters() {
@@ -260,7 +263,7 @@ class EmojiPanel(
     }
 
     private fun showNumberRow(): Boolean =
-        KeyboardPreferences.getBoolean(ctx, KeyboardPreferences.SHOW_NUMBER_ROW)
+        KeyboardPreferences.getBoolean(ctx, AppConfig.SHOW_NUMBER_ROW)
 
     private fun onCategorySelected(cat: EmojiCategory) {
         searchField?.setText("")

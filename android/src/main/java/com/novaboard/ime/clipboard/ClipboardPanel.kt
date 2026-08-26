@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
@@ -102,14 +103,7 @@ class ClipboardPanel(
                         }
 
                         override fun onSwitchToSymbols() {
-                            setPage(
-                                KeyboardLayouts.symbols(
-                                    KeyboardPreferences.getBoolean(
-                                        context,
-                                        KeyboardPreferences.SHOW_NUMBER_ROW,
-                                    )
-                                )
-                            )
+                            setPage(KeyboardLayouts.symbols())
                         }
 
                         override fun onSwitchToLetters() {
@@ -117,7 +111,7 @@ class ClipboardPanel(
                                 if (
                                     KeyboardPreferences.getBoolean(
                                         context,
-                                        KeyboardPreferences.SHOW_NUMBER_ROW,
+                                        AppConfig.SHOW_NUMBER_ROW,
                                     )
                                 ) {
                                     KeyboardLayouts.letters
@@ -141,7 +135,7 @@ class ClipboardPanel(
                     if (
                         KeyboardPreferences.getBoolean(
                             context,
-                            KeyboardPreferences.SHOW_NUMBER_ROW,
+                            AppConfig.SHOW_NUMBER_ROW,
                         )
                     ) {
                         KeyboardLayouts.letters
@@ -221,7 +215,7 @@ class ClipboardPanel(
             if (
                 KeyboardPreferences.getBoolean(
                     context,
-                    KeyboardPreferences.SHOW_NUMBER_ROW,
+                    AppConfig.SHOW_NUMBER_ROW,
                 )
             ) {
                 5

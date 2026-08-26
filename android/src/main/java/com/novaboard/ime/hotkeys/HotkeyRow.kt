@@ -38,12 +38,14 @@ class HotkeyController(
         row.removeAllViews()
         row.addView(hotkeyButton(context, "ESC") { sendKey(KeyEvent.KEYCODE_ESCAPE) })
         row.addView(hotkeyButton(context, "TAB") { sendTab() })
-        ctrlView = toggleButton(context, "CTRL", { ctrlArmed }) {
+        ctrlView =
+            toggleButton(context, "CTRL", { ctrlArmed }) {
                 ctrlArmed = it
                 onModifierChanged()
             }
         row.addView(ctrlView)
-        altView = toggleButton(context, "ALT", { altArmed }) {
+        altView =
+            toggleButton(context, "ALT", { altArmed }) {
                 altArmed = it
                 onModifierChanged()
             }
@@ -150,8 +152,7 @@ class HotkeyController(
             )
         )
         view.alpha = 1f
-        view.contentDescription =
-            if (armed) "${view.text} is armed" else "${view.text} is unarmed"
+        view.contentDescription = if (armed) "${view.text} is armed" else "${view.text} is unarmed"
     }
 
     private fun applyHotkeyStyle(view: TextView) {

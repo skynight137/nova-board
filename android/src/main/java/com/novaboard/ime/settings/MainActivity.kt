@@ -1,10 +1,10 @@
 package com.novaboard.ime.settings
 
-import android.content.ActivityNotFoundException
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -20,15 +20,16 @@ import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RadioButton
-import android.widget.SeekBar
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.activity.OnBackPressedCallback
-import com.novaboard.ime.R
+import com.novaboard.ime.AppConfig
 import com.novaboard.ime.BuildConfig
+import com.novaboard.ime.R
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.emoji.EmojiPanel
 import com.novaboard.ime.model.Key
@@ -41,11 +42,10 @@ class MainActivity : AppCompatActivity() {
     private val settingsPageStack = ArrayDeque<View>()
     private val requestMicrophone =
         registerForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
         ) { granted ->
             val message =
-                if (granted) R.string.voice_permission_granted
-                else R.string.voice_permission_denied
+                if (granted) R.string.voice_permission_granted else R.string.voice_permission_denied
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     private val createReport =
@@ -82,9 +82,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
             if (!closeTopSettingsPage()) finish()
         }
-        if (intent.getBooleanExtra(EXTRA_REQUEST_MICROPHONE, false) &&
-            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        if (
+            intent.getBooleanExtra(EXTRA_REQUEST_MICROPHONE, false) &&
+                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+                    PackageManager.PERMISSION_GRANTED
         ) {
             requestMicrophone.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -109,7 +111,7 @@ class MainActivity : AppCompatActivity() {
                     Intent(
                         Intent.ACTION_VIEW,
                         Uri.parse(BuildConfig.RELEASE_PAGE_URL),
-                    ),
+                    )
                 )
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(this, R.string.release_page_open_failed, Toast.LENGTH_LONG).show()
@@ -125,17 +127,17 @@ class MainActivity : AppCompatActivity() {
                     PreferenceSpec(
                         R.string.number_row,
                         R.string.number_row_summary,
-                        KeyboardPreferences.SHOW_NUMBER_ROW,
+                        AppConfig.SHOW_NUMBER_ROW,
                     ),
                     PreferenceSpec(
                         R.string.arrow_keys,
                         R.string.arrow_keys_summary,
-                        KeyboardPreferences.SHOW_ARROW_KEYS,
+                        AppConfig.SHOW_ARROW_KEYS,
                     ),
                     PreferenceSpec(
                         R.string.key_popups,
                         R.string.key_popups_summary,
-                        KeyboardPreferences.KEY_POPUPS,
+                        AppConfig.KEY_POPUPS,
                     ),
                 ),
             )
@@ -150,12 +152,12 @@ class MainActivity : AppCompatActivity() {
                     PreferenceSpec(
                         R.string.cursor_control,
                         R.string.cursor_control_summary,
-                        KeyboardPreferences.CURSOR_CONTROL,
+                        AppConfig.CURSOR_CONTROL,
                     ),
                     PreferenceSpec(
                         R.string.quick_delete,
                         R.string.quick_delete_summary,
-                        KeyboardPreferences.QUICK_DELETE,
+                        AppConfig.QUICK_DELETE,
                     ),
                 ),
             )
@@ -167,8 +169,8 @@ class MainActivity : AppCompatActivity() {
                     PreferenceSpec(
                         R.string.dedicated_emoji_key,
                         R.string.dedicated_emoji_key_summary,
-                        KeyboardPreferences.DEDICATED_EMOJI_KEY,
-                    ),
+                        AppConfig.DEDICATED_EMOJI_KEY,
+                    )
                 ),
             )
         }
@@ -179,8 +181,8 @@ class MainActivity : AppCompatActivity() {
                     PreferenceSpec(
                         R.string.image_clipboard_history,
                         R.string.image_clipboard_history_summary,
-                        KeyboardPreferences.IMAGE_CLIPBOARD_HISTORY,
-                    ),
+                        AppConfig.IMAGE_CLIPBOARD_HISTORY,
+                    )
                 ),
             )
         }
@@ -191,12 +193,12 @@ class MainActivity : AppCompatActivity() {
                     PreferenceSpec(
                         R.string.keypress_sound,
                         R.string.keypress_sound_summary,
-                        KeyboardPreferences.SOUND_ON_KEYPRESS,
+                        AppConfig.SOUND_ON_KEYPRESS,
                     ),
                     PreferenceSpec(
                         R.string.keypress_vibration,
                         R.string.keypress_vibration_summary,
-                        KeyboardPreferences.VIBRATION_ON_KEYPRESS,
+                        AppConfig.VIBRATION_ON_KEYPRESS,
                     ),
                 ),
             )
@@ -275,7 +277,7 @@ class MainActivity : AppCompatActivity() {
                     R.string.incognito_on
                 } else {
                     R.string.incognito_mode
-                },
+                }
             )
         button.contentDescription = getString(R.string.incognito_summary)
     }
@@ -339,8 +341,7 @@ class MainActivity : AppCompatActivity() {
             content.addView(
                 SeekBar(this).apply {
                     max = 40
-                    progress =
-                        KeyboardPreferences.getKeyboardHeightScale(this@MainActivity) - 80
+                    progress = KeyboardPreferences.getKeyboardHeightScale(this@MainActivity) - 80
                     contentDescription = getString(R.string.keyboard_height)
                     setOnSeekBarChangeListener(
                         object : SeekBar.OnSeekBarChangeListener {
@@ -360,9 +361,9 @@ class MainActivity : AppCompatActivity() {
                             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
 
                             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-                        },
+                        }
                     )
-                },
+                }
             )
             content.addView(
                 Button(this).apply {
@@ -376,7 +377,7 @@ class MainActivity : AppCompatActivity() {
                             .setPositiveButton(R.string.delete) { _, _ ->
                                 val removed =
                                     ClipboardHistoryManager.clearStoredImageHistory(
-                                        this@MainActivity,
+                                        this@MainActivity
                                     )
                                 Toast.makeText(
                                         this@MainActivity,
@@ -397,7 +398,7 @@ class MainActivity : AppCompatActivity() {
                     setOnClickListener {
                         getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
                             .edit()
-                            .putBoolean(KeyboardPreferences.CLEAR_TYPING_DATA, true)
+                            .putBoolean(AppConfig.CLEAR_TYPING_DATA, true)
                             .apply()
                         Toast.makeText(
                                 this@MainActivity,
@@ -436,7 +437,7 @@ class MainActivity : AppCompatActivity() {
                         onSelected(index)
                         closeTopSettingsPage()
                     }
-                },
+                }
             )
         }
         showSettingsContentPage(titleRes, content, includePreview = false)
@@ -505,11 +506,12 @@ class MainActivity : AppCompatActivity() {
                 )
             },
             FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
-            ).apply {
-                topMargin = dp(64)
-            },
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                )
+                .apply {
+                    topMargin = dp(64)
+                },
         )
         if (includePreview) {
             page.addView(
@@ -544,14 +546,14 @@ class MainActivity : AppCompatActivity() {
         val keyboard = preview.findViewById<KeyboardView>(R.id.keyboardView)
         keyboard.applyPreferences()
         keyboard.setPage(
-            if (KeyboardPreferences.getBoolean(this, KeyboardPreferences.SHOW_NUMBER_ROW)) {
+            if (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_NUMBER_ROW)) {
                 com.novaboard.ime.model.KeyboardLayouts.letters
             } else {
                 com.novaboard.ime.model.KeyboardLayouts.lettersWithoutNumberRow
             }
         )
         preview.findViewById<View>(R.id.cursorRow).visibility =
-            if (KeyboardPreferences.getBoolean(this, KeyboardPreferences.SHOW_ARROW_KEYS)) {
+            if (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_ARROW_KEYS)) {
                 View.VISIBLE
             } else {
                 View.GONE
@@ -588,8 +590,7 @@ class MainActivity : AppCompatActivity() {
                         ) {
                             val scale = progress + 80
                             KeyboardPreferences.setKeyboardHeightScale(this@MainActivity, scale)
-                            resizeLabel.text =
-                                getString(R.string.keyboard_height_value, scale)
+                            resizeLabel.text = getString(R.string.keyboard_height_value, scale)
                             keyboard.applyPreferences()
                             keyboard.requestLayout()
                             preview.requestLayout()
@@ -598,26 +599,28 @@ class MainActivity : AppCompatActivity() {
                         override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
 
                         override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-                    },
+                    }
                 )
             }
         content.addView(
             preview,
             LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-            ).apply { weight = 1f },
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                )
+                .apply { weight = 1f },
         )
         content.addView(resizeLabel)
         content.addView(
             resizeSeekBar,
             LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(48),
-            ).apply {
-                marginStart = dp(8)
-                marginEnd = dp(8)
-            },
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(48),
+                )
+                .apply {
+                    marginStart = dp(8)
+                    marginEnd = dp(8)
+                },
         )
         showSettingsContentPage(
             R.string.layout_preview,
@@ -634,7 +637,7 @@ class MainActivity : AppCompatActivity() {
             val expanded = toolsBar.visibility != View.VISIBLE
             toolsBar.visibility = if (expanded) View.VISIBLE else View.GONE
             toggle.setImageResource(
-                if (expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_up,
+                if (expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_up
             )
             toggle.contentDescription =
                 getString(if (expanded) R.string.cd_collapse_tools else R.string.cd_expand_tools)
@@ -655,12 +658,19 @@ class MainActivity : AppCompatActivity() {
         keyboard.listener =
             object : KeyboardView.OnKeyListener {
                 override fun onKey(key: Key, outputChar: String) = Unit
+
                 override fun onBackspace() = Unit
+
                 override fun onEnter() = Unit
+
                 override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) = Unit
+
                 override fun onSwitchToSymbols() = Unit
+
                 override fun onSwitchToLetters() = Unit
+
                 override fun onCursorMove(direction: Int) = Unit
+
                 override fun onQuickDelete(): Int = 0
 
                 override fun onEmoji() {
@@ -689,7 +699,7 @@ class MainActivity : AppCompatActivity() {
                 textSize = 18f
                 setTextColor(getColor(R.color.kb_key_text))
                 layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f)
-            },
+            }
         )
         header.addView(
             ImageButton(this).apply {
@@ -706,42 +716,45 @@ class MainActivity : AppCompatActivity() {
         panel.addView(header)
         val grid = GridLayout(this).apply { columnCount = 3 }
         listOf(
-            R.string.cd_clipboard to R.drawable.ic_clipboard,
-            R.string.cd_hotkeys to R.drawable.ic_hotkeys,
-            R.string.cd_voice to R.drawable.ic_mic,
-            R.string.cd_emoji to R.drawable.ic_keyboard,
-            R.string.tool_resize to R.drawable.ic_more,
-        ).forEach { (labelRes, iconRes) ->
-            val cell =
-                ImageButton(this).apply {
-                    setImageResource(iconRes)
-                    contentDescription = getString(labelRes)
-                    setBackgroundColor(Color.TRANSPARENT)
-                    setColorFilter(getColor(R.color.kb_toolbar_icon))
-                    setOnClickListener {
-                        overlay.visibility = View.GONE
-                        when (labelRes) {
-                            R.string.cd_emoji ->
-                                root.findViewById<KeyboardView>(R.id.keyboardView).listener
-                                    ?.onEmoji()
-                            R.string.cd_clipboard ->
-                                showPreviewPanel(
-                                    root,
-                                    R.string.preview_clipboard,
-                                    "No clipboard items yet",
-                                )
+                R.string.cd_clipboard to R.drawable.ic_clipboard,
+                R.string.cd_hotkeys to R.drawable.ic_hotkeys,
+                R.string.cd_voice to R.drawable.ic_mic,
+                R.string.cd_emoji to R.drawable.ic_keyboard,
+                R.string.tool_resize to R.drawable.ic_more,
+            )
+            .forEach { (labelRes, iconRes) ->
+                val cell =
+                    ImageButton(this).apply {
+                        setImageResource(iconRes)
+                        contentDescription = getString(labelRes)
+                        setBackgroundColor(Color.TRANSPARENT)
+                        setColorFilter(getColor(R.color.kb_toolbar_icon))
+                        setOnClickListener {
+                            overlay.visibility = View.GONE
+                            when (labelRes) {
+                                R.string.cd_emoji ->
+                                    root
+                                        .findViewById<KeyboardView>(R.id.keyboardView)
+                                        .listener
+                                        ?.onEmoji()
+                                R.string.cd_clipboard ->
+                                    showPreviewPanel(
+                                        root,
+                                        R.string.preview_clipboard,
+                                        "No clipboard items yet",
+                                    )
+                            }
                         }
                     }
-                }
-            grid.addView(
-                cell,
-                GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = dp(64)
-                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                },
-            )
-        }
+                grid.addView(
+                    cell,
+                    GridLayout.LayoutParams().apply {
+                        width = 0
+                        height = dp(64)
+                        columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    },
+                )
+            }
         panel.addView(grid)
         overlay.addView(panel)
         overlay.visibility = View.VISIBLE
@@ -763,7 +776,7 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(getColor(R.color.kb_key_text))
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, 0, 0, dp(12))
-            },
+            }
         )
         panel.addView(
             TextView(this).apply {
@@ -771,20 +784,19 @@ class MainActivity : AppCompatActivity() {
                 textSize = 16f
                 setTextColor(getColor(R.color.kb_toolbar_icon))
                 setPadding(0, dp(16), 0, dp(16))
-            },
+            }
         )
         panel.addView(
             Button(this).apply {
                 text = getString(R.string.preview_close_panel)
                 setOnClickListener { overlay.visibility = View.GONE }
-            },
+            }
         )
         overlay.addView(panel)
         overlay.visibility = View.VISIBLE
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
         const val EXTRA_REQUEST_MICROPHONE = "request_microphone"

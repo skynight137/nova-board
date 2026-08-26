@@ -51,12 +51,13 @@ class ClipboardPersistenceTest {
 
     @Test
     fun imageCleanupRetainsTextEntries() {
-        val raw = ClipboardPersistence.encode(
-            listOf(
-                ClipboardItem(1L, ClipType.TEXT, text = "keep me"),
-                ClipboardItem(2L, ClipType.IMAGE, imageUri = "content://image"),
-            ),
-        )
+        val raw =
+            ClipboardPersistence.encode(
+                listOf(
+                    ClipboardItem(1L, ClipType.TEXT, text = "keep me"),
+                    ClipboardItem(2L, ClipType.IMAGE, imageUri = "content://image"),
+                )
+            )
 
         val cleanup = ClipboardPersistence.removeImageEntries(raw)
 
@@ -74,9 +75,8 @@ class ClipboardPersistenceTest {
 
     @Test
     fun repeatedImageCleanupIsIdempotent() {
-        val raw = ClipboardPersistence.encode(
-            listOf(ClipboardItem(1L, ClipType.TEXT, text = "keep me")),
-        )
+        val raw =
+            ClipboardPersistence.encode(listOf(ClipboardItem(1L, ClipType.TEXT, text = "keep me")))
 
         val first = ClipboardPersistence.removeImageEntries(raw)!!
         val second = ClipboardPersistence.removeImageEntries(first.remainingJson)!!

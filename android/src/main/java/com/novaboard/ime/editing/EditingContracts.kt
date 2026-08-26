@@ -27,8 +27,8 @@ fun previousWordDeletionCount(textBeforeCursor: String): Int {
  * the separator run and the word before it. Used for quick-delete, where deleting a trailing
  * separator without the preceding word would otherwise stall at every word boundary.
  *
- * Words are split on whitespace and on `/`, so a URL such as `https://some.com/path/path` is removed
- * segment by segment (`path`, `path/`, `some.com`, `https://`) rather than all at once.
+ * Words are split on whitespace and on `/`, so a URL such as `https://some.com/path/path` is
+ * removed segment by segment (`path`, `path/`, `some.com`, `https://`) rather than all at once.
  */
 fun quickDeleteCount(textBeforeCursor: String): Int {
     if (textBeforeCursor.isEmpty()) return 0
@@ -51,9 +51,7 @@ fun previousCodePointDeletionCount(textBeforeCursor: String): Int =
     if (textBeforeCursor.isEmpty()) {
         0
     } else {
-        Character.charCount(
-            Character.codePointBefore(textBeforeCursor, textBeforeCursor.length),
-        )
+        Character.charCount(Character.codePointBefore(textBeforeCursor, textBeforeCursor.length))
     }
 
 /**

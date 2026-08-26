@@ -13,10 +13,11 @@ import com.novaboard.ime.R
 /** A native-View equivalent of the compact outlined switch used in the settings design. */
 class SettingsSwitch(context: Context) : View(context) {
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = resources.displayMetrics.density * 1.5f
-    }
+    private val borderPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = resources.displayMetrics.density * 1.5f
+        }
     private val knobPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val trackRect = RectF()
     private var knobPosition = 0f
@@ -71,7 +72,9 @@ class SettingsSwitch(context: Context) : View(context) {
         return true
     }
 
-    override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+    override fun onInitializeAccessibilityNodeInfo(
+        info: android.view.accessibility.AccessibilityNodeInfo
+    ) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.className = android.widget.Switch::class.java.name
         info.isCheckable = true
@@ -127,8 +130,10 @@ class SettingsSwitch(context: Context) : View(context) {
     private fun color(id: Int): Int = ContextCompat.getColor(context, id)
 
     private fun ValueAnimator.doOnEnd(action: () -> Unit) {
-        addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) = action()
-        })
+        addListener(
+            object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) = action()
+            }
+        )
     }
 }

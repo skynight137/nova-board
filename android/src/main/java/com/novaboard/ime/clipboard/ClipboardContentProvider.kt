@@ -13,13 +13,15 @@ class ClipboardContentProvider : ContentProvider() {
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
-    override fun getType(uri: Uri): String = if (uri.lastPathSegment?.endsWith(".png") == true) {
-        "image/png"
-    } else {
-        "image/*"
-    }
+    override fun getType(uri: Uri): String =
+        if (uri.lastPathSegment?.endsWith(".png") == true) {
+            "image/png"
+        } else {
+            "image/*"
+        }
 
     override fun onCreate() = true
+
     override fun query(
         uri: Uri,
         projection: Array<out String>?,
@@ -27,8 +29,11 @@ class ClipboardContentProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor? = null
+
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+
     override fun update(
         uri: Uri,
         values: ContentValues?,
@@ -41,6 +46,8 @@ class ClipboardContentProvider : ContentProvider() {
         if (name.contains('/') || name.contains('\\') || name.contains("..")) return null
         val root = File(requireNotNull(context).filesDir, "clipboard-images")
         val file = File(root, name)
-        return file.takeIf { it.canonicalPath.startsWith(root.canonicalPath + File.separator) && it.isFile }
+        return file.takeIf {
+            it.canonicalPath.startsWith(root.canonicalPath + File.separator) && it.isFile
+        }
     }
 }

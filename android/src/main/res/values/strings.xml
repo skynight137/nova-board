@@ -36,8 +36,10 @@
     <string name="gif_search_hint">Search KLIPY GIFs</string>
     <string name="gif_trending">Trending</string>
     <string name="gif_loading">Loading GIFs…</string>
+    <string name="gif_loading_more">Loading more GIFs…</string>
     <string name="gif_empty">No GIFs found</string>
     <string name="gif_error">Unable to load GIFs. Check your connection and try again.</string>
+    <string name="gif_rate_limited">GIF limit reached — try again shortly.</string>
     <string name="gif_not_configured">GIF search is not configured yet.</string>
     <string name="gif_preparing">Preparing GIF…</string>
     <string name="gif_download_failed">Unable to prepare GIF for insertion</string>

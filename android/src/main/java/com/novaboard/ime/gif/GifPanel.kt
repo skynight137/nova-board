@@ -2,6 +2,9 @@ package com.novaboard.ime.gif
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +14,7 @@ import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
@@ -36,16 +40,19 @@ class GifPanel(
     private var root: View? = null
     private lateinit var grid: GridLayout
 
-    private companion object {
-        private const val MAX_PREVIEW_BYTES = 8 * 1024 * 1024
-    }
-
     private lateinit var status: TextView
     private lateinit var search: EditText
     private lateinit var searchKeyboard: KeyboardView
     private lateinit var content: LinearLayout
     private var searchActive = false
     private var keyboardHeight = 0
+    private var currentQuery = ""
+    private var currentPage = 1
+    private var hasMore = false
+    private var loading = false
+    private val scrollHandler = Handler(Looper.getMainLooper())
+    private val loadMoreRunnable = Runnable { load(currentQuery, false) }
+    private val gifTag = "NovaBoardGifPanel"
 
     fun show(target: ViewGroup) {
         dismiss()
@@ -67,7 +74,7 @@ class GifPanel(
             if (searchActive) {
                 search.setText("")
                 searchActive = false
-                load("")
+                load("", true)
                 content.visibility = View.VISIBLE
                 setSearchKeyboardVisible(false)
                 search.clearFocus()
@@ -76,7 +83,7 @@ class GifPanel(
             }
         }
         search.setOnEditorActionListener { _, _, _ ->
-            load(search.text.toString())
+            load(search.text.toString(), true)
             showGifResults()
             search.clearFocus()
             true
@@ -110,6 +117,16 @@ class GifPanel(
             }
         scroll.addView(grid)
         content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        scroll.viewTreeObserver.addOnScrollChangedListener {
+            val child = scroll.getChildAt(0) ?: return@addOnScrollChangedListener
+            val distanceToBottom = child.bottom - (scroll.height + scroll.scrollY)
+            if (distanceToBottom <= dp(160) && hasMore && !loading) {
+                // Debounce: only fire once scrolling settles near the bottom so a single
+                // fling doesn't burn multiple requests against the API rate limit.
+                scrollHandler.removeCallbacks(loadMoreRunnable)
+                scrollHandler.postDelayed(loadMoreRunnable, AppConfig.GIF_LOAD_MORE_DEBOUNCE_MS)
+            }
+        }
         searchKeyboard =
             KeyboardView(context).apply {
                 listener =
@@ -128,7 +145,7 @@ class GifPanel(
                         override fun onBackspace() = removePreviousCharacter()
 
                         override fun onEnter() {
-                            load(search.text.toString())
+                            load(search.text.toString(), true)
                             showGifResults()
                             search.clearFocus()
                         }
@@ -138,14 +155,7 @@ class GifPanel(
                         }
 
                         override fun onSwitchToSymbols() {
-                            searchKeyboard.setPage(
-                                KeyboardLayouts.symbols(
-                                    KeyboardPreferences.getBoolean(
-                                        context,
-                                        KeyboardPreferences.SHOW_NUMBER_ROW,
-                                    )
-                                )
-                            )
+                            searchKeyboard.setPage(KeyboardLayouts.symbols())
                         }
 
                         override fun onSwitchToLetters() {
@@ -153,7 +163,7 @@ class GifPanel(
                                 if (
                                     KeyboardPreferences.getBoolean(
                                         context,
-                                        KeyboardPreferences.SHOW_NUMBER_ROW,
+                                        AppConfig.SHOW_NUMBER_ROW,
                                     )
                                 ) {
                                     KeyboardLayouts.letters
@@ -177,7 +187,7 @@ class GifPanel(
                     if (
                         KeyboardPreferences.getBoolean(
                             context,
-                            KeyboardPreferences.SHOW_NUMBER_ROW,
+                            AppConfig.SHOW_NUMBER_ROW,
                         )
                     ) {
                         KeyboardLayouts.letters
@@ -190,7 +200,7 @@ class GifPanel(
             if (
                 KeyboardPreferences.getBoolean(
                     context,
-                    KeyboardPreferences.SHOW_NUMBER_ROW,
+                    AppConfig.SHOW_NUMBER_ROW,
                 )
             ) {
                 5
@@ -217,7 +227,7 @@ class GifPanel(
         target.addView(panel, -1, panelH)
         target.visibility = View.VISIBLE
         root = panel
-        load("")
+        load("", true)
     }
 
     private fun removePreviousCharacter() {
@@ -225,26 +235,57 @@ class GifPanel(
         if (end > 0) search.text.delete(end - 1, end)
     }
 
-    private fun load(query: String) {
+    private fun load(query: String, reset: Boolean) {
+        if (!reset) {
+            if (loading || !hasMore) return
+        }
+        loading = true
+        if (reset) {
+            currentQuery = query
+            currentPage = 1
+            grid.removeAllViews()
+            status.text = context.getString(R.string.gif_loading)
+            status.visibility = View.VISIBLE
+        } else {
+            status.text = context.getString(R.string.gif_loading_more)
+            status.visibility = View.VISIBLE
+        }
         val id = requestId.incrementAndGet()
-        status.text = context.getString(R.string.gif_loading)
-        status.visibility = View.VISIBLE
-        grid.removeAllViews()
+        val page = currentPage
         submit {
             try {
-                val results = client.load(query)
+                val result = client.load(currentQuery, page)
                 postIfCurrent(id) {
-                    status.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
-                    if (results.isEmpty()) status.text = context.getString(R.string.gif_empty)
-                    results.forEach(::addGif)
+                    if (reset && result.items.isEmpty()) {
+                        status.text = context.getString(R.string.gif_empty)
+                        status.visibility = View.VISIBLE
+                    } else {
+                        status.visibility = View.GONE
+                    }
+                    result.items.forEach(::addGif)
+                    hasMore = result.hasMore
+                    if (hasMore) currentPage = page + 1
+                    if (!reset && result.items.isEmpty()) hasMore = false
+                    loading = false
                 }
             } catch (error: GifClientException.NotConfigured) {
                 postIfCurrent(id) {
                     status.text = context.getString(R.string.gif_not_configured)
+                    status.visibility = View.VISIBLE
+                    loading = false
+                }
+            } catch (error: GifClientException.RateLimited) {
+                postIfCurrent(id) {
+                    Log.w(gifTag, "GIF load rate limited; surfacing retry message")
+                    status.text = context.getString(R.string.gif_rate_limited)
+                    status.visibility = View.VISIBLE
+                    loading = false
                 }
             } catch (_: Exception) {
                 postIfCurrent(id) {
                     status.text = context.getString(R.string.gif_error)
+                    status.visibility = View.VISIBLE
+                    loading = false
                 }
             }
         }
@@ -269,7 +310,8 @@ class GifPanel(
         )
         submit {
             try {
-                val bytes = readCapped(URL(item.previewUrl).openStream(), MAX_PREVIEW_BYTES)
+                val bytes =
+                    readCapped(URL(item.previewUrl).openStream(), AppConfig.GIF_PREVIEW_MAX_BYTES)
                 if (bytes != null) {
                     val bitmap = decodeSampled(bytes, dp(128))
                     if (bitmap != null)
@@ -290,6 +332,7 @@ class GifPanel(
     }
 
     fun dismiss() {
+        scrollHandler.removeCallbacks(loadMoreRunnable)
         requestId.incrementAndGet()
         executor?.shutdownNow()
         executor = null
@@ -297,6 +340,10 @@ class GifPanel(
         target?.let { if (it.childCount == 0) it.visibility = View.GONE }
         root = null
         target = null
+        loading = false
+        hasMore = false
+        currentPage = 1
+        currentQuery = ""
     }
 
     private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()

@@ -2,6 +2,7 @@ package com.novaboard.ime.theme
 
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import com.novaboard.ime.AppConfig
 
 enum class ThemeMode {
     SYSTEM,
@@ -17,13 +18,12 @@ enum class ThemeMode {
  */
 object ThemeManager {
     private const val PREFS = "novaboard_prefs"
-    const val KEY_THEME = "theme_mode"
 
     fun get(context: Context): ThemeMode {
         val raw =
             context
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_THEME, ThemeMode.SYSTEM.name)
+                .getString(AppConfig.KEY_THEME, ThemeMode.SYSTEM.name)
         return runCatching { ThemeMode.valueOf(raw ?: ThemeMode.SYSTEM.name) }
             .getOrDefault(ThemeMode.SYSTEM)
     }
@@ -32,7 +32,7 @@ object ThemeManager {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_THEME, mode.name)
+            .putString(AppConfig.KEY_THEME, mode.name)
             .apply()
         apply(mode)
     }

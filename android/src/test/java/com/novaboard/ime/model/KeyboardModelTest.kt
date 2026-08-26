@@ -19,7 +19,12 @@ class KeyboardModelTest {
         val eKey = KeyboardLayouts.letters.rows[2].keys[1]
 
         assertEquals("s", eKey.label)
-        assertEquals(KeyType.LETTERS, KeyboardLayouts.symbols.rows[3].keys.first().type)
+        // Both symbol pages expose the return-to-letters key on the second row, left edge.
+        assertEquals(KeyType.LETTERS, KeyboardLayouts.symbols.rows[2].keys.first().type)
+        assertEquals(
+            KeyType.LETTERS,
+            KeyboardLayouts.symbolsSecondary.rows[2].keys.first().type,
+        )
     }
 
     @Test
@@ -32,6 +37,36 @@ class KeyboardModelTest {
     }
 
     @Test
+    fun symbolPageToggleStaysAtBottomLeftAcrossAllPages() {
+        // The 123 / {&=} page-switch key must occupy the same (bottom-left) cell on every
+        // page so it never appears to "move" when the user toggles between symbol pages.
+        val lettersToggle = KeyboardLayouts.letters.rows.last().keys.first()
+        val primaryToggle = KeyboardLayouts.symbols.rows.last().keys.first()
+        val secondaryToggle = KeyboardLayouts.symbolsSecondary.rows.last().keys.first()
+
+        assertEquals(KeyType.SYMBOLS, lettersToggle.type)
+        assertEquals("123", lettersToggle.label)
+
+        assertEquals(KeyType.SYMBOLS_SECONDARY, primaryToggle.type)
+        assertEquals("{&=", primaryToggle.label)
+
+        assertEquals(KeyType.SYMBOLS, secondaryToggle.type)
+        assertEquals("123", secondaryToggle.label)
+    }
+
+    @Test
+    fun backspaceStaysAtConsistentRowAndEdgeAcrossPages() {
+        // Backspace sits one row above the bottom row, at the right edge, on every page.
+        val lettersBackspace = KeyboardLayouts.letters.rows[3].keys.last()
+        val primaryBackspace = KeyboardLayouts.symbols.rows[2].keys.last()
+        val secondaryBackspace = KeyboardLayouts.symbolsSecondary.rows[2].keys.last()
+
+        assertEquals(KeyType.BACKSPACE, lettersBackspace.type)
+        assertEquals(KeyType.BACKSPACE, primaryBackspace.type)
+        assertEquals(KeyType.BACKSPACE, secondaryBackspace.type)
+    }
+
+    @Test
     fun symbolsPagesMatchSwiftKeySymbolNavigation() {
         val symbolLabels = KeyboardLayouts.symbols.rows.flatMap { row -> row.keys.map { it.label } }
         val secondaryLabels =
@@ -39,61 +74,72 @@ class KeyboardModelTest {
 
         assertEquals(10, KeyboardLayouts.symbols.rows[1].keys.size)
         assertTrue(symbolLabels.containsAll(listOf("@", "#", "£", "&", "_", "=", "%", "{&=")))
-        assertEquals(KeyType.LETTERS, KeyboardLayouts.symbols.rows.last().keys.first().type)
-        assertTrue(secondaryLabels.containsAll(listOf("$", "€", "¥", "©", "™", "~", "¿")))
-        assertEquals(4, KeyboardLayouts.symbolsSecondary.rows.size)
-        assertEquals(KeyType.SYMBOLS, KeyboardLayouts.symbolsSecondary.rows[2].keys.first().type)
         assertEquals(
-            KeyType.LETTERS,
+            KeyType.SYMBOLS_SECONDARY,
+            KeyboardLayouts.symbols.rows.last().keys.first().type,
+        )
+        assertTrue(
+            secondaryLabels.containsAll(
+                listOf("$", "€", "¥", "©", "™", "~", "¿", "×", "§", "¶", "°")
+            )
+        )
+        assertEquals(4, KeyboardLayouts.symbolsSecondary.rows.size)
+        assertEquals(
+            KeyType.SYMBOLS,
             KeyboardLayouts.symbolsSecondary.rows.last().keys.first().type,
         )
     }
 
     @Test
-    fun numberRowPreferenceChangesLettersAndPrimarySymbolsOnly() {
+    fun numberRowPreferenceOnlyAffectsLettersPage() {
+        // The Number Row setting toggles the dedicated row on the letters page only;
+        // the symbols pages always carry the number row (primary) and omit it (secondary).
         assertEquals(5, KeyboardLayouts.letters.rows.size)
         assertEquals(4, KeyboardLayouts.lettersWithoutNumberRow.rows.size)
-        assertEquals(4, KeyboardLayouts.symbols(showNumberRow = true).rows.size)
-        assertEquals(3, KeyboardLayouts.symbols(showNumberRow = false).rows.size)
+        assertEquals(4, KeyboardLayouts.symbols().rows.size)
         assertEquals(
             KeyType.CHAR,
-            KeyboardLayouts.symbols(showNumberRow = true).rows.first().keys.first().type,
+            KeyboardLayouts.symbols().rows.first().keys.first().type,
         )
+        assertEquals(4, KeyboardLayouts.symbolsSecondary().rows.size)
         assertEquals(
-            "@",
-            KeyboardLayouts.symbols(showNumberRow = false).rows.first().keys.first().label,
+            KeyType.CHAR,
+            KeyboardLayouts.symbolsSecondary().rows.first().keys.first().type,
         )
     }
 
     @Test
     fun symbolSwitcherRowsStayAlignedAcrossPrimaryAndSecondaryPages() {
-        val primaryWithNumberRow = KeyboardLayouts.symbols(showNumberRow = true)
-        val secondaryWithNumberRow = KeyboardLayouts.symbolsSecondary(showNumberRow = true)
-        val primaryWithoutNumberRow = KeyboardLayouts.symbols(showNumberRow = false)
-        val secondaryWithoutNumberRow = KeyboardLayouts.symbolsSecondary(showNumberRow = false)
+        val primary = KeyboardLayouts.symbols()
+        val secondary = KeyboardLayouts.symbolsSecondary()
 
-        assertEquals(2, primaryWithNumberRow.rows.indexOfFirst { row ->
-            row.keys.first().type == KeyType.SYMBOLS_SECONDARY
-        })
-        assertEquals(2, secondaryWithNumberRow.rows.indexOfFirst { row ->
-            row.keys.first().type == KeyType.SYMBOLS
-        })
-        assertEquals(1, primaryWithoutNumberRow.rows.indexOfFirst { row ->
-            row.keys.first().type == KeyType.SYMBOLS_SECONDARY
-        })
-        assertEquals(1, secondaryWithoutNumberRow.rows.indexOfFirst { row ->
-            row.keys.first().type == KeyType.SYMBOLS
-        })
+        // Page-switch key anchored to the bottom row on both symbol pages.
+        assertEquals(
+            primary.rows.lastIndex,
+            primary.rows.indexOfFirst { row -> row.keys.first().type == KeyType.SYMBOLS_SECONDARY },
+        )
+        assertEquals(
+            secondary.rows.lastIndex,
+            secondary.rows.indexOfFirst { row -> row.keys.first().type == KeyType.SYMBOLS },
+        )
+
+        // Return-to-letters key anchored to the second row on both symbol pages.
+        assertEquals(
+            2,
+            primary.rows.indexOfFirst { row -> row.keys.first().type == KeyType.LETTERS },
+        )
+        assertEquals(
+            2,
+            secondary.rows.indexOfFirst { row -> row.keys.first().type == KeyType.LETTERS },
+        )
     }
 
     @Test
-    fun secondarySymbolsKeepTheirFourRowShapeForEitherNumberRowPreference() {
-        assertEquals(4, KeyboardLayouts.symbolsSecondary.rows.size)
-        assertEquals(KeyType.SYMBOLS, KeyboardLayouts.symbolsSecondary.rows[2].keys.first().type)
-        assertEquals(
-            KeyType.SYMBOLS,
-            KeyboardLayouts.symbolsSecondary(showNumberRow = false).rows[1].keys.first().type,
-        )
-        assertEquals(KeyType.LETTERS, KeyboardLayouts.symbolsSecondary.rows.last().keys.first().type)
+    fun secondarySymbolsPageHasNoNumberRowButKeepsConsistentToggle() {
+        val secondary = KeyboardLayouts.symbolsSecondary()
+        assertEquals(4, secondary.rows.size)
+        assertEquals(KeyType.CHAR, secondary.rows[1].keys.first().type)
+        assertEquals(KeyType.LETTERS, secondary.rows[2].keys.first().type)
+        assertEquals(KeyType.SYMBOLS, secondary.rows.last().keys.first().type)
     }
 }

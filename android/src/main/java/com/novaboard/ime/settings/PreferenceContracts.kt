@@ -17,5 +17,4 @@ private val booleanPreferenceDefaults =
 fun defaultBooleanPreference(key: String): Boolean? = booleanPreferenceDefaults[key]
 
 /** Stored emoji font values are intentionally limited to the two renderers the app supports. */
-fun normalizeEmojiFont(value: String?): String =
-    if (value == "google") "google" else "system"
+fun normalizeEmojiFont(value: String?): String = if (value == "google") "google" else "system"

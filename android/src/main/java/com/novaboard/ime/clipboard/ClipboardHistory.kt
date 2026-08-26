@@ -1,18 +1,17 @@
 package com.novaboard.ime.clipboard
 
 import android.content.ClipData
-import android.content.ClipDescription
 import android.content.ClipboardManager as SystemClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import com.novaboard.ime.AppConfig
+import com.novaboard.ime.settings.KeyboardPreferences
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import com.novaboard.ime.settings.KeyboardPreferences
-import org.json.JSONArray
 
 enum class ClipType {
     TEXT,
@@ -42,8 +41,8 @@ class ClipboardHistoryManager(private val context: Context) {
         private const val OWN_AUTHORITY = "com.novaboard.ime.clipboard"
 
         /**
-         * Removes persisted image entries and all private image files without
-         * touching text history. Safe to call repeatedly.
+         * Removes persisted image entries and all private image files without touching text
+         * history. Safe to call repeatedly.
          */
         fun clearStoredImageHistory(context: Context): Int {
             val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -70,9 +69,10 @@ class ClipboardHistoryManager(private val context: Context) {
     private var captureEnabled = false
 
     private val clipListener = SystemClipboardManager.OnPrimaryClipChangedListener {
-        if (!stopped) systemClipboard.primaryClip?.let { clip ->
-            runCatching { worker.execute { addFromClipData(clip) } }
-        }
+        if (!stopped)
+            systemClipboard.primaryClip?.let { clip ->
+                runCatching { worker.execute { addFromClipData(clip) } }
+            }
     }
 
     fun start() {
@@ -115,9 +115,11 @@ class ClipboardHistoryManager(private val context: Context) {
     }
 
     fun getItems(): List<ClipboardItem> =
-        synchronized(items) { items.sortedWith(
-            compareByDescending<ClipboardItem> { it.pinned }.thenByDescending { it.id }
-        ) }
+        synchronized(items) {
+            items.sortedWith(
+                compareByDescending<ClipboardItem> { it.pinned }.thenByDescending { it.id }
+            )
+        }
 
     private fun addFromClipData(clip: ClipData) {
         if (!captureEnabled || KeyboardPreferences.isIncognitoMode(context)) return
@@ -132,7 +134,7 @@ class ClipboardHistoryManager(private val context: Context) {
                     KeyboardPreferences.isIncognitoMode(context),
                     KeyboardPreferences.getBoolean(
                         context,
-                        KeyboardPreferences.IMAGE_CLIPBOARD_HISTORY,
+                        AppConfig.IMAGE_CLIPBOARD_HISTORY,
                     ),
                 )
         ) {
@@ -143,11 +145,12 @@ class ClipboardHistoryManager(private val context: Context) {
             when {
                 !isImage ->
                     clipboardText(
-                        directText = item.text?.toString(),
-                        coercedText = item.coerceToText(context)?.toString(),
-                    )?.let { text ->
-                        ClipboardItem(nextId++, ClipType.TEXT, text = text)
-                    }
+                            directText = item.text?.toString(),
+                            coercedText = item.coerceToText(context)?.toString(),
+                        )
+                        ?.let { text ->
+                            ClipboardItem(nextId++, ClipType.TEXT, text = text)
+                        }
                 item.uri != null && desc.hasMimeType("image/*") ->
                     copyImage(item.uri, desc.getMimeType(0) ?: "image/*")?.let { uri ->
                         ClipboardItem(nextId++, ClipType.IMAGE, imageUri = uri.toString())
@@ -213,9 +216,7 @@ class ClipboardHistoryManager(private val context: Context) {
                     checkNotNull(input) { "Image source is unreadable" }
                     file.outputStream().use { output -> input.copyTo(output) }
                 }
-                Uri.parse(
-                    "content://$OWN_AUTHORITY/${file.name}",
-                )
+                Uri.parse("content://$OWN_AUTHORITY/${file.name}")
             }
             .getOrElse {
                 file.delete()

@@ -27,3 +27,14 @@ Store copied image bytes in app-private storage and expose them through the app'
 ## GIF cache lifecycle
 
 GIF share cache files stay valid for the full URI handoff window: target editors consume committed content-provider URIs asynchronously, so a later selection must not revoke an earlier handoff. Prune only expired files (younger than retention period survive); keep provider validation restricted to the generated GIF file namespace.
+
+## GIF list loading robustness
+
+- `GifClient` (`android/.../gif/GifClient.kt`) caches results in an LRU keyed by `query#page` (`AppConfig.GIF_CACHE_MAX_ENTRIES = 64`). Repeating a page (re-search, scroll-back) returns cached data with no API hit — this conserves the Klipy ~100 req/window quota.
+- Three distinct error states, surfaced by `GifPanel`:
+  - `gif_not_configured` — `BuildConfig.KLIPY_API_KEY` empty → `GifClientException.NotConfigured`.
+  - `gif_rate_limited` — HTTP 429 → `GifClientException.RateLimited` (new); shows "GIF limit reached — try again shortly." so users don't mistake it for a connection error.
+  - `gif_error` — any other failure (HTTP non-2xx, unparseable JSON) → "Unable to load GIFs. Check your connection and try again."
+- `GifPanel` debounces scroll load-more (`AppConfig.GIF_LOAD_MORE_DEBOUNCE_MS = 250`) via a main-looper `Handler`, so a single fling can't fire a burst of requests; the pending callback is cleared in `dismiss()`.
+- Logging tag `NovaBoardGif` (`GifClient`) / `NovaBoardGifPanel` (`GifPanel`): logs request, `code=... ratelimit=<remaining>/<limit>`, cache hits, rate-limit/HTTP/JSON failures, and item counts. The API key is redacted in logs (only `query`/`page` are logged, never the keyed URL).
+- Klipy request shape: `GET api/v1/{key}/gifs/trending` and `.../gifs/search?q=...`, params `page` (default 1) and `per_page` (pinned to `AppConfig.GIF_PER_PAGE = 24`). Rate-limit headers: `x-ratelimit-limit`, `x-ratelimit-remaining`.

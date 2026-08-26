@@ -3,8 +3,8 @@ package com.novaboard.ime.editing
 /**
  * Pure state contract for a bounded, session-scoped repeat action.
  *
- * Android scheduling remains at the service boundary. The token makes a delayed
- * callback harmless after release, direction changes, or input-session changes.
+ * Android scheduling remains at the service boundary. The token makes a delayed callback harmless
+ * after release, direction changes, or input-session changes.
  */
 class RepeatController(
     private val initialDelayMs: Long,
@@ -38,18 +38,15 @@ class RepeatController(
     /**
      * Returns the next scheduled callback when [token] is still current.
      *
-     * A null result means the callback must not act. A callback for a missing
-     * input connection should call [stop] at the service boundary.
+     * A null result means the callback must not act. A callback for a missing input connection
+     * should call [stop] at the service boundary.
      */
     fun next(token: RepeatToken, currentSessionId: Long): RepeatToken? {
         if (active != token || token.sessionId != currentSessionId) {
             if (active == token) active = null
             return null
         }
-        val next =
-            token.copy(
-                delayMs = intervalMs,
-            )
+        val next = token.copy(delayMs = intervalMs)
         active = next
         return next
     }

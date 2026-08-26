@@ -65,15 +65,6 @@ import java.net.URL
 import java.util.UUID
 import java.util.concurrent.Executors
 
-/** Spacing used when delivering a burst of DEL key events to foreign/terminal editors. */
-internal const val QUICK_DELETE_KEY_SPACING_MS = 80L
-
-/**
- * Extra pause inserted after each word a quick-delete removes, so word-by-word deletion is
- * perceptible.
- */
-internal const val QUICK_DELETE_WORD_PAUSE_MS = 120L
-
 class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private lateinit var keyboardView: KeyboardView
@@ -117,24 +108,24 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private var cursorRepeatRunnable: Runnable? = null
     private val cursorRepeatController =
         RepeatController(
-            initialDelayMs = CURSOR_REPEAT_INITIAL_DELAY_MS,
-            intervalMs = CURSOR_REPEAT_INTERVAL_MS,
+            initialDelayMs = AppConfig.CURSOR_REPEAT_INITIAL_DELAY_MS,
+            intervalMs = AppConfig.CURSOR_REPEAT_INTERVAL_MS,
         )
 
     private val typing = TypingController()
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
-            if (key == KeyboardPreferences.CLEAR_TYPING_DATA) {
+            if (key == AppConfig.CLEAR_TYPING_DATA) {
                 suggestionEngine.clearLearnedData()
-                preferences.edit().remove(KeyboardPreferences.CLEAR_TYPING_DATA).apply()
+                preferences.edit().remove(AppConfig.CLEAR_TYPING_DATA).apply()
                 typing.reset()
                 refreshSuggestionsIfReady()
                 return@OnSharedPreferenceChangeListener
             }
-            if (key == KeyboardPreferences.INCOGNITO_MODE && ::clipboardHistory.isInitialized) {
+            if (key == AppConfig.INCOGNITO_MODE && ::clipboardHistory.isInitialized) {
                 clipboardHistory.setCaptureEnabled(!KeyboardPreferences.isIncognitoMode(this))
             }
-            if (key == ThemeManager.KEY_THEME && ::keyboardView.isInitialized) {
+            if (key == AppConfig.KEY_THEME && ::keyboardView.isInitialized) {
                 keyboardView.post {
                     keyboardContext = ThemeManager.keyboardContext(this)
                     setInputView(onCreateInputView())
@@ -154,9 +145,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         clipboardHistory = ClipboardHistoryManager(this)
         clipboardHistory.start()
         val preferences = getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
-        if (preferences.getBoolean(KeyboardPreferences.CLEAR_TYPING_DATA, false)) {
+        if (preferences.getBoolean(AppConfig.CLEAR_TYPING_DATA, false)) {
             suggestionEngine.clearLearnedData()
-            preferences.edit().remove(KeyboardPreferences.CLEAR_TYPING_DATA).apply()
+            preferences.edit().remove(AppConfig.CLEAR_TYPING_DATA).apply()
         }
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
     }
@@ -295,14 +286,14 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun applyKeyboardPreferences() {
         keyboardView.applyPreferences()
         keyboardView.setPage(
-            if (KeyboardPreferences.getBoolean(this, KeyboardPreferences.SHOW_NUMBER_ROW)) {
+            if (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_NUMBER_ROW)) {
                 KeyboardLayouts.letters
             } else {
                 KeyboardLayouts.lettersWithoutNumberRow
             }
         )
         cursorRow.visibility =
-            if (KeyboardPreferences.getBoolean(this, KeyboardPreferences.SHOW_ARROW_KEYS)) {
+            if (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_ARROW_KEYS)) {
                 View.VISIBLE
             } else {
                 View.GONE
@@ -594,7 +585,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun openGif() {
         val editorInfo = currentInputEditorInfo
         val sendsAsLink =
-            !isConversationEditor(editorInfo) && !supportsGifContent(editorInfo?.contentMimeTypes)
+            isFullscreenMode() ||
+                (!isConversationEditor(editorInfo) &&
+                    !supportsGifContent(editorInfo?.contentMimeTypes))
         if (sendsAsLink) {
             Toast.makeText(this, getString(R.string.gif_link_only), Toast.LENGTH_SHORT).show()
         }
@@ -626,9 +619,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (inputConnection == null) return
         val editorInfo = currentInputEditorInfo
         if (
-            isConversationEditor(editorInfo) ||
-                isFullscreenMode() ||
-                !supportsGifContent(editorInfo?.contentMimeTypes)
+            isFullscreenMode() ||
+                (!isConversationEditor(editorInfo) &&
+                    !supportsGifContent(editorInfo?.contentMimeTypes))
         ) {
             if (isFullscreenMode()) {
                 AppLog.i("NovaBoardService", "GIF falls back to link in fullscreen editor")
@@ -678,8 +671,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun downloadGif(item: GifItem): File {
-        val root = File(cacheDir, GIF_CACHE_DIRECTORY).apply { mkdirs() }
-        val expirationTime = System.currentTimeMillis() - GIF_RETENTION_MS
+        val root = File(cacheDir, AppConfig.GIF_CACHE_DIRECTORY).apply { mkdirs() }
+        val expirationTime = System.currentTimeMillis() - AppConfig.GIF_RETENTION_MS
         root
             .listFiles()
             ?.filter { it.isFile && it.lastModified() < expirationTime }
@@ -697,19 +690,20 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 "GIF download returned HTTP ${connection.responseCode}"
             }
             check(
-                connection.contentLengthLong <= MAX_GIF_BYTES || connection.contentLengthLong < 0
+                connection.contentLengthLong <= AppConfig.MAX_GIF_BYTES ||
+                    connection.contentLengthLong < 0
             ) {
                 "GIF exceeds the temporary share size limit"
             }
             FileOutputStream(destination).use { output ->
                 connection.inputStream.use { input ->
-                    val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
+                    val buffer = ByteArray(AppConfig.DOWNLOAD_BUFFER_SIZE)
                     var total = 0L
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        check(total <= MAX_GIF_BYTES) {
+                        check(total <= AppConfig.MAX_GIF_BYTES) {
                             "GIF exceeds the temporary share size limit"
                         }
                         output.write(buffer, 0, count)
@@ -727,7 +721,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun commitGifFile(item: GifItem, file: File) {
         runCatching {
-                val gifUri = Uri.parse("content://$GIF_SHARE_AUTHORITY/${file.name}")
+                val gifUri = Uri.parse("content://$AppConfig.GIF_SHARE_AUTHORITY/${file.name}")
                 val inputConnection = currentInputConnection
                 if (inputConnection == null) {
                     file.delete()
@@ -750,7 +744,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                         }
                         .getOrDefault(false)
                 if (inserted) {
-                    mainHandler.postDelayed({ file.delete() }, GIF_RETENTION_MS)
+                    mainHandler.postDelayed({ file.delete() }, AppConfig.GIF_RETENTION_MS)
                 } else {
                     file.delete()
                     sendGifLinkFallback(item, inputConnection)
@@ -950,7 +944,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         repeat(count) { i ->
             deleteKeyHandler.postDelayed(
                 { if (session == inputSession) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) },
-                i * QUICK_DELETE_KEY_SPACING_MS,
+                i * AppConfig.QUICK_DELETE_KEY_SPACING_MS,
             )
         }
     }
@@ -969,7 +963,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     // getSurroundingText exposes the editable context even when getTextBeforeCursor
                     // is withheld (common in webviews), so quick-delete can still find word
                     // boundaries.
-                    val st = ic.getSurroundingText(SURROUNDING_TEXT_LIMIT, 0, 0) ?: return null
+                    val st =
+                        ic.getSurroundingText(AppConfig.SURROUNDING_TEXT_LIMIT, 0, 0) ?: return null
                     val text = st.text ?: return null
                     val sel = st.selectionStart
                     if (sel < 0 || sel > text.length) return text.toString()
@@ -982,18 +977,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             typing.currentWord.isNotEmpty(),
             ::sendKeyDeletes,
         )
-    }
-
-    private companion object {
-        const val SURROUNDING_TEXT_LIMIT = 128
-        const val CURSOR_REPEAT_INITIAL_DELAY_MS = 350L
-        const val CURSOR_REPEAT_INTERVAL_MS = 70L
-        const val SUGGESTION_REFRESH_DELAY_MS = 40L
-        const val GIF_CACHE_DIRECTORY = "gif-share"
-        const val GIF_SHARE_AUTHORITY = "com.novaboard.ime.gif-share"
-        const val MAX_GIF_BYTES = 15L * 1024L * 1024L
-        const val DOWNLOAD_BUFFER_SIZE = 16 * 1024
-        const val GIF_RETENTION_MS = 10 * 60 * 1000L
     }
 
     // ---- suggestions ----
@@ -1014,7 +997,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun scheduleSuggestionsRefresh() {
         suggestionRefreshHandler.removeCallbacks(suggestionRefreshRunnable)
-        suggestionRefreshHandler.postDelayed(suggestionRefreshRunnable, SUGGESTION_REFRESH_DELAY_MS)
+        suggestionRefreshHandler.postDelayed(
+            suggestionRefreshRunnable,
+            AppConfig.SUGGESTION_REFRESH_DELAY_MS,
+        )
     }
 
     private fun pickSuggestion(word: String) {
@@ -1135,14 +1121,20 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             emojiPanel?.dismiss()
             return
         }
-        emojiPanel =
-            EmojiPanel(this, computePanelHeight()) { emoji ->
-                currentInputConnection?.commitText(emoji, 1)
-                resetTypingState()
-                refreshSuggestionsIfReady()
-            }
-        AppLog.i("NovaBoardService", "Emoji panel opened")
-        emojiPanel?.show(emojiPanelContainer)
+        try {
+            emojiPanel =
+                EmojiPanel(this, computePanelHeight()) { emoji ->
+                    currentInputConnection?.commitText(emoji, 1)
+                    resetTypingState()
+                    refreshSuggestionsIfReady()
+                }
+            AppLog.i("NovaBoardService", "Emoji panel opened")
+            emojiPanel?.show(emojiPanelContainer)
+        } catch (t: Throwable) {
+            AppLog.e("NovaBoardService", "Emoji panel open failed", t)
+            runCatching { emojiPanel?.dismiss() }
+            emojiPanel = null
+        }
     }
 
     override fun onCursorMove(direction: Int) {

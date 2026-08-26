@@ -28,11 +28,7 @@ android {
                 val parts = releaseVersion.split('-', limit = 2)
                 val stable = parts[0].split('.').map(String::toInt)
                 val prereleaseNumber =
-                    parts.getOrNull(1)
-                        ?.split('.')
-                        ?.lastOrNull()
-                        ?.toIntOrNull()
-                        ?.coerceIn(1, 98)
+                    parts.getOrNull(1)?.split('.')?.lastOrNull()?.toIntOrNull()?.coerceIn(1, 98)
                         ?: 99
                 stable[0] * 10_000_000 + stable[1] * 10_000 + stable[2] * 100 + prereleaseNumber
             }
@@ -42,7 +38,11 @@ android {
         val klipyApiKey =
             System.getenv("KLIPY_API_KEY")
                 ?: providers.gradleProperty("KLIPY_API_KEY").orElse("").get()
-        buildConfigField("String", "KLIPY_API_KEY", "\"${klipyApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField(
+            "String",
+            "KLIPY_API_KEY",
+            "\"${klipyApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
         val releaseSigningPublicKey =
             providers.gradleProperty("releaseSigningPublicKeyB64").orElse("").get().trim()
         val releaseSigningKeyFingerprint =

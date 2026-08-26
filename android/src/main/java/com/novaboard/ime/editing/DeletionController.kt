@@ -1,5 +1,7 @@
 package com.novaboard.ime.editing
 
+import com.novaboard.ime.AppConfig
+
 /**
  * The narrow slice of an editor that deletion needs. The service adapts this to the live
  * InputConnection; tests stub it directly, including Type-Null Editors whose textBeforeCursor
@@ -11,10 +13,11 @@ interface DeletingEditor {
     fun deleteSurroundingText(beforeChars: Int, afterChars: Int): Boolean
 
     /**
-     * Text immediately before the cursor obtained via [android.view.inputmethod.InputConnection.getSurroundingText]
-     * (null when the host provides none). Some editors — notably webviews — withhold their buffer
-     * from [textBeforeCursor] yet still expose it here, so this is the second retrieval channel
-     * before falling back to a blind key-event burst.
+     * Text immediately before the cursor obtained via
+     * [android.view.inputmethod.InputConnection.getSurroundingText] (null when the host provides
+     * none). Some editors — notably webviews — withhold their buffer from [textBeforeCursor] yet
+     * still expose it here, so this is the second retrieval channel before falling back to a blind
+     * key-event burst.
      */
     fun surroundingTextBeforeCursor(): String? = null
 }
@@ -37,12 +40,6 @@ sealed interface QuickDeleteResult {
 
     data class KeyBurst(val events: Int) : QuickDeleteResult
 }
-
-/**
- * Key-event burst size for quick delete in a Type-Null Editor where the text before the cursor
- * cannot be observed. Bounded so an unobservable buffer cannot trigger an unbounded run of deletes.
- */
-const val KEY_EVENT_QUICK_DELETE_BURST = 10
 
 /**
  * Routes Deletion Paths either through InputConnection text mutation or, when we cannot prove we
@@ -68,12 +65,12 @@ class DeletionController(
             sendKeyDeletes(1)
             return BackspaceResult.KeyDeleted
         }
-        val before = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
+        val before = editor.textBeforeCursor(AppConfig.BEFORE_CURSOR_LIMIT).orEmpty()
         val deletionCount = previousCodePointDeletionCount(before)
         if (deletionCount > 0) {
             editor.deleteSurroundingText(deletionCount, 0)
         }
-        val after = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
+        val after = editor.textBeforeCursor(AppConfig.BEFORE_CURSOR_LIMIT).orEmpty()
         if (after.length < before.length) {
             return BackspaceResult.Deleted(before.length - after.length)
         }
@@ -89,31 +86,36 @@ class DeletionController(
         if (typeNull) {
             val observable = observeText()
             // Terminals and webview inputs (Termux, many AI coding prompts) often withhold their
-            // buffer from getTextBeforeCursor (returning null or an empty string). getSurroundingText
-            // frequently still exposes it, so we fall back to that before resorting to a blind burst.
-            // When the buffer is observable we delete the precise word via DEL key events; otherwise
+            // buffer from getTextBeforeCursor (returning null or an empty string).
+            // getSurroundingText
+            // frequently still exposes it, so we fall back to that before resorting to a blind
+            // burst.
+            // When the buffer is observable we delete the precise word via DEL key events;
+            // otherwise
             // a bounded burst is the only channel those editors honor.
             val events =
                 if (observable.isNullOrEmpty()) {
-                    KEY_EVENT_QUICK_DELETE_BURST
+                    AppConfig.KEY_EVENT_QUICK_DELETE_BURST
                 } else {
                     quickDeleteCount(observable)
                 }
             sendKeyDeletes(events)
             return QuickDeleteResult.KeyBurst(events)
         }
-        // Non-type-null editors that expose their buffer get the word deleted through the connection:
+        // Non-type-null editors that expose their buffer get the word deleted through the
+        // connection:
         // atomic (one word vanishes at once) rather than a visible character-by-character stream.
-        val direct = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT)
+        val direct = editor.textBeforeCursor(AppConfig.BEFORE_CURSOR_LIMIT)
         if (!direct.isNullOrEmpty()) {
             val count = quickDeleteCount(direct)
             if (count > 0) {
                 editor.deleteSurroundingText(count, 0)
-                val after = editor.textBeforeCursor(BEFORE_CURSOR_LIMIT).orEmpty()
+                val after = editor.textBeforeCursor(AppConfig.BEFORE_CURSOR_LIMIT).orEmpty()
                 if (after.length < direct.length) {
                     return QuickDeleteResult.Deleted(direct.length - after.length)
                 }
-                // Host ignored the surrounding-text delete but its buffer is visible: send exactly the
+                // Host ignored the surrounding-text delete but its buffer is visible: send exactly
+                // the
                 // observed word length as DEL key events so a word still goes at a time.
                 sendKeyDeletes(count)
                 return QuickDeleteResult.KeyBurst(count)
@@ -122,25 +124,25 @@ class DeletionController(
         }
         // Direct buffer withheld: try getSurroundingText (webviews expose this even when
         // getTextBeforeCursor is hidden). A connection delete can't be verified when the buffer is
-        // hidden, so delete the observed word via DEL key events rather than silently doing nothing.
+        // hidden, so delete the observed word via DEL key events rather than silently doing
+        // nothing.
         val viaSurrounding = editor.surroundingTextBeforeCursor()
         val count = if (viaSurrounding.isNullOrEmpty()) 0 else quickDeleteCount(viaSurrounding)
         if (count > 0) {
             sendKeyDeletes(count)
             return QuickDeleteResult.KeyBurst(count)
         }
-        sendKeyDeletes(KEY_EVENT_QUICK_DELETE_BURST)
-        return QuickDeleteResult.KeyBurst(KEY_EVENT_QUICK_DELETE_BURST)
+        sendKeyDeletes(AppConfig.KEY_EVENT_QUICK_DELETE_BURST)
+        return QuickDeleteResult.KeyBurst(AppConfig.KEY_EVENT_QUICK_DELETE_BURST)
     }
 
-    /** Prefer [DeletingEditor.textBeforeCursor]; fall back to [DeletingEditor.surroundingTextBeforeCursor]. */
+    /**
+     * Prefer [DeletingEditor.textBeforeCursor]; fall back to
+     * [DeletingEditor.surroundingTextBeforeCursor].
+     */
     private fun observeText(): String? {
-        val direct = editor?.textBeforeCursor(BEFORE_CURSOR_LIMIT)
+        val direct = editor?.textBeforeCursor(AppConfig.BEFORE_CURSOR_LIMIT)
         if (!direct.isNullOrEmpty()) return direct
         return editor?.surroundingTextBeforeCursor()
-    }
-
-    private companion object {
-        const val BEFORE_CURSOR_LIMIT = 128
     }
 }

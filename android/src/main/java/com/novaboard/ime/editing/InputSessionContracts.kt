@@ -1,17 +1,15 @@
 package com.novaboard.ime.editing
 
 /**
- * Pure acceptance rules for callbacks that can outlive an editor or recognizer.
- * The service remains the owner of the actual session and recognizer counters.
+ * Pure acceptance rules for callbacks that can outlive an editor or recognizer. The service remains
+ * the owner of the actual session and recognizer counters.
  */
 fun acceptsInputSessionResult(
     resultSession: Long,
     activeSession: Long,
     resultRecognizer: Long,
     activeRecognizer: Long,
-): Boolean =
-    resultSession == activeSession &&
-        resultRecognizer == activeRecognizer
+): Boolean = resultSession == activeSession && resultRecognizer == activeRecognizer
 
 fun shouldResetTrackedTyping(
     oldSelectionStart: Int,

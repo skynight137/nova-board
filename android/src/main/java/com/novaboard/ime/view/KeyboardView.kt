@@ -1,7 +1,5 @@
 package com.novaboard.ime.view
 
-import com.novaboard.ime.QUICK_DELETE_KEY_SPACING_MS
-import com.novaboard.ime.QUICK_DELETE_WORD_PAUSE_MS
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -18,6 +16,7 @@ import android.view.View.MeasureSpec
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyRow
@@ -95,7 +94,8 @@ constructor(
             color = themeColor(R.color.kb_key_text)
             textSize = 20 * resources.displayMetrics.scaledDensity
             textAlign = Paint.Align.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+            typeface =
+                android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
             isFakeBoldText = true
         }
 
@@ -112,7 +112,8 @@ constructor(
     private val longPressHandler = Handler(Looper.getMainLooper())
 
     // Per-event spacing NovaBoardService uses for foreign/terminal DEL bursts. Defined once in
-    // NovaBoardService (QUICK_DELETE_KEY_SPACING_MS); the repeat reschedules after the full burst
+    // NovaBoardService (AppConfig.QUICK_DELETE_KEY_SPACING_MS); the repeat reschedules after the
+    // full burst
     // so events aren't coalesced.
     private val keyPreviewPopups = mutableMapOf<Int, PopupWindow>()
     private var lastDoubleTapTime = 0L
@@ -179,18 +180,14 @@ constructor(
     }
 
     fun applyPreferences() {
-        heightScale =
-            KeyboardPreferences.getKeyboardHeightScale(context) / 100f
-        keyPopups = KeyboardPreferences.getBoolean(context, KeyboardPreferences.KEY_POPUPS)
+        heightScale = KeyboardPreferences.getKeyboardHeightScale(context) / 100f
+        keyPopups = KeyboardPreferences.getBoolean(context, AppConfig.KEY_POPUPS)
         textPaint.textSize = 20f * resources.displayMetrics.scaledDensity
-        keypressSound =
-            KeyboardPreferences.getBoolean(context, KeyboardPreferences.SOUND_ON_KEYPRESS)
-        keypressVibration =
-            KeyboardPreferences.getBoolean(context, KeyboardPreferences.VIBRATION_ON_KEYPRESS)
-        showEmojiKey =
-            KeyboardPreferences.getBoolean(context, KeyboardPreferences.DEDICATED_EMOJI_KEY)
-        cursorControl = KeyboardPreferences.getBoolean(context, KeyboardPreferences.CURSOR_CONTROL)
-        quickDelete = KeyboardPreferences.getBoolean(context, KeyboardPreferences.QUICK_DELETE)
+        keypressSound = KeyboardPreferences.getBoolean(context, AppConfig.SOUND_ON_KEYPRESS)
+        keypressVibration = KeyboardPreferences.getBoolean(context, AppConfig.VIBRATION_ON_KEYPRESS)
+        showEmojiKey = KeyboardPreferences.getBoolean(context, AppConfig.DEDICATED_EMOJI_KEY)
+        cursorControl = KeyboardPreferences.getBoolean(context, AppConfig.CURSOR_CONTROL)
+        quickDelete = KeyboardPreferences.getBoolean(context, AppConfig.QUICK_DELETE)
         rebuildHitRects(width.takeIf { it > 0 } ?: return)
         invalidate()
     }
@@ -403,21 +400,25 @@ constructor(
                             listener?.onBackspace()
                             0
                         }
-                    // A key-event burst (foreign/terminal editors) is delivered at QUICK_DELETE_KEY_SPACING_MS
-                    // per event; reschedule only after the whole burst has been honored so the events
-                    // don't overlap and get coalesced into a single deletion. A single-unit word delete
+                    // A key-event burst (foreign/terminal editors) is delivered at
+                    // AppConfig.QUICK_DELETE_KEY_SPACING_MS
+                    // per event; reschedule only after the whole burst has been honored so the
+                    // events
+                    // don't overlap and get coalesced into a single deletion. A single-unit word
+                    // delete
                     // adds a short pause so each word removed by quick-delete is perceptible.
                     val delay =
                         when {
-                            queued > 1 -> (queued - 1) * QUICK_DELETE_KEY_SPACING_MS + 160L
-                            queued == 1 -> 90L + QUICK_DELETE_WORD_PAUSE_MS
+                            queued > 1 ->
+                                (queued - 1) * AppConfig.QUICK_DELETE_KEY_SPACING_MS + 160L
+                            queued == 1 -> AppConfig.QUICK_DELETE_REPEAT_MS
                             else -> 90L
                         }
                     longPressHandler.postDelayed(this, delay)
                 }
             }
         deleteRepeatRunnable = runnable
-        longPressHandler.postDelayed(runnable, 450L)
+        longPressHandler.postDelayed(runnable, AppConfig.QUICK_DELETE_REPEAT_MS)
     }
 
     private fun cancelDeleteRepeat() {
@@ -515,25 +516,11 @@ constructor(
             KeyType.ENTER -> listener?.onEnter()
             KeyType.SPACE -> listener?.onKey(key, " ")
             KeyType.SYMBOLS -> {
-                setPage(
-                    KeyboardLayouts.symbols(
-                        KeyboardPreferences.getBoolean(
-                            context,
-                            KeyboardPreferences.SHOW_NUMBER_ROW,
-                        ),
-                    ),
-                )
+                setPage(KeyboardLayouts.symbols())
                 listener?.onSwitchToSymbols()
             }
             KeyType.SYMBOLS_SECONDARY -> {
-                setPage(
-                    KeyboardLayouts.symbolsSecondary(
-                        KeyboardPreferences.getBoolean(
-                            context,
-                            KeyboardPreferences.SHOW_NUMBER_ROW,
-                        ),
-                    ),
-                )
+                setPage(KeyboardLayouts.symbolsSecondary())
                 listener?.onSwitchToSymbols()
             }
             KeyType.LETTERS -> {
@@ -541,13 +528,13 @@ constructor(
                     if (
                         KeyboardPreferences.getBoolean(
                             context,
-                            KeyboardPreferences.SHOW_NUMBER_ROW,
+                            AppConfig.SHOW_NUMBER_ROW,
                         )
                     ) {
                         KeyboardLayouts.letters
                     } else {
                         KeyboardLayouts.lettersWithoutNumberRow
-                    },
+                    }
                 )
                 listener?.onSwitchToLetters()
             }

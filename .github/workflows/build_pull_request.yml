@@ -29,6 +29,8 @@ jobs:
           cache: gradle
 
       - name: Build APK
+        env:
+          KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug --stacktrace

@@ -19,8 +19,8 @@ enum class KeyType {
 /**
  * A single key on the keyboard.
  *
- * [label] is what's drawn on the key. [flexWeight] lets keys size proportionally within a row
- * (e.g. space bar is much wider).
+ * [label] is what's drawn on the key. [flexWeight] lets keys size proportionally within a row (e.g.
+ * space bar is much wider).
  */
 data class Key(
     val type: KeyType,
@@ -82,7 +82,7 @@ object KeyboardLayouts {
         KeyRow("@#£&_-()=%".map { Key(KeyType.CHAR, it.toString(), it.code) })
     private val primarySymbolsRow2 =
         KeyRow(
-            listOf(Key(KeyType.SYMBOLS_SECONDARY, "{&=", flexWeight = 1.3f)) +
+            listOf(Key(KeyType.LETTERS, "ABC", flexWeight = 1.3f)) +
                 "\"*':/!?+".map { Key(KeyType.CHAR, it.toString(), it.code) } +
                 listOf(Key(KeyType.BACKSPACE, "\u232b", flexWeight = 1.5f))
         )
@@ -90,7 +90,7 @@ object KeyboardLayouts {
     private val primarySymbolsBottomRow =
         KeyRow(
             listOf(
-                Key(KeyType.LETTERS, "ABC", flexWeight = 1.3f),
+                Key(KeyType.SYMBOLS_SECONDARY, "{&=", flexWeight = 1.3f),
                 Key(KeyType.COMMA, ",", ','.code, flexWeight = 1f),
                 Key(KeyType.SPACE, "", ' '.code, flexWeight = 4f),
                 Key(KeyType.PERIOD, ".", '.'.code, flexWeight = 1f),
@@ -102,58 +102,53 @@ object KeyboardLayouts {
         KeyRow("$€¥¢©®™~¿".map { Key(KeyType.CHAR, it.toString(), it.code) })
     private val secondarySymbolsRow2 =
         KeyRow(
-            listOf(Key(KeyType.SYMBOLS, "123", flexWeight = 1.3f)) +
+            listOf(Key(KeyType.LETTERS, "abc", flexWeight = 1.3f)) +
                 "[]{}<>^¡".map { Key(KeyType.CHAR, it.toString(), it.code) } +
                 listOf(Key(KeyType.BACKSPACE, "\u232b", flexWeight = 1.5f))
         )
     private val secondarySymbolsRow3 =
-        KeyRow("`;÷\\|¦¬".map { Key(KeyType.CHAR, it.toString(), it.code) })
+        KeyRow("`;÷\\|¦¬×§¶°".map { Key(KeyType.CHAR, it.toString(), it.code) })
 
     private val secondarySymbolsBottomRow =
         KeyRow(
             listOf(
-                Key(KeyType.LETTERS, "abc", flexWeight = 1.3f),
+                Key(KeyType.SYMBOLS, "123", flexWeight = 1.3f),
+                Key(KeyType.COMMA, ",", ','.code, flexWeight = 1f),
                 Key(KeyType.SPACE, "", ' '.code, flexWeight = 4f),
-                Key(KeyType.CHAR, "×", '×'.code),
-                Key(KeyType.CHAR, "§", '§'.code),
-                Key(KeyType.CHAR, "¶", '¶'.code),
-                Key(KeyType.CHAR, "°", '°'.code),
+                Key(KeyType.PERIOD, ".", '.'.code, flexWeight = 1f),
                 Key(KeyType.ENTER, "\u23ce", flexWeight = 1.5f),
             )
         )
 
-    /** Primary symbols page shown when the "123" key is tapped. */
-    fun symbols(showNumberRow: Boolean) =
+    /**
+     * Primary symbols page shown when the "123" key is tapped. The number row is always present
+     * here — the Number Row setting only toggles the dedicated row on the letters page.
+     */
+    fun symbols() =
         KeyboardPage(
-            buildList {
-                if (showNumberRow) add(numberRow)
-                add(primarySymbolsRow1)
-                add(primarySymbolsRow2)
-                add(primarySymbolsBottomRow)
-            }
+            listOf(
+                numberRow,
+                primarySymbolsRow1,
+                primarySymbolsRow2,
+                primarySymbolsBottomRow,
+            )
         )
 
-    val symbols = symbols(showNumberRow = true)
+    val symbols = symbols()
 
-    /** Secondary symbols page shown from the primary symbols page's "{&=" key. */
-    fun symbolsSecondary(showNumberRow: Boolean) =
+    /**
+     * Secondary symbols page shown from the primary symbols page's "{&=" key. The number row is
+     * intentionally omitted here — it lives only on the primary symbols (123) page.
+     */
+    fun symbolsSecondary() =
         KeyboardPage(
-            if (showNumberRow) {
-                listOf(
-                    secondarySymbolsRow1,
-                    secondarySymbolsRow3,
-                    secondarySymbolsRow2,
-                    secondarySymbolsBottomRow,
-                )
-            } else {
-                listOf(
-                    secondarySymbolsRow1,
-                    secondarySymbolsRow2,
-                    secondarySymbolsRow3,
-                    secondarySymbolsBottomRow,
-                )
-            }
+            listOf(
+                secondarySymbolsRow1,
+                secondarySymbolsRow3,
+                secondarySymbolsRow2,
+                secondarySymbolsBottomRow,
+            )
         )
 
-    val symbolsSecondary = symbolsSecondary(showNumberRow = true)
+    val symbolsSecondary = symbolsSecondary()
 }

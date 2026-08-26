@@ -1,16 +1,17 @@
 package com.novaboard.ime.settings
 
+import com.novaboard.ime.AppConfig
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PreferenceContractsTest {
     @Test
     fun retainedBooleanPreferencesHaveExplicitDefaults() {
-        assertEquals(true, defaultBooleanPreference(KeyboardPreferences.SHOW_NUMBER_ROW))
-        assertEquals(false, defaultBooleanPreference(KeyboardPreferences.KEY_POPUPS))
-        assertEquals(true, defaultBooleanPreference(KeyboardPreferences.QUICK_DELETE))
-        assertEquals(false, defaultBooleanPreference(KeyboardPreferences.IMAGE_CLIPBOARD_HISTORY))
-        assertEquals(null, defaultBooleanPreference(KeyboardPreferences.CLEAR_TYPING_DATA))
+        assertEquals(true, defaultBooleanPreference(AppConfig.SHOW_NUMBER_ROW))
+        assertEquals(false, defaultBooleanPreference(AppConfig.KEY_POPUPS))
+        assertEquals(true, defaultBooleanPreference(AppConfig.QUICK_DELETE))
+        assertEquals(false, defaultBooleanPreference(AppConfig.IMAGE_CLIPBOARD_HISTORY))
+        assertEquals(null, defaultBooleanPreference(AppConfig.CLEAR_TYPING_DATA))
     }
 
     @Test
