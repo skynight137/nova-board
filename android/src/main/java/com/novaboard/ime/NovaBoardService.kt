@@ -31,13 +31,12 @@ import com.novaboard.ime.clipboard.ClipType
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.clipboard.ClipboardItem
 import com.novaboard.ime.clipboard.ClipboardPanel
-import com.novaboard.ime.editing.BackspaceResult
 import com.novaboard.ime.editing.DeletingEditor
 import com.novaboard.ime.editing.DeletionController
 import com.novaboard.ime.editing.RepeatController
-import com.novaboard.ime.editing.quickDeleteUnits
 import com.novaboard.ime.editing.RepeatToken
 import com.novaboard.ime.editing.acceptsInputSessionResult
+import com.novaboard.ime.editing.quickDeleteUnits
 import com.novaboard.ime.editing.shouldResetTrackedTyping
 import com.novaboard.ime.editor.isConversationEditorInputType
 import com.novaboard.ime.editor.isTypeNullEditorInputType
@@ -53,10 +52,10 @@ import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
 import com.novaboard.ime.suggestion.SuggestionEngine
 import com.novaboard.ime.suggestion.shouldLearnWord
-import com.novaboard.ime.typing.TypingController
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.tools.ToolMenuItem
 import com.novaboard.ime.tools.visibleToolMenuItems
+import com.novaboard.ime.typing.TypingController
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.view.KeyboardView
 import java.io.File
@@ -69,7 +68,10 @@ import java.util.concurrent.Executors
 /** Spacing used when delivering a burst of DEL key events to foreign/terminal editors. */
 internal const val QUICK_DELETE_KEY_SPACING_MS = 80L
 
-/** Extra pause inserted after each word a quick-delete removes, so word-by-word deletion is perceptible. */
+/**
+ * Extra pause inserted after each word a quick-delete removes, so word-by-word deletion is
+ * perceptible.
+ */
 internal const val QUICK_DELETE_WORD_PAUSE_MS = 120L
 
 class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
@@ -86,6 +88,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private lateinit var cursorRow: LinearLayout
     private lateinit var emojiPanelContainer: android.widget.FrameLayout
     private lateinit var overlayPanelContainer: android.widget.FrameLayout
+    private var keyboardRootView: android.view.View? = null
     private lateinit var incognitoBanner: TextView
     private var keyboardContext: Context? = null
 
@@ -188,6 +191,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         cursorRow = root.findViewById(R.id.cursorRow)
         emojiPanelContainer = root.findViewById(R.id.emojiPanelContainer)
         overlayPanelContainer = root.findViewById(R.id.overlayPanelContainer)
+        keyboardRootView = root.findViewById(R.id.keyboardRoot)
         incognitoBanner = root.findViewById(R.id.incognitoBanner)
         incognitoBanner.setOnClickListener {
             KeyboardPreferences.setIncognitoMode(this, false)
@@ -561,13 +565,20 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             else -> "•"
         }
 
+    private fun computePanelHeight(): Int =
+        keyboardRootView?.height?.takeIf { it > 0 }
+            ?: keyboardView?.height?.takeIf { it > 0 }
+            ?: (resources.displayMetrics.heightPixels * 2 / 3)
+
     private fun openClipboard(root: View) {
         clipboardPanel?.dismiss()
         dismissToolsMenu()
+        val panelHeight = computePanelHeight()
         clipboardPanel =
             ClipboardPanel(
                 ThemeManager.keyboardContext(this),
                 clipboardHistory,
+                panelHeight,
                 onPick = { item -> pasteClipboardItem(item) },
                 onTogglePin = { item -> clipboardHistory.togglePin(item.id) },
                 onDelete = { item -> clipboardHistory.delete(item.id) },
@@ -592,6 +603,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         emojiPanel?.dismiss()
         gifPanel?.dismiss()
         val session = inputSession
+        val panelHeight = computePanelHeight()
         gifPanel =
             GifPanel(
                 this,
@@ -602,6 +614,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     gifPanel?.dismiss()
                     gifPanel = null
                 },
+                panelHeight = panelHeight,
             )
         gifPanel?.show(overlayPanelContainer)
     }
@@ -913,9 +926,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun sendDpad(code: Int) {
         // Chevron cursor keys send IME-flagged DPAD key events. This is the standard
         // IME arrow-key contract: terminals and editors move the text caret on these events (Termux
-        // and most code editors do), exactly like a hardware keyboard's arrow keys. Page scrolling is
+        // and most code editors do), exactly like a hardware keyboard's arrow keys. Page scrolling
+        // is
         // delegated to the dedicated PGUP/PGDN hotkeys, so the chevrons stay cursor-only by design.
-        // Raw ic.sendKeyEvent is NOT used here: foreign editors / terminal emulators ignore unflagged
+        // Raw ic.sendKeyEvent is NOT used here: foreign editors / terminal emulators ignore
+        // unflagged
         // IME-sent keys, matching the Backspace and DEL key handling.
         sendDownUpKeyEvents(code)
     }
@@ -952,7 +967,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
                 override fun surroundingTextBeforeCursor(): String? {
                     // getSurroundingText exposes the editable context even when getTextBeforeCursor
-                    // is withheld (common in webviews), so quick-delete can still find word boundaries.
+                    // is withheld (common in webviews), so quick-delete can still find word
+                    // boundaries.
                     val st = ic.getSurroundingText(SURROUNDING_TEXT_LIMIT, 0, 0) ?: return null
                     val text = st.text ?: return null
                     val sel = st.selectionStart

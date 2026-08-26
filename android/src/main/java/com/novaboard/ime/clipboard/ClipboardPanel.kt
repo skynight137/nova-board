@@ -1,6 +1,8 @@
 package com.novaboard.ime.clipboard
 
 import android.content.Context
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -9,8 +11,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.text.Editable
-import android.text.TextWatcher
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -30,6 +30,7 @@ import com.novaboard.ime.view.KeyboardView
 class ClipboardPanel(
     private val context: Context,
     private val history: ClipboardHistoryManager,
+    private val panelHeight: Int = 0,
     private val onPick: (ClipboardItem) -> Unit,
     private val onTogglePin: (ClipboardItem) -> Unit,
     private val onDelete: (ClipboardItem) -> Unit,
@@ -47,6 +48,7 @@ class ClipboardPanel(
     private lateinit var searchAction: TextView
     private lateinit var recycler: RecyclerView
     private var keyboardHeight = 0
+    private var maxPanelHeight = 0
     private var searchQuery = ""
     private var state = PanelState.NORMAL
 
@@ -58,6 +60,10 @@ class ClipboardPanel(
 
     fun show(target: ViewGroup) {
         dismiss()
+        // Lock the panel to the keyboard-area height up front so the IME window
+        // never resizes (and never exceeds the screen) no matter how many rows
+        // the list has. This must be set before the first measure pass.
+        if (panelHeight > 0) maxPanelHeight = panelHeight
         val root = FrameLayout(context)
         val header =
             LinearLayout(context).apply {
@@ -78,6 +84,10 @@ class ClipboardPanel(
                     if (state == PanelState.NORMAL) {
                         onClose()
                     } else {
+                        // Returning to the normal list clears the search so the
+                        // panel shows the full clipboard, not the last filter.
+                        searchQuery = ""
+                        searchField.setText("")
                         state = PanelState.NORMAL
                         updatePanelState()
                     }
@@ -144,8 +154,8 @@ class ClipboardPanel(
                                     KeyboardPreferences.getBoolean(
                                         context,
                                         KeyboardPreferences.SHOW_NUMBER_ROW,
-                                    ),
-                                ),
+                                    )
+                                )
                             )
                         }
 
@@ -160,7 +170,7 @@ class ClipboardPanel(
                                     KeyboardLayouts.letters
                                 } else {
                                     KeyboardLayouts.lettersWithoutNumberRow
-                                },
+                                }
                             )
                         }
 
@@ -184,7 +194,7 @@ class ClipboardPanel(
                         KeyboardLayouts.letters
                     } else {
                         KeyboardLayouts.lettersWithoutNumberRow
-                    },
+                    }
                 )
             }
         header.addView(
@@ -204,14 +214,36 @@ class ClipboardPanel(
             LinearLayout.LayoutParams(dp(64), dp(56)),
         )
         recycler =
-            RecyclerView(context).apply {
-                layoutManager = LinearLayoutManager(context)
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-                clipToPadding = false
-            }
+            object : RecyclerView(context) {
+                    // The panel lives inside the IME window's wrap_content container, so this
+                    // view can be measured with an UNSPECIFIED height. In that mode
+                    // LinearLayoutManager lays out *every* row to measure total height, which
+                    // makes the IME window taller than the screen (and inflates/binds all rows
+                    // at once) -> the IME process is killed. Clamp UNSPECIFIED to AT_MOST of the
+                    // IME window height so the list always scrolls within a bounded area.
+                    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                        val bounded =
+                            if (
+                                View.MeasureSpec.getMode(heightSpec) == View.MeasureSpec.UNSPECIFIED
+                            ) {
+                                val cap =
+                                    if (maxPanelHeight > 0) maxPanelHeight
+                                    else resources.displayMetrics.heightPixels
+                                View.MeasureSpec.makeMeasureSpec(cap, View.MeasureSpec.AT_MOST)
+                            } else {
+                                heightSpec
+                            }
+                        super.onMeasure(widthSpec, bounded)
+                    }
+                }
+                .apply {
+                    layoutManager = LinearLayoutManager(context)
+                    setPadding(dp(4), dp(8), dp(4), dp(8))
+                    clipToPadding = false
+                }
         emptyLabel =
             TextView(context).apply {
-                 text = context.getString(R.string.clipboard_empty)
+                text = context.getString(R.string.clipboard_empty)
                 gravity = Gravity.CENTER
                 setPadding(24, 48, 24, 48)
             }
@@ -223,9 +255,11 @@ class ClipboardPanel(
             ),
         )
         root.addView(header, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-        (recycler.layoutParams as FrameLayout.LayoutParams).apply {
-            topMargin = dp(56)
-        }.also { recycler.layoutParams = it }
+        (recycler.layoutParams as FrameLayout.LayoutParams)
+            .apply {
+                topMargin = dp(56)
+            }
+            .also { recycler.layoutParams = it }
         root.addView(
             emptyLabel,
             FrameLayout.LayoutParams(
@@ -233,9 +267,11 @@ class ClipboardPanel(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        (emptyLabel.layoutParams as FrameLayout.LayoutParams).apply {
-            topMargin = dp(56)
-        }.also { emptyLabel.layoutParams = it }
+        (emptyLabel.layoutParams as FrameLayout.LayoutParams)
+            .apply {
+                topMargin = dp(56)
+            }
+            .also { emptyLabel.layoutParams = it }
         root.addView(
             searchKeyboard,
             FrameLayout.LayoutParams(
@@ -256,12 +292,16 @@ class ClipboardPanel(
                 4
             }
         keyboardHeight = dp(keyboardRows * 58)
-        (recycler.layoutParams as FrameLayout.LayoutParams).apply {
-            bottomMargin = 0
-        }.also { recycler.layoutParams = it }
-        (emptyLabel.layoutParams as FrameLayout.LayoutParams).apply {
-            bottomMargin = keyboardHeight
-        }.also { emptyLabel.layoutParams = it }
+        (recycler.layoutParams as FrameLayout.LayoutParams)
+            .apply {
+                bottomMargin = 0
+            }
+            .also { recycler.layoutParams = it }
+        (emptyLabel.layoutParams as FrameLayout.LayoutParams)
+            .apply {
+                bottomMargin = keyboardHeight
+            }
+            .also { emptyLabel.layoutParams = it }
 
         adapter =
             ClipboardAdapter(
@@ -287,15 +327,21 @@ class ClipboardPanel(
         recycler.adapter = adapter
         searchField.addTextChangedListener(
             object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun beforeTextChanged(
+                    s: CharSequence?,
+                    start: Int,
+                    count: Int,
+                    after: Int,
+                ) = Unit
 
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     searchQuery = s?.toString().orEmpty()
                     refresh()
+                    updateListVisibility()
                 }
 
                 override fun afterTextChanged(s: Editable?) = Unit
-            },
+            }
         )
 
         ItemTouchHelper(
@@ -323,14 +369,25 @@ class ClipboardPanel(
         history.setOnChangedListener { refresh() }
 
         target.removeAllViews()
+        val rootHeight = if (panelHeight > 0) panelHeight else ViewGroup.LayoutParams.MATCH_PARENT
         target.addView(
             root,
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            rootHeight,
         )
         target.visibility = View.VISIBLE
         panel = root
         this.target = target
+        // Lock the panel height to the IME window (keyboard) height so it never
+        // grows past the screen regardless of how many clipboard rows there are.
+        root.post {
+            val kbRoot = (target.parent as? ViewGroup)?.findViewById<View>(R.id.keyboardRoot)
+            val height = kbRoot?.height ?: 0
+            if (height > 0) {
+                maxPanelHeight = height
+                recycler.requestLayout()
+            }
+        }
         updatePanelState()
     }
 
@@ -339,7 +396,10 @@ class ClipboardPanel(
             focusSearchField()
         }
         when (key.type) {
-            KeyType.CHAR, KeyType.COMMA, KeyType.PERIOD, KeyType.SPACE -> searchField.append(outputChar)
+            KeyType.CHAR,
+            KeyType.COMMA,
+            KeyType.PERIOD,
+            KeyType.SPACE -> searchField.append(outputChar)
             KeyType.BACKSPACE -> {
                 val start = searchField.selectionStart
                 val end = searchField.selectionEnd
@@ -372,28 +432,43 @@ class ClipboardPanel(
     private fun updatePanelState() {
         if (!::searchField.isInitialized) return
         val searching = state == PanelState.SEARCH
-        val results = state == PanelState.RESULTS
         title.visibility = if (searching) View.GONE else View.VISIBLE
         title.text =
             context.getString(
-                if (results) R.string.clipboard_search_results else R.string.clipboard_title,
+                if (state == PanelState.RESULTS) R.string.clipboard_search_results
+                else R.string.clipboard_title
             )
         searchField.visibility = if (searching) View.VISIBLE else View.GONE
         searchAction.visibility = if (searching) View.GONE else View.VISIBLE
         searchKeyboard.visibility = if (searching) View.VISIBLE else View.GONE
         val bottomMargin = if (searching) keyboardHeight else 0
-        (recycler.layoutParams as FrameLayout.LayoutParams).apply {
-            this.bottomMargin = bottomMargin
-        }.also { recycler.layoutParams = it }
-        (emptyLabel.layoutParams as FrameLayout.LayoutParams).apply {
-            this.bottomMargin = bottomMargin
-        }.also { emptyLabel.layoutParams = it }
+        (recycler.layoutParams as FrameLayout.LayoutParams)
+            .apply {
+                this.bottomMargin = bottomMargin
+            }
+            .also { recycler.layoutParams = it }
+        (emptyLabel.layoutParams as FrameLayout.LayoutParams)
+            .apply {
+                this.bottomMargin = bottomMargin
+            }
+            .also { emptyLabel.layoutParams = it }
         if (searching) {
             focusSearchFieldWithoutChangingState()
         } else {
             searchField.clearFocus()
         }
         refresh()
+        updateListVisibility()
+    }
+
+    // SEARCH is a "takeover": only the search bar and keyboard are shown and the
+    // rows stay hidden until the user commits with Enter (PanelState.RESULTS),
+    // which hides the keyboard and shows the filtered results full-panel.
+    private fun updateListVisibility() {
+        val listVisible = state != PanelState.SEARCH
+        recycler.visibility = if (listVisible) View.VISIBLE else View.GONE
+        emptyLabel.visibility =
+            if (listVisible && adapter.itemCount == 0) View.VISIBLE else View.GONE
     }
 
     private fun focusSearchFieldWithoutChangingState() {
@@ -415,8 +490,8 @@ class ClipboardPanel(
 
     /**
      * Opens a per-item detail overlay rendered inside the clipboard panel (not a PopupWindow) so it
-     * stays within the IME surface. Shows a scrollable preview plus Paste / Pin·Unpin / Search web /
-     * Delete actions.
+     * stays within the IME surface. Shows a scrollable preview plus Paste / Pin·Unpin / Search web
+     * / Delete actions.
      */
     private fun showItemDetail(item: ClipboardItem) {
         val root = panel as? FrameLayout ?: return
@@ -426,8 +501,7 @@ class ClipboardPanel(
                 setBackgroundColor(0x80000000.toInt())
                 setOnClickListener { dismissItemDetail() }
             }
-        val menu =
-            LayoutInflater.from(context).inflate(R.layout.clipboard_item_menu, null, false)
+        val menu = LayoutInflater.from(context).inflate(R.layout.clipboard_item_menu, null, false)
         val preview = menu.findViewById<TextView>(R.id.menuPreview)
         val actionPaste = menu.findViewById<TextView>(R.id.actionPaste)
         val actionPin = menu.findViewById<TextView>(R.id.actionPin)
@@ -437,10 +511,12 @@ class ClipboardPanel(
             if (item.type == ClipType.IMAGE) {
                 context.getString(R.string.clipboard_image_content_description)
             } else {
-                item.text
+                val full = item.text.orEmpty()
+                // Cap to avoid TextView/links layout blow-ups on very large clips.
+                if (full.length > 4000) full.take(4000) + "…" else full
             }
         actionPin.setText(
-            if (item.pinned) R.string.clipboard_action_unpin else R.string.clipboard_action_pin,
+            if (item.pinned) R.string.clipboard_action_unpin else R.string.clipboard_action_pin
         )
         actionSearch.visibility = if (item.type == ClipType.TEXT) View.VISIBLE else View.GONE
         menu.setOnClickListener { /* consume taps so the scrim does not dismiss */ }
@@ -470,9 +546,10 @@ class ClipboardPanel(
         )
         val params =
             FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ).apply { topMargin = dp(56) }
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                .apply { topMargin = dp(56) }
         root.addView(scrim, params)
         detailView = scrim
     }
@@ -497,6 +574,5 @@ class ClipboardPanel(
         target = null
     }
 
-    private fun dp(value: Int): Int =
-        (value * context.resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 }
