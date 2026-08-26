@@ -1136,7 +1136,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             return
         }
         emojiPanel =
-            EmojiPanel(this) { emoji ->
+            EmojiPanel(this, computePanelHeight()) { emoji ->
                 currentInputConnection?.commitText(emoji, 1)
                 resetTypingState()
                 refreshSuggestionsIfReady()

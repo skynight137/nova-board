@@ -665,7 +665,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onEmoji() {
                     val container = root.findViewById<FrameLayout>(R.id.emojiPanelContainer)
-                    EmojiPanel(this@MainActivity) {}.show(container)
+                    EmojiPanel(this@MainActivity, 0) {}.show(container)
                 }
             }
     }
