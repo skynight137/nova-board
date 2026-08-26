@@ -9,7 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -18,6 +17,7 @@ import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
+import com.novaboard.ime.panel.PanelChrome
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.view.KeyboardView
 
@@ -44,8 +44,6 @@ class ClipboardPanel(
     private lateinit var emptyLabel: TextView
     private lateinit var searchField: EditText
     private lateinit var searchKeyboard: KeyboardView
-    private lateinit var title: TextView
-    private lateinit var searchAction: TextView
     private lateinit var recycler: RecyclerView
     private var keyboardHeight = 0
     private var maxPanelHeight = 0
@@ -65,66 +63,21 @@ class ClipboardPanel(
         // the list has. This must be set before the first measure pass.
         if (panelHeight > 0) maxPanelHeight = panelHeight
         val root = FrameLayout(context)
-        val header =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setBackgroundColor(context.getColor(R.color.kb_background))
+        val chrome =
+            PanelChrome.create(
+                context,
+                context.getString(R.string.clipboard_back_to_keyboard),
+                context.getString(R.string.clipboard_search_hint),
+            )
+        val header = chrome.view
+        searchField = chrome.searchField
+        chrome.closeButton.setOnClickListener { onClose() }
+        searchField.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && state != PanelState.SEARCH) {
+                state = PanelState.SEARCH
+                updatePanelState()
             }
-        val backButton =
-            TextView(context).apply {
-                text = "‹"
-                textSize = 16f
-                gravity = Gravity.CENTER
-                setTextColor(context.getColor(R.color.kb_key_text))
-                minHeight = dp(56)
-                setPadding(dp(16), 0, dp(12), 0)
-                contentDescription = context.getString(R.string.clipboard_back_to_keyboard)
-                setOnClickListener {
-                    if (state == PanelState.NORMAL) {
-                        onClose()
-                    } else {
-                        // Returning to the normal list clears the search so the
-                        // panel shows the full clipboard, not the last filter.
-                        searchQuery = ""
-                        searchField.setText("")
-                        state = PanelState.NORMAL
-                        updatePanelState()
-                    }
-                }
-            }
-        title =
-            TextView(context).apply {
-                text = context.getString(R.string.clipboard_title)
-                textSize = 20f
-                gravity = Gravity.CENTER_VERTICAL
-                setTextColor(context.getColor(R.color.kb_key_text))
-            }
-        searchField =
-            EditText(context).apply {
-                hint = context.getString(R.string.clipboard_search_hint)
-                setSingleLine(true)
-                setText(searchQuery)
-                setPadding(dp(12), 0, dp(12), 0)
-                contentDescription = context.getString(R.string.clipboard_search_hint)
-                isFocusable = true
-                isFocusableInTouchMode = true
-                showSoftInputOnFocus = false
-                visibility = View.GONE
-            }
-        searchAction =
-            TextView(context).apply {
-                text = "⌕"
-                textSize = 30f
-                gravity = Gravity.CENTER
-                setTextColor(context.getColor(R.color.kb_key_text))
-                contentDescription = context.getString(R.string.clipboard_search)
-                setPadding(dp(8), 0, dp(16), 0)
-                setOnClickListener {
-                    state = PanelState.SEARCH
-                    updatePanelState()
-                }
-            }
+        }
         searchKeyboard =
             KeyboardView(context).apply {
                 listener =
@@ -197,22 +150,6 @@ class ClipboardPanel(
                     }
                 )
             }
-        header.addView(
-            backButton,
-            LinearLayout.LayoutParams(dp(52), dp(56)),
-        )
-        header.addView(
-            title,
-            LinearLayout.LayoutParams(0, dp(56), 1f),
-        )
-        header.addView(
-            searchField,
-            LinearLayout.LayoutParams(0, dp(56), 1f),
-        )
-        header.addView(
-            searchAction,
-            LinearLayout.LayoutParams(dp(64), dp(56)),
-        )
         recycler =
             object : RecyclerView(context) {
                     // The panel lives inside the IME window's wrap_content container, so this
@@ -432,14 +369,7 @@ class ClipboardPanel(
     private fun updatePanelState() {
         if (!::searchField.isInitialized) return
         val searching = state == PanelState.SEARCH
-        title.visibility = if (searching) View.GONE else View.VISIBLE
-        title.text =
-            context.getString(
-                if (state == PanelState.RESULTS) R.string.clipboard_search_results
-                else R.string.clipboard_title
-            )
-        searchField.visibility = if (searching) View.VISIBLE else View.GONE
-        searchAction.visibility = if (searching) View.GONE else View.VISIBLE
+        searchField.visibility = View.VISIBLE
         searchKeyboard.visibility = if (searching) View.VISIBLE else View.GONE
         val bottomMargin = if (searching) keyboardHeight else 0
         (recycler.layoutParams as FrameLayout.LayoutParams)

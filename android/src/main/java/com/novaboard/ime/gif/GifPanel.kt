@@ -2,15 +2,12 @@ package com.novaboard.ime.gif
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -18,6 +15,7 @@ import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
+import com.novaboard.ime.panel.PanelChrome
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.view.KeyboardView
 import java.net.URL
@@ -56,7 +54,20 @@ class GifPanel(
             FrameLayout(context).apply {
                 setBackgroundColor(context.getColor(R.color.kb_background))
             }
-        val header = header()
+        val chrome =
+            PanelChrome.create(
+                context,
+                context.getString(R.string.gif_close),
+                context.getString(R.string.gif_search_hint),
+            )
+        val header = chrome.view
+        search = chrome.searchField
+        search.setOnEditorActionListener { _, _, _ ->
+            load(search.text.toString())
+            search.clearFocus()
+            setSearchKeyboardVisible(false)
+            true
+        }
         // Search is a "takeover": the keyboard only appears while the search field
         // is focused, so the grid gets the full panel height when just browsing.
         search.setOnFocusChangeListener { _, hasFocus ->
@@ -169,7 +180,7 @@ class GifPanel(
             } else {
                 4
             }
-        val headerHeight = dp(112)
+        val headerHeight = dp(56)
         keyboardHeight = dp(keyboardRows * 58)
         panel.addView(
             content,
@@ -196,53 +207,6 @@ class GifPanel(
         val end = search.selectionEnd.coerceAtLeast(0)
         if (end > 0) search.text.delete(end - 1, end)
     }
-
-    private fun header(): View =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(context.getColor(R.color.kb_background))
-            val titleRow =
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-            val close =
-                ImageButton(context).apply {
-                    setImageResource(R.drawable.ic_arrow_back)
-                    setColorFilter(context.getColor(R.color.kb_toolbar_icon))
-                    background = ColorDrawable(Color.TRANSPARENT)
-                    contentDescription = context.getString(R.string.gif_close)
-                    setOnClickListener { onClose() }
-                }
-            titleRow.addView(close, LinearLayout.LayoutParams(dp(56), dp(56)))
-            titleRow.addView(
-                TextView(context).apply {
-                    text = context.getString(R.string.gif_title)
-                    gravity = Gravity.CENTER_VERTICAL
-                    textSize = 18f
-                    setTextColor(context.getColor(R.color.kb_key_text))
-                },
-                LinearLayout.LayoutParams(0, dp(56), 1f),
-            )
-            addView(titleRow, LinearLayout.LayoutParams(-1, dp(56)))
-            search =
-                EditText(context).apply {
-                    hint = context.getString(R.string.gif_search_hint)
-                    setSingleLine(true)
-                    showSoftInputOnFocus = false
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                    setPadding(dp(16), 0, dp(16), 0)
-                    contentDescription = context.getString(R.string.gif_search_hint)
-                    setOnEditorActionListener { _, _, _ ->
-                        load(text.toString())
-                        clearFocus()
-                        setSearchKeyboardVisible(false)
-                        true
-                    }
-                }
-            addView(search, LinearLayout.LayoutParams(-1, dp(56)))
-        }
 
     private fun load(query: String) {
         val id = requestId.incrementAndGet()

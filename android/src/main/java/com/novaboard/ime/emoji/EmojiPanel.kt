@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyboardLayouts
+import com.novaboard.ime.panel.PanelChrome
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.view.KeyboardView
@@ -69,7 +70,41 @@ class EmojiPanel(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
             }
-        content.addView(createSearchBar())
+        val header =
+            PanelChrome.create(
+                ctx,
+                ctx.getString(R.string.emoji_panel_close),
+                ctx.getString(R.string.emoji_search_hint),
+            )
+        content.addView(header.view)
+        searchField = header.searchField
+        header.closeButton.setOnClickListener { dismiss() }
+        searchField?.apply {
+            addTextChangedListener(
+                object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, p: Int, c: Int, a: Int) = Unit
+
+                    override fun onTextChanged(s: CharSequence?, p: Int, c: Int, a: Int) {
+                        searchQuery = s?.toString()?.trim() ?: ""
+                        refresh()
+                    }
+
+                    override fun afterTextChanged(s: Editable?) = Unit
+                }
+            )
+            setOnFocusChangeListener { _, hasFocus ->
+                setSearchKeyboardVisible(hasFocus)
+                if (hasFocus) setActiveCategory(null)
+            }
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_NULL) {
+                    clearFocus()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
 
         recycler =
             RecyclerView(ctx).apply {
@@ -130,81 +165,6 @@ class EmojiPanel(
         container = target
         panel = root
         buildBrowseList()
-    }
-
-    private fun createSearchBar(): View {
-        val row =
-            LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(8), dp(4), dp(8), dp(4))
-                setBackgroundColor(ctx.getColor(R.color.kb_background))
-            }
-        val icon =
-            TextView(ctx).apply {
-                text = "\ud83d\udd0d"
-                textSize = 20f
-                gravity = Gravity.CENTER
-                setTextColor(ctx.getColor(R.color.kb_toolbar_icon))
-                setPadding(dp(8), 0, dp(8), 0)
-            }
-        searchField =
-            EditText(ctx).apply {
-                hint = ctx.getString(R.string.emoji_search_hint)
-                setHintTextColor(
-                    ctx.getColor(R.color.kb_key_text).let {
-                        Color.argb(128, Color.red(it), Color.green(it), Color.blue(it))
-                    }
-                )
-                setTextColor(ctx.getColor(R.color.kb_key_text))
-                textSize = 16f
-                background = null
-                isFocusableInTouchMode = true
-                setShowSoftInputOnFocus(false)
-                addTextChangedListener(
-                    object : TextWatcher {
-                        override fun beforeTextChanged(s: CharSequence?, p: Int, c: Int, a: Int) =
-                            Unit
-
-                        override fun onTextChanged(s: CharSequence?, p: Int, c: Int, a: Int) {
-                            searchQuery = s?.toString()?.trim() ?: ""
-                            refresh()
-                        }
-
-                        override fun afterTextChanged(s: Editable?) = Unit
-                    }
-                )
-                setOnFocusChangeListener { _, hasFocus ->
-                    setSearchKeyboardVisible(hasFocus)
-                    if (hasFocus) setActiveCategory(null)
-                }
-                setOnEditorActionListener { _, actionId, _ ->
-                    if (
-                        actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_NULL
-                    ) {
-                        clearFocus()
-                        true
-                    } else {
-                        false
-                    }
-                }
-            }
-        val close =
-            android.widget.ImageButton(ctx).apply {
-                setImageResource(R.drawable.ic_arrow_back)
-                contentDescription = ctx.getString(R.string.emoji_panel_close)
-                setBackgroundColor(Color.TRANSPARENT)
-                setColorFilter(ctx.getColor(R.color.kb_toolbar_icon))
-                minimumWidth = dp(48)
-                minimumHeight = dp(48)
-                setOnClickListener { dismiss() }
-            }
-        row.addView(icon)
-        row.addView(
-            searchField,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply { weight = 1f },
-        )
-        row.addView(close)
-        return row
     }
 
     private fun createTabBar(): LinearLayout =
