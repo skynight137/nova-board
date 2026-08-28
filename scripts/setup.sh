@@ -39,6 +39,7 @@ INSTALL_ANDROID=false
 INSTALL_PYTHON=false
 INSTALL_NODE=false
 INSTALL_OPENCODE=false
+INSTALL_OLLAMA=false
 INSTALL_ALL=false
 DOCTOR=false
 CLEAN=false
@@ -98,10 +99,11 @@ Options:
   --python             Install Python $PYTHON_VERSION (via uv) into a managed virtualenv
   --node               Install a managed Node.js (tarball) into .local/share/node
   --oc                 Install OpenCode via ECC into .config/opencode
+  --ollama             Install Ollama (LLM runtime) into .local
   --doctor             Verify the toolchain (no install) — prints versions + flags
   --clean [target]     Remove installed toolchain artifacts.
                         --clean (or --clean all) removes everything;
-                        --clean node|python|android-tools|oc|skills removes one.
+                         --clean node|python|android-tools|oc|ollama|skills removes one.
   --skills <repositories>
                         Install one or more skill repositories into
                         .agents/skills/<owner>/<skill-name>/
@@ -129,6 +131,7 @@ parse_args() {
       --python) INSTALL_PYTHON=true ;;
       --node) INSTALL_NODE=true ;;
       --oc) INSTALL_OPENCODE=true ;;
+      --ollama) INSTALL_OLLAMA=true ;;
       --doctor) DOCTOR=true ;;
       --clean)
         CLEAN=true
@@ -163,7 +166,7 @@ parse_args() {
 
   # Default to a full provisioning when nothing specific was requested.
   if ! $CLEAN && ! $INSTALL_ANDROID && ! $INSTALL_PYTHON && ! $INSTALL_NODE && \
-     ! $INSTALL_OPENCODE && ((${#SKILL_REPOS[@]} == 0)) && ! $DOCTOR; then
+     ! $INSTALL_OPENCODE && ! $INSTALL_OLLAMA && ((${#SKILL_REPOS[@]} == 0)) && ! $DOCTOR; then
     INSTALL_ALL=true
   fi
 
@@ -172,6 +175,7 @@ parse_args() {
     INSTALL_PYTHON=true
     INSTALL_NODE=true
     INSTALL_OPENCODE=true
+    INSTALL_OLLAMA=true
   fi
 }
 
@@ -232,7 +236,6 @@ install_skills() {
 emit_managed_block() {
   cat <<EOF
 # >>> toolchain >>>
-export NOVABOARD_PREFIX="$PREFIX"
 export PATH="$BIN:$VENV/bin:$WORKSPACE/node_modules/.bin:\$PATH"
 export JAVA_HOME="$JAVA_HOME"
 export ANDROID_HOME="$SDK"
@@ -322,6 +325,7 @@ doctor() {
   check_tool "Node" node
   check_tool "npm" npm
   check_tool "OpenCode" opencode
+  check_tool "Ollama" ollama
 
   if [[ -x "$WORKSPACE/gradlew" ]]; then
     ok "gradlew present"
@@ -671,6 +675,35 @@ install_opencode() {
   fi
 }
 
+# ── Ollama (LLM runtime) ──────────────────────────────────────────────────────
+install_ollama() {
+  step "Ollama (LLM runtime)"
+  if [[ -x "$BIN/ollama" ]]; then
+    skip "ollama — $("$BIN/ollama" --version 2>&1 | grep -v '^Picked up' | head -1)"
+    return
+  fi
+
+  # The official Ollama installer needs zstd to decompress the release archive.
+  # On Replit, apt is blocked but zstd ships in the Nix store — surface it on PATH.
+  if ! command -v zstd >/dev/null; then
+    local zstd_bin
+    zstd_bin="$(ls -d /nix/store/*zstd-*-bin/bin 2>/dev/null | head -1)"
+    if [[ -n "$zstd_bin" ]]; then
+      export PATH="$zstd_bin:$PATH"
+    fi
+  fi
+
+  local script="$WORKSPACE/attached_assets/install-ollama.sh"
+  [[ -f "$script" ]] || die "missing $script (expected the official Ollama installer)"
+
+  # Install user-local into the toolchain prefix (.local) — no root/sudo needed.
+  # The script is the official Ollama installer with an OLLAMA_INSTALL_DIR override
+  # so it lands in .local instead of /usr/local.
+  OLLAMA_INSTALL_DIR="$PREFIX" bash "$script"
+  [[ -x "$BIN/ollama" ]] || die "ollama did not install to $BIN/ollama"
+  ok "ollama → $BIN/ollama"
+}
+
 # ── Cleanup (removes installed toolchain artifacts) ────────────────────────────
 rm_bin() { for b in "$@"; do rm -f "$BIN/$b"; done; }
 rm_dir() { for d in "$@"; do rm -rf "$d"; done; }
@@ -705,6 +738,13 @@ clean_opencode() {
   ok "OpenCode removed (node_modules/.bin/opencode, if present, is left intact)"
 }
 
+clean_ollama() {
+  step "Removing Ollama"
+  rm_bin ollama
+  rm_dir "$PREFIX/lib/ollama"
+  ok "Ollama removed"
+}
+
 clean_skills() {
   step "Removing installed skills"
   rm_dir "$SKILL_ROOT"
@@ -732,6 +772,7 @@ clean() {
     python)        clean_python ;;
     node)          clean_node ;;
     oc|opencode)   clean_opencode ;;
+    ollama)        clean_ollama ;;
     skills)        clean_skills ;;
     *)
       die "Unknown --clean target '$CLEAN_TARGET'. Valid: all, android-tools, python, node, oc, skills"
@@ -763,6 +804,7 @@ main() {
   $INSTALL_NODE && install_node
   install_skills
   $INSTALL_OPENCODE && install_opencode
+  $INSTALL_OLLAMA && install_ollama
 
   if $DOCTOR; then
     doctor || true
@@ -790,7 +832,7 @@ main() {
 
   Run directly, no sourcing needed:
       java --version · adb --version · python --version
-      node --version · opencode
+       node --version · opencode · ollama
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SUMMARY
 }

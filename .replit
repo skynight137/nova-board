@@ -2,7 +2,7 @@ modules = []
 
 [nix]
 channel = "stable-25_05"
-packages = ["gnupg", "rsync"]
+packages = ["gnupg", "rsync", "zstd"]
 
 [agent]
 expertMode = true
