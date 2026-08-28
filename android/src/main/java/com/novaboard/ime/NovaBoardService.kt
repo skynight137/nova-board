@@ -15,17 +15,16 @@ import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.view.Gravity
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
+import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import android.widget.EditText
-import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -59,8 +58,6 @@ import com.novaboard.ime.settings.MainActivity
 import com.novaboard.ime.suggestion.SuggestionEngine
 import com.novaboard.ime.suggestion.shouldLearnWord
 import com.novaboard.ime.theme.ThemeManager
-import com.novaboard.ime.tools.ToolMenuItem
-import com.novaboard.ime.tools.visibleToolMenuItems
 import com.novaboard.ime.typing.TypingController
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.view.KeyboardView
@@ -106,7 +103,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private var clipboardPanel: ClipboardPanel? = null
     private var emojiPanel: EmojiPanel? = null
     private var gifPanel: GifPanel? = null
-    private var toolsMenuView: View? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var listening = false
     private var inputSession = 0L
@@ -206,9 +202,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         keyboardView.listener = this
         applyKeyboardPreferences()
 
-        hotkeyController.build(this, hotkeysRow) {
-            /* modifier armed/disarmed, nothing extra to redraw */
-        }
+        hotkeyController.build(this, hotkeysRow) { hotkeyController.dispatch(it) }
 
         wireToggleChevrons(root)
         wireToolsBar(root)
@@ -227,10 +221,36 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         scheduleSuggestionsRefresh()
     }
 
+    override fun onFinishInputView(finishingInput: Boolean) {
+        // Drop every transient panel/search state when the keyboard is hidden so a later session
+        // never reopens with a panel still "open" (which also broke BACK navigation).
+        resetPanelsOnClose()
+        super.onFinishInputView(finishingInput)
+    }
+
     override fun onFinishInput() {
         deleteKeyHandler.removeCallbacksAndMessages(null)
         resetInputSession()
         super.onFinishInput()
+    }
+
+    /** Tear down all panels and the shared search field. */
+    private fun resetPanelsOnClose() {
+        dismissAllPanels()
+        exitPanelMode()
+        resetPanelSearchField()
+        overlayPanelContainer.visibility = View.GONE
+        emojiPanelContainer.visibility = View.GONE
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && event?.action == KeyEvent.ACTION_DOWN) {
+            if (clipboardPanel != null || gifPanel != null || emojiPanel != null) {
+                resetPanelsOnClose()
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -287,7 +307,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         emojiPanel = null
         gifPanel?.dismiss()
         gifPanel = null
-        dismissToolsMenu()
         if (::overlayPanelContainer.isInitialized) {
             overlayPanelContainer.removeAllViews()
             overlayPanelContainer.visibility = View.GONE
@@ -360,216 +379,160 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     // ---- tools row ----
 
     private fun wireToolsBar(root: View) {
-        root.findViewById<ImageButton>(R.id.btnClipboard).setOnClickListener { openClipboard(root) }
+        root.findViewById<ImageButton>(R.id.btnClipboard).setOnClickListener {
+            if (clipboardPanel != null) return@setOnClickListener
+            openClipboard(root)
+        }
         root.findViewById<ImageButton>(R.id.btnHotkeys).setOnClickListener { toggleHotkeys() }
         root.findViewById<ImageButton>(R.id.btnVoice).setOnClickListener { toggleVoiceInput() }
-        root.findViewById<TextView>(R.id.btnGif).setOnClickListener { openGif() }
-        root.findViewById<ImageButton>(R.id.btnMore).setOnClickListener {
-            showToolsMenu(it)
+        root.findViewById<TextView>(R.id.btnGif).setOnClickListener {
+            if (gifPanel != null) return@setOnClickListener
+            openGif()
+        }
+        root.findViewById<ImageButton>(R.id.btnEmoji).apply {
+            setOnClickListener { onEmoji() }
+            visibility =
+                if (
+                    KeyboardPreferences.getBoolean(
+                        this@NovaBoardService,
+                        AppConfig.DEDICATED_EMOJI_KEY,
+                    )
+                ) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
+        }
+        applySavedToolbarOrder()
+        enableToolbarReorder()
+    }
+
+    /** Stable tool keys in display order; the saved preference reorders these on the bar. */
+    private val TOOLBAR_ITEM_IDS =
+        mapOf(
+            "clipboard" to R.id.btnClipboard,
+            "hotkeys" to R.id.btnHotkeys,
+            "voice" to R.id.btnVoice,
+            "gif" to R.id.btnGif,
+            "emoji" to R.id.btnEmoji,
+        )
+
+    private fun toolbarItemKey(id: Int): String? =
+        TOOLBAR_ITEM_IDS.entries.firstOrNull { it.value == id }?.key
+
+    /** Reorder the toolbar children to match the persisted order (no-op on first run). */
+    private fun applySavedToolbarOrder() {
+        val order = KeyboardPreferences.getToolbarOrder(this)
+        if (order.isEmpty()) return
+        val views =
+            order
+                .mapNotNull { key ->
+                    TOOLBAR_ITEM_IDS[key]?.let { toolsBar.findViewById<View>(it) }
+                }
+                .filter { toolsBar.indexOfChild(it) >= 0 }
+                .toMutableList()
+        for (i in 0 until toolsBar.childCount) {
+            val child = toolsBar.getChildAt(i)
+            if (child !in views) views.add(child)
+        }
+        views.forEach {
+            toolsBar.removeView(it)
+            toolsBar.addView(it)
         }
     }
 
-    private fun showToolsMenu(anchor: View) {
-        dismissToolsMenu()
-        val themedContext = keyboardContext ?: this
-        val menu =
-            LinearLayout(themedContext).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(themedContext.getColor(R.color.kb_key_bg_special))
-                setPadding(8, 6, 8, 8)
+    /** Persist the current left-to-right toolbar order. */
+    private fun persistToolbarOrder() {
+        val order = mutableListOf<String>()
+        for (i in 0 until toolsBar.childCount) {
+            toolbarItemKey(toolsBar.getChildAt(i).id)?.let { order.add(it) }
+        }
+        KeyboardPreferences.setToolbarOrder(this, order)
+    }
+
+    /**
+     * Long-press a toolbar tool and drag to reorder it. A short tap still fires the tool's normal
+     * click; only a confirmed long-press (and subsequent drag) is consumed here.
+     */
+    private fun enableToolbarReorder() {
+        val parent = toolsBar
+        val density = resources.displayMetrics.density
+        val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        for (i in 0 until parent.childCount) {
+            val view = parent.getChildAt(i)
+            var dragging = false
+            var startRawX = 0f
+            var longPressRunnable: Runnable? = null
+            val clearLongPress = {
+                longPressRunnable?.let { view.removeCallbacks(it) }
+                longPressRunnable = null
             }
-        val anchorLocation = IntArray(2)
-        val overlayLocation = IntArray(2)
-        anchor.getLocationInWindow(anchorLocation)
-        overlayPanelContainer.getLocationInWindow(overlayLocation)
-        val headerTop =
-            (anchorLocation[1] -
-                    overlayLocation[1] -
-                    (6 * resources.displayMetrics.density).toInt())
-                .coerceAtLeast(0)
-        menu.addView(
-            View(themedContext),
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                headerTop,
-            ),
-        )
-        val header =
-            LinearLayout(themedContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = (56 * resources.displayMetrics.density).toInt()
-            }
-        header.addView(
-            TextView(themedContext).apply {
-                text = getString(R.string.tool_menu_title)
-                textSize = 16f
-                setTextColor(themedContext.getColor(R.color.kb_key_text))
-                gravity = Gravity.CENTER
-            },
-            LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                1f,
-            ),
-        )
-        header.addView(
-            ImageButton(themedContext).apply {
-                setImageResource(R.drawable.ic_close)
-                setColorFilter(themedContext.getColor(R.color.kb_toolbar_icon))
-                background = null
-                contentDescription = getString(R.string.cd_close_tools)
-                setPadding(8, 8, 8, 8)
-                setOnClickListener { dismissToolsMenu() }
-            },
-            LinearLayout.LayoutParams(
-                (52 * resources.displayMetrics.density).toInt(),
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
-        menu.addView(
-            header,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-        val grid =
-            GridLayout(themedContext).apply {
-                columnCount = 4
-                alignmentMode = GridLayout.ALIGN_BOUNDS
-                useDefaultMargins = false
-            }
-        val items =
-            visibleToolMenuItems(
-                listOf(
-                    ToolMenuItem("clipboard", getString(R.string.cd_clipboard)),
-                    ToolMenuItem("hotkeys", getString(R.string.cd_hotkeys)),
-                    ToolMenuItem("voice", getString(R.string.cd_voice)),
-                    ToolMenuItem("emoji", getString(R.string.cd_emoji)),
-                    ToolMenuItem("gif", getString(R.string.cd_gif)),
-                    ToolMenuItem("settings", getString(R.string.tool_settings)),
-                    ToolMenuItem("incognito", getString(R.string.tool_incognito)),
-                )
-            )
-        items.forEach { item ->
-            val cell =
-                LinearLayout(themedContext).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    isFocusable = true
-                    isClickable = true
-                    contentDescription = item.label
-                    minimumHeight = (72 * resources.displayMetrics.density).toInt()
-                    setPadding(4, 10, 4, 10)
-                }
-            cell.addView(
-                TextView(themedContext).apply {
-                    text = toolGlyph(item.id)
-                    textSize = 25f
-                    setTextColor(themedContext.getColor(R.color.kb_key_text))
-                    gravity = Gravity.CENTER
-                },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    (36 * resources.displayMetrics.density).toInt(),
-                ),
-            )
-            cell.addView(
-                TextView(themedContext).apply {
-                    text = item.label
-                    textSize = 13f
-                    setTextColor(themedContext.getColor(R.color.kb_key_text))
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-            cell.setOnClickListener {
-                dismissToolsMenu()
-                when (item.id) {
-                    "clipboard" -> openClipboard(anchor)
-                    "hotkeys" -> toggleHotkeys()
-                    "voice" -> toggleVoiceInput()
-                    "emoji" -> onEmoji()
-                    "gif" -> openGif()
-                    "settings" ->
-                        startActivity(
-                            Intent(this@NovaBoardService, MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    "incognito" -> {
-                        KeyboardPreferences.setIncognitoMode(
-                            this,
-                            !KeyboardPreferences.isIncognitoMode(this),
-                        )
-                        updateIncognitoBanner()
-                        clipboardHistory.setCaptureEnabled(
-                            !KeyboardPreferences.isIncognitoMode(this)
-                        )
+            view.setOnTouchListener { _, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startRawX = event.rawX
+                        dragging = false
+                        longPressRunnable = Runnable {
+                            dragging = true
+                            view.elevation = 16f * density
+                            view.isPressed = false
+                        }
+                        view.postDelayed(longPressRunnable, longPressTimeout)
+                        // Don't consume: let the view handle a normal short tap (onClick).
+                        false
                     }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (!dragging) {
+                            // Moved before the long-press fired — not a drag, allow the tap.
+                            if (kotlin.math.abs(event.rawX - startRawX) > touchSlop) {
+                                clearLongPress()
+                            }
+                            return@setOnTouchListener false
+                        }
+                        clearLongPress()
+                        val dx = event.rawX - startRawX
+                        view.translationX = dx
+                        val cur = parent.indexOfChild(view)
+                        val center = view.left + view.translationX + view.width / 2f
+                        val target =
+                            computeReorderIndex(
+                                cur,
+                                parent.childCount,
+                                center,
+                                { i -> parent.getChildAt(i).left.toFloat() },
+                                { i -> parent.getChildAt(i).width },
+                                { i -> parent.getChildAt(i).visibility == View.VISIBLE },
+                            )
+                        if (target != cur) {
+                            val otherWidth = parent.getChildAt(target).width
+                            parent.removeView(view)
+                            parent.addView(view, target)
+                            view.translationX =
+                                if (target > cur) dx - otherWidth else dx + otherWidth
+                            startRawX = event.rawX - view.translationX
+                            return@setOnTouchListener true
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP,
+                    MotionEvent.ACTION_CANCEL -> {
+                        clearLongPress()
+                        if (dragging) {
+                            view.translationX = 0f
+                            view.elevation = 0f
+                            dragging = false
+                            persistToolbarOrder()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    else -> false
                 }
             }
-            grid.addView(
-                cell,
-                GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = ViewGroup.LayoutParams.WRAP_CONTENT
-                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                },
-            )
-        }
-        menu.addView(
-            grid,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-        overlayPanelContainer.removeAllViews()
-        overlayPanelContainer.addView(
-            menu,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-        )
-        overlayPanelContainer.visibility = View.VISIBLE
-        toolsMenuView = menu
-        menu.alpha = 0f
-        menu.translationY = (6 * resources.displayMetrics.density)
-        menu.animate().alpha(1f).translationY(0f).setDuration(160L).start()
-    }
-
-    private fun dismissToolsMenu() {
-        if (!::overlayPanelContainer.isInitialized) return
-        toolsMenuView?.let(overlayPanelContainer::removeView)
-        toolsMenuView = null
-        if (overlayPanelContainer.childCount == 0) {
-            overlayPanelContainer.visibility = View.GONE
         }
     }
-
-    private fun toolGlyph(id: String): String =
-        when (id) {
-            "clipboard" -> "▣"
-            "hotkeys" -> "⌨"
-            "voice" -> "♩"
-            "emoji",
-            "stickers",
-            "gif" -> "☺"
-            "settings" -> "⚙"
-            "languages" -> "◎"
-            "layouts" -> "▦"
-            "themes" -> "◉"
-            "modes" -> "◆"
-            "resize" -> "↗"
-            "incognito" -> "⌒"
-            "tips" -> "ⓘ"
-            else -> "•"
-        }
 
     private fun computePanelHeight(): Int =
         keyboardSurface.height.takeIf { it > 0 }
@@ -580,9 +543,41 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 .takeIf { it > 0 }
             ?: (resources.displayMetrics.heightPixels * 2 / 3)
 
-    private fun openClipboard(root: View) {
+    /**
+     * Measured height of the main on-screen keyboard (keys only). Panel search keyboards are sized
+     * from this so they match the main keyboard exactly and never leave a gap above the keys.
+     */
+    private fun mainKeyboardHeightPx(): Int {
+        val measured = keyboardView.height.takeIf { it > 0 }
+        if (measured != null) return measured
+        val scale = KeyboardPreferences.getKeyboardHeightScale(this) / 100f
+        val rows = if (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_NUMBER_ROW)) 5 else 4
+        return (rows * AppConfig.KEY_ROW_HEIGHT_DP * scale * resources.displayMetrics.density)
+            .toInt()
+    }
+
+    /** Dismiss every open panel so switching tools starts the next one from a clean state. */
+    private fun dismissAllPanels() {
         clipboardPanel?.dismiss()
-        dismissToolsMenu()
+        gifPanel?.dismiss()
+        emojiPanel?.dismiss()
+        clipboardPanel = null
+        gifPanel = null
+        emojiPanel = null
+    }
+
+    /**
+     * Clear the shared panel search field so a newly opened panel doesn't inherit another tool's
+     * query text or focus state.
+     */
+    private fun resetPanelSearchField() {
+        panelSearchController?.clearText()
+        panelSearchController?.getField()?.clearFocus()
+    }
+
+    private fun openClipboard(root: View) {
+        dismissAllPanels()
+        resetPanelSearchField()
         val panelHeight = computePanelHeight()
         enterPanelMode(getString(R.string.clipboard_search_hint))
         clipboardPanel =
@@ -602,7 +597,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     exitPanelMode()
                 },
             )
+        clipboardPanel?.searchKeyboardHeightOverride = mainKeyboardHeightPx()
         clipboardPanel?.show(overlayPanelContainer)
+        clipboardPanel?.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
         // Pick up items stored by other components (e.g. the share target) while the IME was
         // alive. Enqueued after show() so the panel's change listener is already registered
         // and refreshes the list once the reload completes.
@@ -618,10 +615,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (sendsAsLink) {
             Toast.makeText(this, getString(R.string.gif_link_only), Toast.LENGTH_SHORT).show()
         }
-        dismissToolsMenu()
-        clipboardPanel?.dismiss()
-        emojiPanel?.dismiss()
-        gifPanel?.dismiss()
+        dismissAllPanels()
+        resetPanelSearchField()
         val session = inputSession
         val panelHeight = computePanelHeight()
         enterPanelMode(getString(R.string.gif_search_hint))
@@ -641,7 +636,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 },
                 panelHeight = panelHeight,
             )
+        gifPanel?.searchKeyboardHeightOverride = mainKeyboardHeightPx()
         gifPanel?.show(overlayPanelContainer)
+        gifPanel?.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
     }
 
     private fun insertGif(item: GifItem) {
@@ -878,8 +875,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun toggleHotkeys() {
-        hotkeysScroller.visibility =
-            if (hotkeysScroller.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        val visible = hotkeysScroller.visibility != View.VISIBLE
+        hotkeysScroller.visibility = if (visible) View.VISIBLE else View.GONE
+        clipboardPanel?.setHotkeysVisible(visible)
+        gifPanel?.setHotkeysVisible(visible)
+        emojiPanel?.setHotkeysVisible(visible)
     }
 
     // ---- cursor row ----
@@ -1253,6 +1253,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             return
         }
         try {
+            dismissAllPanels()
+            resetPanelSearchField()
             enterPanelMode(getString(R.string.emoji_search_hint))
             emojiPanel =
                 EmojiPanel(
@@ -1266,12 +1268,15 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                         refreshSuggestionsIfReady()
                     },
                     onClose = {
+                        emojiPanel?.dismiss()
                         emojiPanel = null
                         exitPanelMode()
                     },
                 )
             AppLog.i("NovaBoardService", "Emoji panel opened")
+            emojiPanel?.searchKeyboardHeightOverride = mainKeyboardHeightPx()
             emojiPanel?.show(emojiPanelContainer)
+            emojiPanel?.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
         } catch (t: Throwable) {
             AppLog.e("NovaBoardService", "Emoji panel open failed", t)
             runCatching { emojiPanel?.dismiss() }
@@ -1441,4 +1446,34 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun isConversationEditor(info: EditorInfo?): Boolean {
         return info?.inputType?.let(::isConversationEditorInputType) == true
     }
+}
+
+/**
+ * Pure decision for toolbar drag-to-reorder: given the dragged view's current index, the total
+ * child count, the dragged view's current center X, and accessors for each sibling's left/width/
+ * visibility, returns the index the view should be moved to (or [currentIndex] when no swap is
+ * due). Extracted from [NovaBoardService.enableToolbarReorder] so the reorder rule is unit-tested
+ * without a view tree.
+ */
+internal fun computeReorderIndex(
+    currentIndex: Int,
+    childCount: Int,
+    centerX: Float,
+    childLeft: (Int) -> Float,
+    childWidth: (Int) -> Int,
+    childVisible: (Int) -> Boolean,
+): Int {
+    if (currentIndex < childCount - 1) {
+        val right = currentIndex + 1
+        if (childVisible(right) && centerX > childLeft(right) + childWidth(right) / 2f) {
+            return currentIndex + 1
+        }
+    }
+    if (currentIndex > 0) {
+        val left = currentIndex - 1
+        if (childVisible(left) && centerX < childLeft(left) + childWidth(left) / 2f) {
+            return currentIndex - 1
+        }
+    }
+    return currentIndex
 }

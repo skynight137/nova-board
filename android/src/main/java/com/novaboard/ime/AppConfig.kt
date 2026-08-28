@@ -53,6 +53,15 @@ object AppConfig {
     // endregion
 
     // region Preference keys
+    /** Per-row height of the main keyboard, in dp (mirrored by every panel search keyboard). */
+    const val KEY_ROW_HEIGHT_DP = 58
+
+    /** Height of the hotkeys bar shown above a panel search keyboard, in dp. */
+    const val HOTKEYS_HEIGHT_DP = 52
+
+    /** Height of the clipboard item-detail action bar, in dp. */
+    const val PANEL_ACTION_BAR_HEIGHT_DP = 56
+
     const val SHOW_NUMBER_ROW = "show_number_row"
     const val SHOW_ARROW_KEYS = "show_arrow_keys"
     const val KEY_POPUPS = "key_popups"
@@ -66,6 +75,7 @@ object AppConfig {
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
     const val KEYBOARD_HEIGHT_SCALE = "keyboard_height_scale"
+    const val TOOLBAR_ORDER = "toolbar_order"
     const val DEFAULT_IMAGE_CLIPBOARD_HISTORY = false
     const val DEFAULT_KEYBOARD_HEIGHT_SCALE = 100
     // endregion

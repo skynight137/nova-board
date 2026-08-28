@@ -32,7 +32,7 @@ class KeyboardModelTest {
         val bottomRow = KeyboardLayouts.letters.rows.last().keys
         val space = bottomRow.first { it.type == KeyType.SPACE }
 
-        assertEquals(4f, space.flexWeight)
+        assertEquals(5f, space.flexWeight)
         assertTrue(space.flexWeight > bottomRow.maxOf { it.flexWeight } - 0.01f)
     }
 

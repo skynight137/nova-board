@@ -25,6 +25,27 @@ object KeyboardPreferences {
             .getInt(AppConfig.KEYBOARD_HEIGHT_SCALE, AppConfig.DEFAULT_KEYBOARD_HEIGHT_SCALE)
             .coerceIn(80, 120)
 
+    /** Saved left-to-right order of toolbar tools (clipboard/hotkeys/voice/gif/emoji). */
+    fun getToolbarOrder(context: Context): List<String> {
+        val raw =
+            context
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(AppConfig.TOOLBAR_ORDER, null)
+        return if (raw.isNullOrBlank()) {
+            emptyList()
+        } else {
+            raw.split(",").filter { it.isNotEmpty() }
+        }
+    }
+
+    fun setToolbarOrder(context: Context, order: List<String>) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(AppConfig.TOOLBAR_ORDER, order.joinToString(","))
+            .apply()
+    }
+
     fun setKeyboardHeightScale(context: Context, value: Int) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)

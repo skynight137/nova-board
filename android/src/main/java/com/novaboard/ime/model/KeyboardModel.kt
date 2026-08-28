@@ -52,14 +52,13 @@ object KeyboardLayouts {
         KeyRow(
             listOf(
                 Key(KeyType.SYMBOLS, "123", flexWeight = 1.3f),
-                Key(KeyType.EMOJI, "\ud83d\ude00", flexWeight = 1f),
                 Key(
                     KeyType.COMMA,
                     ",",
                     ','.code,
                     flexWeight = 1f,
                 ),
-                Key(KeyType.SPACE, "", ' '.code, flexWeight = 4f),
+                Key(KeyType.SPACE, "", ' '.code, flexWeight = 5f),
                 Key(
                     KeyType.PERIOD,
                     ".",

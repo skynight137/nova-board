@@ -17,6 +17,7 @@ import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.panel.PanelSearchController
+import com.novaboard.ime.panel.PanelSearchKeyboard
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.view.KeyboardView
@@ -49,6 +50,10 @@ class EmojiPanel(
     private var emojiAdapter: EmojiAdapter? = null
     private var searchField: EditText? = null
     private var searchKeyboard: KeyboardView? = null
+    private var searchKeyboardHost: PanelSearchKeyboard? = null
+
+    /** When set (>0), overrides the computed key-area height with the measured main keyboard. */
+    var searchKeyboardHeightOverride = 0
     private var tabBar: LinearLayout? = null
     private var popupLayer: FrameLayout? = null
     private val categoryPositions = mutableMapOf<EmojiCategory, Int>()
@@ -130,9 +135,9 @@ class EmojiPanel(
         content.addView(tabBar)
 
         searchKeyboard = createSearchKeyboard()
-        searchKeyboard!!.visibility = View.GONE
+        searchKeyboardHost?.visibility = View.GONE
         content.addView(
-            searchKeyboard,
+            searchKeyboardHost,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -192,60 +197,72 @@ class EmojiPanel(
         }
 
     private fun createSearchKeyboard(): KeyboardView {
-        val kw =
-            KeyboardView(ctx).apply {
-                listener =
-                    object : KeyboardView.OnKeyListener {
-                        override fun onKey(key: Key, outputChar: String) {
-                            searchField?.append(outputChar)
-                            refresh()
-                        }
-
-                        override fun onBackspace() {
-                            val field = searchField ?: return
-                            val text = field.text?.toString().orEmpty()
-                            if (text.isNotEmpty()) {
-                                field.setText(text.substring(0, text.length - 1))
-                                field.setSelection(field.text?.length ?: 0)
-                                refresh()
-                            }
-                        }
-
-                        override fun onEnter() {
-                            commitEmojiSearch()
-                        }
-
-                        override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
-                            setShiftState(shiftOn, capsLock)
-                        }
-
-                        override fun onSwitchToSymbols() {
-                            setPage(KeyboardLayouts.symbols())
-                        }
-
-                        override fun onSwitchToLetters() {
-                            setPage(
-                                if (showNumberRow()) KeyboardLayouts.letters
-                                else KeyboardLayouts.lettersWithoutNumberRow
-                            )
-                        }
-
-                        override fun onEmoji() = Unit
-
-                        override fun onCursorMove(direction: Int) = Unit
-
-                        override fun onQuickDelete(): Int {
-                            searchField?.setText("")
-                            refresh()
-                            return 0
-                        }
+        val rows = if (showNumberRow()) 5 else 4
+        val density = ctx.resources.displayMetrics.density
+        val heightScale = KeyboardPreferences.getKeyboardHeightScale(ctx) / 100f
+        val fallback = (rows * AppConfig.KEY_ROW_HEIGHT_DP * heightScale * density).toInt()
+        val keyboardHeightPx =
+            if (searchKeyboardHeightOverride > 0) searchKeyboardHeightOverride else fallback
+        val host =
+            PanelSearchKeyboard(
+                ctx,
+                searchField ?: EditText(ctx),
+                keyboardHeightPx,
+                KeyboardPreferences.getBoolean(ctx, AppConfig.SHOW_ARROW_KEYS),
+            )
+        searchKeyboardHost = host
+        val kw = host.keyboardView
+        kw.listener =
+            object : KeyboardView.OnKeyListener {
+                override fun onKey(key: Key, outputChar: String) {
+                    val ch = outputChar.firstOrNull()
+                    if (ch != null && searchKeyboardHost?.handleModifiedChar(ch) == true) {
+                        refresh()
+                        return
                     }
+                    searchField?.append(outputChar)
+                    refresh()
+                }
+
+                override fun onBackspace() {
+                    val field = searchField ?: return
+                    val text = field.text?.toString().orEmpty()
+                    if (text.isNotEmpty()) {
+                        field.setText(text.substring(0, text.length - 1))
+                        field.setSelection(field.text?.length ?: 0)
+                        refresh()
+                    }
+                }
+
+                override fun onEnter() {
+                    commitEmojiSearch()
+                }
+
+                override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
+                    kw.setShiftState(shiftOn, capsLock)
+                }
+
+                override fun onSwitchToSymbols() {
+                    kw.setPage(KeyboardLayouts.symbols())
+                }
+
+                override fun onSwitchToLetters() {
+                    kw.setPage(
+                        if (showNumberRow()) KeyboardLayouts.letters
+                        else KeyboardLayouts.lettersWithoutNumberRow
+                    )
+                }
+
+                override fun onEmoji() = Unit
+
+                override fun onCursorMove(direction: Int) = Unit
+
+                override fun onQuickDelete(): Int {
+                    searchField?.setText("")
+                    refresh()
+                    return 0
+                }
             }
-        kw.applyPreferences()
-        kw.setPage(
-            if (showNumberRow()) KeyboardLayouts.letters
-            else KeyboardLayouts.lettersWithoutNumberRow
-        )
         return kw
     }
 
@@ -298,8 +315,13 @@ class EmojiPanel(
         val searching = searchState == EmojiSearchState.SEARCH
         recycler?.visibility = if (searching) View.GONE else View.VISIBLE
         tabBar?.visibility = if (searching) View.GONE else View.VISIBLE
-        searchKeyboard?.visibility = if (searching) View.VISIBLE else View.GONE
+        searchKeyboardHost?.visibility = if (searching) View.VISIBLE else View.GONE
         if (!searching) refresh()
+    }
+
+    /** Mirror the main keyboard's hotkeys visibility onto the panel search keyboard. */
+    fun setHotkeysVisible(visible: Boolean) {
+        searchKeyboardHost?.setHotkeysVisible(visible)
     }
 
     private fun refresh() {

@@ -9,6 +9,21 @@ import android.widget.TextView
 import com.novaboard.ime.R
 
 /**
+ * A hotkey row action dispatched to whatever surface owns the row. The main keyboard sends these
+ * through the input connection; panel search keyboards apply them to the local search field.
+ */
+enum class HotkeyAction {
+    ESC,
+    TAB,
+    DEL,
+    HOME,
+    END,
+    F5,
+    PGUP,
+    PGDN,
+}
+
+/**
  * CTRL/ALT/SHIFT are modifier toggles: tapping one arms it, and it's applied as metaState to the
  * *next* key press (e.g. CTRL then C sends Ctrl+C) then automatically clears, mirroring how
  * hardware-keyboard modifier chording feels on a software keyboard.
@@ -46,28 +61,40 @@ class HotkeyController(
         altView?.let { updateToggleAppearance(it, false) }
     }
 
-    fun build(context: Context, row: LinearLayout, onModifierChanged: () -> Unit) {
+    fun build(context: Context, row: LinearLayout, onAction: (HotkeyAction) -> Unit) {
         row.removeAllViews()
-        row.addView(hotkeyButton(context, "ESC") { sendKey(KeyEvent.KEYCODE_ESCAPE) })
-        row.addView(hotkeyButton(context, "TAB") { sendTab() })
+        row.addView(hotkeyButton(context, "ESC") { onAction(HotkeyAction.ESC) })
+        row.addView(hotkeyButton(context, "TAB") { onAction(HotkeyAction.TAB) })
         ctrlView =
             toggleButton(context, "CTRL", { ctrlArmed }) {
                 setCtrlArmed(it)
-                onModifierChanged()
             }
         row.addView(ctrlView)
         altView =
             toggleButton(context, "ALT", { altArmed }) {
                 setAltArmed(it)
-                onModifierChanged()
             }
         row.addView(altView)
-        row.addView(hotkeyButton(context, "DEL") { sendKey(KeyEvent.KEYCODE_FORWARD_DEL) })
-        row.addView(hotkeyButton(context, "HOME") { sendKey(KeyEvent.KEYCODE_MOVE_HOME) })
-        row.addView(hotkeyButton(context, "END") { sendKey(KeyEvent.KEYCODE_MOVE_END) })
-        row.addView(hotkeyButton(context, "F5") { sendKey(KeyEvent.KEYCODE_F5) })
-        row.addView(hotkeyButton(context, "PGUP") { sendKey(KeyEvent.KEYCODE_PAGE_UP) })
-        row.addView(hotkeyButton(context, "PGDN") { sendKey(KeyEvent.KEYCODE_PAGE_DOWN) })
+        row.addView(hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) })
+        row.addView(hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) })
+        row.addView(hotkeyButton(context, "END") { onAction(HotkeyAction.END) })
+        row.addView(hotkeyButton(context, "F5") { onAction(HotkeyAction.F5) })
+        row.addView(hotkeyButton(context, "PGUP") { onAction(HotkeyAction.PGUP) })
+        row.addView(hotkeyButton(context, "PGDN") { onAction(HotkeyAction.PGDN) })
+    }
+
+    /** Routes a hotkey action to the real input connection (used by the main keyboard). */
+    fun dispatch(action: HotkeyAction) {
+        when (action) {
+            HotkeyAction.ESC -> sendKey(KeyEvent.KEYCODE_ESCAPE)
+            HotkeyAction.TAB -> sendTab()
+            HotkeyAction.DEL -> sendKey(KeyEvent.KEYCODE_FORWARD_DEL)
+            HotkeyAction.HOME -> sendKey(KeyEvent.KEYCODE_MOVE_HOME)
+            HotkeyAction.END -> sendKey(KeyEvent.KEYCODE_MOVE_END)
+            HotkeyAction.F5 -> sendKey(KeyEvent.KEYCODE_F5)
+            HotkeyAction.PGUP -> sendKey(KeyEvent.KEYCODE_PAGE_UP)
+            HotkeyAction.PGDN -> sendKey(KeyEvent.KEYCODE_PAGE_DOWN)
+        }
     }
 
     /**

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +20,7 @@ import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.panel.PanelSearchController
+import com.novaboard.ime.panel.PanelSearchKeyboard
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.view.KeyboardView
@@ -47,9 +47,13 @@ class GifPanel(
     private lateinit var status: TextView
     private lateinit var search: EditText
     private lateinit var searchKeyboard: KeyboardView
+    private lateinit var searchKeyboardHost: PanelSearchKeyboard
     private lateinit var content: LinearLayout
     private var searchActive = false
     private var keyboardHeight = 0
+
+    /** When set (>0), overrides the computed key-area height with the measured main keyboard. */
+    var searchKeyboardHeightOverride = 0
     private var currentQuery = ""
     private var currentPage = 1
     private var hasMore = false
@@ -160,97 +164,89 @@ class GifPanel(
                 }
             }
         )
-        searchKeyboard =
-            KeyboardView(context).apply {
-                listener =
-                    object : KeyboardView.OnKeyListener {
-                        override fun onKey(key: Key, outputChar: String) {
-                            when (key.type) {
-                                KeyType.CHAR,
-                                KeyType.COMMA,
-                                KeyType.PERIOD,
-                                KeyType.SPACE -> search.append(outputChar)
-                                KeyType.BACKSPACE -> removePreviousCharacter()
-                                else -> Unit
-                            }
-                        }
-
-                        override fun onBackspace() = removePreviousCharacter()
-
-                        override fun onEnter() {
-                            load(search.text.toString(), true)
-                            showGifResults()
-                            search.clearFocus()
-                        }
-
-                        override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
-                            searchKeyboard.setShiftState(shiftOn, capsLock)
-                        }
-
-                        override fun onSwitchToSymbols() {
-                            searchKeyboard.setPage(KeyboardLayouts.symbols())
-                        }
-
-                        override fun onSwitchToLetters() {
-                            searchKeyboard.setPage(
-                                if (
-                                    KeyboardPreferences.getBoolean(
-                                        context,
-                                        AppConfig.SHOW_NUMBER_ROW,
-                                    )
-                                ) {
-                                    KeyboardLayouts.letters
-                                } else {
-                                    KeyboardLayouts.lettersWithoutNumberRow
-                                }
-                            )
-                        }
-
-                        override fun onEmoji() = Unit
-
-                        override fun onCursorMove(direction: Int) = Unit
-
-                        override fun onQuickDelete(): Int {
-                            search.setText("")
-                            return 0
-                        }
-                    }
-                applyPreferences()
-                setPage(
-                    if (
-                        KeyboardPreferences.getBoolean(
-                            context,
-                            AppConfig.SHOW_NUMBER_ROW,
-                        )
-                    ) {
-                        KeyboardLayouts.letters
-                    } else {
-                        KeyboardLayouts.lettersWithoutNumberRow
-                    }
-                )
-            }
         val keyboardRows =
-            if (
-                KeyboardPreferences.getBoolean(
-                    context,
-                    AppConfig.SHOW_NUMBER_ROW,
-                )
-            ) {
-                5
-            } else {
-                4
+            if (KeyboardPreferences.getBoolean(context, AppConfig.SHOW_NUMBER_ROW)) 5 else 4
+        val density = context.resources.displayMetrics.density
+        val heightScale = KeyboardPreferences.getKeyboardHeightScale(context) / 100f
+        keyboardHeight =
+            (keyboardRows * AppConfig.KEY_ROW_HEIGHT_DP * heightScale * density).toInt()
+        if (searchKeyboardHeightOverride > 0) keyboardHeight = searchKeyboardHeightOverride
+        searchKeyboardHost =
+            PanelSearchKeyboard(
+                context,
+                search,
+                keyboardHeight,
+                KeyboardPreferences.getBoolean(context, AppConfig.SHOW_ARROW_KEYS),
+            )
+        searchKeyboard = searchKeyboardHost.keyboardView
+        searchKeyboard.listener =
+            object : KeyboardView.OnKeyListener {
+                override fun onKey(key: Key, outputChar: String) {
+                    when (key.type) {
+                        KeyType.CHAR,
+                        KeyType.COMMA,
+                        KeyType.PERIOD,
+                        KeyType.SPACE -> {
+                            val ch = outputChar.firstOrNull() ?: return
+                            if (searchKeyboardHost.handleModifiedChar(ch)) return
+                            search.append(outputChar)
+                        }
+                        KeyType.BACKSPACE -> removePreviousCharacter()
+                        else -> Unit
+                    }
+                }
+
+                override fun onBackspace() = removePreviousCharacter()
+
+                override fun onEnter() {
+                    load(search.text.toString(), true)
+                    showGifResults()
+                    search.clearFocus()
+                }
+
+                override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
+                    searchKeyboard.setShiftState(shiftOn, capsLock)
+                }
+
+                override fun onSwitchToSymbols() {
+                    searchKeyboard.setPage(KeyboardLayouts.symbols())
+                }
+
+                override fun onSwitchToLetters() {
+                    searchKeyboard.setPage(
+                        if (
+                            KeyboardPreferences.getBoolean(
+                                context,
+                                AppConfig.SHOW_NUMBER_ROW,
+                            )
+                        ) {
+                            KeyboardLayouts.letters
+                        } else {
+                            KeyboardLayouts.lettersWithoutNumberRow
+                        }
+                    )
+                }
+
+                override fun onEmoji() = Unit
+
+                override fun onCursorMove(direction: Int) = Unit
+
+                override fun onQuickDelete(): Int {
+                    search.setText("")
+                    return 0
+                }
             }
-        keyboardHeight = dp(keyboardRows * 58)
+        val arrowExtra = searchKeyboardHost.arrowRowExtraHeight()
         panel.addView(
             content,
             FrameLayout.LayoutParams(-1, -1).apply {
                 topMargin = 0
-                bottomMargin = keyboardHeight
+                bottomMargin = keyboardHeight + arrowExtra
             },
         )
         panel.addView(
-            searchKeyboard,
-            FrameLayout.LayoutParams(-1, keyboardHeight, Gravity.BOTTOM),
+            searchKeyboardHost,
+            FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
         )
         setSearchKeyboardVisible(false)
         target.removeAllViews()
@@ -307,7 +303,7 @@ class GifPanel(
                 }
             } catch (error: GifClientException.RateLimited) {
                 postIfCurrent(id) {
-                    Log.w(gifTag, "GIF load rate limited; surfacing retry message")
+                    AppLog.w(gifTag, "GIF load rate limited; surfacing retry message")
                     status.text = context.getString(R.string.gif_rate_limited)
                     status.visibility = View.VISIBLE
                     loading = false
@@ -386,10 +382,29 @@ class GifPanel(
     // Toggle the embedded search keyboard. When hidden, the grid reclaims the
     // bottom space so browsing uses the full panel height.
     private fun setSearchKeyboardVisible(visible: Boolean) {
-        searchKeyboard.visibility = if (visible) View.VISIBLE else View.GONE
+        searchKeyboardHost.visibility = if (visible) View.VISIBLE else View.GONE
         (content.layoutParams as FrameLayout.LayoutParams).bottomMargin =
-            if (visible) keyboardHeight else 0
+            if (visible) {
+                keyboardHeight +
+                    searchKeyboardHost.arrowRowExtraHeight() +
+                    searchKeyboardHost.hotkeysRowExtraHeight()
+            } else {
+                0
+            }
         content.requestLayout()
+    }
+
+    /** Mirror the main keyboard's hotkeys visibility onto the panel search keyboard. */
+    fun setHotkeysVisible(visible: Boolean) {
+        if (!::searchKeyboardHost.isInitialized) return
+        searchKeyboardHost.setHotkeysVisible(visible)
+        if (searchKeyboardHost.visibility == View.VISIBLE) {
+            (content.layoutParams as FrameLayout.LayoutParams).bottomMargin =
+                keyboardHeight +
+                    searchKeyboardHost.arrowRowExtraHeight() +
+                    searchKeyboardHost.hotkeysRowExtraHeight()
+            content.requestLayout()
+        }
     }
 
     private fun readCapped(stream: java.io.InputStream, maxBytes: Int): ByteArray? {

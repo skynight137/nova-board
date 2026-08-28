@@ -7,6 +7,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -17,6 +19,7 @@ import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.panel.PanelSearchController
+import com.novaboard.ime.panel.PanelSearchKeyboard
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.view.KeyboardView
 
@@ -44,8 +47,12 @@ class ClipboardPanel(
     private lateinit var emptyLabel: TextView
     private lateinit var searchField: EditText
     private lateinit var searchKeyboard: KeyboardView
+    private lateinit var searchKeyboardHost: PanelSearchKeyboard
     private lateinit var recycler: RecyclerView
     private var keyboardHeight = 0
+
+    /** When set (>0), overrides the computed key-area height with the measured main keyboard. */
+    var searchKeyboardHeightOverride = 0
     private var maxPanelHeight = 0
     private var searchQuery = ""
     private var state = PanelState.NORMAL
@@ -91,70 +98,69 @@ class ClipboardPanel(
                 override fun onCloseRequested() = onClose()
             }
         )
-        searchKeyboard =
-            KeyboardView(context).apply {
-                listener =
-                    object : KeyboardView.OnKeyListener {
-                        override fun onKey(key: Key, outputChar: String) {
-                            handleKey(key, outputChar)
-                        }
+        val keyboardRows =
+            if (KeyboardPreferences.getBoolean(context, AppConfig.SHOW_NUMBER_ROW)) 5 else 4
+        val density = context.resources.displayMetrics.density
+        val heightScale = KeyboardPreferences.getKeyboardHeightScale(context) / 100f
+        keyboardHeight =
+            (keyboardRows * AppConfig.KEY_ROW_HEIGHT_DP * heightScale * density).toInt()
+        if (searchKeyboardHeightOverride > 0) keyboardHeight = searchKeyboardHeightOverride
+        searchKeyboardHost =
+            PanelSearchKeyboard(
+                context,
+                searchField,
+                keyboardHeight,
+                KeyboardPreferences.getBoolean(context, AppConfig.SHOW_ARROW_KEYS),
+            )
+        searchKeyboard = searchKeyboardHost.keyboardView
+        searchKeyboard.listener =
+            object : KeyboardView.OnKeyListener {
+                override fun onKey(key: Key, outputChar: String) {
+                    handleKey(key, outputChar)
+                }
 
-                        override fun onBackspace() {
-                            handleBackspace()
-                        }
+                override fun onBackspace() {
+                    handleBackspace()
+                }
 
-                        override fun onEnter() {
-                            if (state == PanelState.SEARCH) {
-                                state = PanelState.RESULTS
-                                updatePanelState()
-                            }
-                        }
+                override fun onEnter() {
+                    if (state == PanelState.SEARCH) {
+                        state = PanelState.RESULTS
+                        updatePanelState()
+                    }
+                }
 
-                        override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
-                            setShiftState(shiftOn, capsLock)
-                        }
+                override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) {
+                    searchKeyboard.setShiftState(shiftOn, capsLock)
+                }
 
-                        override fun onSwitchToSymbols() {
-                            setPage(KeyboardLayouts.symbols())
-                        }
+                override fun onSwitchToSymbols() {
+                    searchKeyboard.setPage(KeyboardLayouts.symbols())
+                }
 
-                        override fun onSwitchToLetters() {
-                            setPage(
-                                if (
-                                    KeyboardPreferences.getBoolean(
-                                        context,
-                                        AppConfig.SHOW_NUMBER_ROW,
-                                    )
-                                ) {
-                                    KeyboardLayouts.letters
-                                } else {
-                                    KeyboardLayouts.lettersWithoutNumberRow
-                                }
+                override fun onSwitchToLetters() {
+                    searchKeyboard.setPage(
+                        if (
+                            KeyboardPreferences.getBoolean(
+                                context,
+                                AppConfig.SHOW_NUMBER_ROW,
                             )
+                        ) {
+                            KeyboardLayouts.letters
+                        } else {
+                            KeyboardLayouts.lettersWithoutNumberRow
                         }
+                    )
+                }
 
-                        override fun onEmoji() = Unit
+                override fun onEmoji() = Unit
 
-                        override fun onCursorMove(direction: Int) = Unit
+                override fun onCursorMove(direction: Int) = Unit
 
-                        override fun onQuickDelete(): Int {
-                            searchField.setText("")
-                            return 0
-                        }
-                    }
-                applyPreferences()
-                setPage(
-                    if (
-                        KeyboardPreferences.getBoolean(
-                            context,
-                            AppConfig.SHOW_NUMBER_ROW,
-                        )
-                    ) {
-                        KeyboardLayouts.letters
-                    } else {
-                        KeyboardLayouts.lettersWithoutNumberRow
-                    }
-                )
+                override fun onQuickDelete(): Int {
+                    searchField.setText("")
+                    return 0
+                }
             }
         recycler =
             object : RecyclerView(context) {
@@ -205,25 +211,14 @@ class ClipboardPanel(
             ),
         )
         root.addView(
-            searchKeyboard,
+            searchKeyboardHost,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM,
             ),
         )
-        val keyboardRows =
-            if (
-                KeyboardPreferences.getBoolean(
-                    context,
-                    AppConfig.SHOW_NUMBER_ROW,
-                )
-            ) {
-                5
-            } else {
-                4
-            }
-        keyboardHeight = dp(keyboardRows * 58)
+        val arrowExtra = searchKeyboardHost.arrowRowExtraHeight()
         (recycler.layoutParams as FrameLayout.LayoutParams)
             .apply {
                 bottomMargin = 0
@@ -231,7 +226,7 @@ class ClipboardPanel(
             .also { recycler.layoutParams = it }
         (emptyLabel.layoutParams as FrameLayout.LayoutParams)
             .apply {
-                bottomMargin = keyboardHeight
+                bottomMargin = keyboardHeight + arrowExtra
             }
             .also { emptyLabel.layoutParams = it }
 
@@ -313,7 +308,11 @@ class ClipboardPanel(
             KeyType.CHAR,
             KeyType.COMMA,
             KeyType.PERIOD,
-            KeyType.SPACE -> searchField.append(outputChar)
+            KeyType.SPACE -> {
+                val ch = outputChar.firstOrNull() ?: return true
+                if (searchKeyboardHost.handleModifiedChar(ch)) return true
+                searchField.append(outputChar)
+            }
             KeyType.BACKSPACE -> {
                 val start = searchField.selectionStart
                 val end = searchField.selectionEnd
@@ -329,6 +328,22 @@ class ClipboardPanel(
     }
 
     fun handleBackspace(): Boolean = handleKey(Key(KeyType.BACKSPACE, ""), "")
+
+    /** Mirror the main keyboard's hotkeys visibility onto the panel search keyboard. */
+    fun setHotkeysVisible(visible: Boolean) {
+        if (!::searchKeyboardHost.isInitialized) return
+        searchKeyboardHost.setHotkeysVisible(visible)
+        if (state == PanelState.SEARCH) {
+            val extra =
+                keyboardHeight +
+                    searchKeyboardHost.arrowRowExtraHeight() +
+                    searchKeyboardHost.hotkeysRowExtraHeight()
+            (recycler.layoutParams as FrameLayout.LayoutParams).bottomMargin = extra
+            (emptyLabel.layoutParams as FrameLayout.LayoutParams).bottomMargin = extra
+            recycler.requestLayout()
+            emptyLabel.requestLayout()
+        }
+    }
 
     fun handleEnter(): Boolean {
         if (state != PanelState.SEARCH) return false
@@ -347,8 +362,15 @@ class ClipboardPanel(
         if (!::searchField.isInitialized) return
         val searching = state == PanelState.SEARCH
         searchField.visibility = View.VISIBLE
-        searchKeyboard.visibility = if (searching) View.VISIBLE else View.GONE
-        val bottomMargin = if (searching) keyboardHeight else 0
+        searchKeyboardHost.visibility = if (searching) View.VISIBLE else View.GONE
+        val bottomMargin =
+            if (searching) {
+                keyboardHeight +
+                    searchKeyboardHost.arrowRowExtraHeight() +
+                    searchKeyboardHost.hotkeysRowExtraHeight()
+            } else {
+                0
+            }
         (recycler.layoutParams as FrameLayout.LayoutParams)
             .apply {
                 this.bottomMargin = bottomMargin
@@ -403,6 +425,9 @@ class ClipboardPanel(
     private fun showItemDetail(item: ClipboardItem) {
         val root = panel as? FrameLayout ?: return
         dismissItemDetail()
+        // Hide the search keyboard so the detail action bar (anchored at the same bottom edge)
+        // isn't covered by it.
+        if (::searchKeyboardHost.isInitialized) searchKeyboardHost.visibility = View.GONE
         val scrim =
             FrameLayout(context).apply {
                 setBackgroundColor(0x80000000.toInt())
@@ -459,6 +484,21 @@ class ClipboardPanel(
                 .apply { topMargin = dp(56) }
         root.addView(scrim, params)
         detailView = scrim
+        // ScrollView does not honor android:maxHeight, so cap its height to the
+        // remaining panel space after the action bar. This keeps the action bar
+        // visible for long clips (the preview scrolls) and lets short clips hug
+        // their content (no empty space).
+        menu.post {
+            val scroll = menu.findViewById<ScrollView>(R.id.menuScroll) ?: return@post
+            val actionsH =
+                context.resources.getDimensionPixelSize(R.dimen.nb_panel_action_bar_height) + dp(1)
+            val avail = root.height - params.topMargin - actionsH
+            if (avail > 0 && scroll.height > avail) {
+                scroll.layoutParams =
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, avail)
+                scroll.requestLayout()
+            }
+        }
     }
 
     private fun dismissItemDetail() {
