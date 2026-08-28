@@ -252,6 +252,13 @@ nb-test() { ./gradlew :android:testDebugUnitTest "\$@"; }
 nb-build() { ./gradlew :android:assembleDebug "\$@"; }
 nb-fmt()  { ./gradlew spotlessApply "\$@"; }
 nb-check() { ./gradlew spotlessCheck "\$@"; }
+
+# alias
+alias c='clear'
+alias q='exit'
+alias oc='opencode'
+alias off='replit shutdown'
+
 # <<< toolchain <<<
 EOF
 }
@@ -270,15 +277,8 @@ write_bashrc() {
   # The template may be read-only; ensure we can edit it.
   chmod u+rw "$BASHRC" 2>/dev/null || true
 
-  # Drop the legacy env.sh include from the base portion.
-  sed -i '/^[[:space:]]*source ~\/env\.sh[[:space:]]*$/d' "$BASHRC"
-  # Ensure a preserved user-customization block exists at the end.
-  grep -q 'user >>>' "$BASHRC" || printf '\n# >>> user >>>\n# Add your own aliases/exports below; this block is preserved by scripts/setup.sh\n# <<< user <<<\n' >> "$BASHRC"
   # Strip any prior managed block (old or new markers) so re-runs stay clean.
-  sed -i '/# >>> novaboard toolchain >>>/,/# <<< novaboard toolchain <<</d' "$BASHRC"
   sed -i '/# >>> toolchain >>>/,/# <<< toolchain <<</d' "$BASHRC"
-  # Normalize legacy user-block markers without dropping user customizations.
-  sed -i 's/# >>> novaboard user >>>/# >>> user >>>/; s/# <<< novaboard user <<</# <<< user <<</' "$BASHRC"
 
   # Prepend a fresh managed block ahead of the (preserved) base + user blocks.
   local tmp
@@ -290,7 +290,12 @@ write_bashrc() {
 
 update_replit_bashrc() {
   local replit="$WORKSPACE/.replit"
-  [[ -f "$replit" ]] || return 0
+  if [[ ! -f "$replit" ]]; then
+    printf '[env]\nREPLIT_BASHRC = "/home/runner/workspace/.bashrc"\n' > "$replit"
+    ok "Created $replit with REPLIT_BASHRC -> /home/runner/workspace/.bashrc"
+    return 0
+  fi
+
   if grep -q 'REPLIT_BASHRC' "$replit"; then
     if grep -q 'REPLIT_BASHRC = "/home/runner/workspace/.bashrc"' "$replit"; then
       skip "REPLIT_BASHRC already points to workspace/.bashrc"
@@ -298,7 +303,17 @@ update_replit_bashrc() {
       sed -i 's#^[[:space:]]*REPLIT_BASHRC[[:space:]]*=[[:space:]]*".*"#REPLIT_BASHRC = "/home/runner/workspace/.bashrc"#' "$replit"
       ok "Updated REPLIT_BASHRC -> /home/runner/workspace/.bashrc"
     fi
+    return 0
   fi
+
+  # Key absent — add it. If there is an [env] section, insert just after it;
+  # otherwise append a fresh [env] section (handles an empty/legacy .replit).
+  if grep -q '^\[env\]' "$replit"; then
+    sed -i '/^\[env\]/a REPLIT_BASHRC = "/home/runner/workspace/.bashrc"' "$replit"
+  else
+    printf '\n[env]\nREPLIT_BASHRC = "/home/runner/workspace/.bashrc"\n' >> "$replit"
+  fi
+  ok "Added REPLIT_BASHRC -> /home/runner/workspace/.bashrc"
 }
 
 # ── Doctor (no-install self-check) ─────────────────────────────────────────────
@@ -605,14 +620,31 @@ install_node() {
 }
 
 # ── OpenCode (ECC) ─────────────────────────────────────────────────────────────
+ensure_node_for_opencode() {
+  if command -v node &>/dev/null && command -v npm &>/dev/null; then
+    return 0
+  fi
+  step "Node.js/npm required for OpenCode — installing managed Node.js first"
+  install_node
+  export PATH="$NODE_DIR/bin:$BIN:$PATH"
+}
+
 install_opencode() {
   step "Setup OpenCode (ECC)"
   export PATH="$BIN:$PATH"
+  ensure_node_for_opencode
+
   git clone --depth=1 --filter=blob:none -q https://github.com/affaan-m/ECC
   (
     cd ECC
-    npm i opencode-ai
-    npm i --include=dev && npm run build:opencode && ./install.sh --profile full --target opencode
+    echo "  npm i opencode-ai"
+    npm i -g opencode-ai || { echo "  ✗ npm i opencode-ai failed" >&2; exit 1; }    
+    echo "  npm i --include=dev"
+    npm i --include=dev || { echo "  ✗ npm i --include=dev failed" >&2; exit 1; }
+    echo "  npm run build:opencode"
+    npm run build:opencode || { echo "  ✗ npm run build:opencode failed" >&2; exit 1; }
+    echo "  ./install.sh --profile full --target opencode"
+    ./install.sh --profile full --target opencode || { echo "  ✗ ECC install.sh failed" >&2; exit 1; }
   )
   local ecc_rc=$?
   rm -rf ECC
@@ -693,15 +725,42 @@ install_ollama() {
     fi
   fi
 
-  local script="$WORKSPACE/attached_assets/install-ollama.sh"
-  [[ -f "$script" ]] || die "missing $script (expected the official Ollama installer)"
+  # The official Ollama installer hardcodes /usr/local/bin, insists on `sudo`,
+  # and ignores OLLAMA_INSTALL_DIR. Download it, patch it to install into our
+  # toolchain layout (payload in .local/share, symlink in .local/bin) without
+  # sudo/root, then run the patched script.
+  need_cmd curl
+  mkdir -p "$SHARE" "$BIN"
+  local installer="$SHARE/_ollama-install.sh"
+  curl -fsSL https://ollama.com/install.sh -o "$installer" \
+    || die "could not download the Ollama installer"
+  chmod +x "$installer"
 
-  # Install user-local into the toolchain prefix (.local) — no root/sudo needed.
-  # The script is the official Ollama installer with an OLLAMA_INSTALL_DIR override
-  # so it lands in .local instead of /usr/local.
-  OLLAMA_INSTALL_DIR="$PREFIX" bash "$script"
-  [[ -x "$BIN/ollama" ]] || die "ollama did not install to $BIN/ollama"
-  ok "ollama → $BIN/ollama"
+  # Patch:
+  #  - never invoke sudo (we install into our writable .local prefix)
+  #  - drop the `-o0 -g0` install flags (cannot chown as a non-root user)
+  #  - honor OLLAMA_INSTALL_DIR (payload -> .local/share) and OLLAMA_BIN_DIR
+  #    (PATH symlink -> .local/bin) instead of the hardcoded /usr/local paths
+  #  - neutralize the `OLLAMA_INSTALL_DIR=$(dirname $BINDIR)` recompute so our
+  #    explicit data dir is preserved
+  #  - the upstream archive lays the binary down at $OLLAMA_INSTALL_DIR/bin/ollama
+  #    (not $OLLAMA_INSTALL_DIR/ollama); point the PATH symlink at the right file
+  sed -i \
+    -e 's/^SUDO="sudo"/SUDO=""/' \
+    -e 's/ -o0 -g0//g' \
+    -e 's#^OLLAMA_INSTALL_DIR=$(dirname ${BINDIR})#:#' \
+    -e 's#\$OLLAMA_INSTALL_DIR/ollama" "$BINDIR/ollama"#$OLLAMA_INSTALL_DIR/bin/ollama" "$BINDIR/ollama"#' \
+    -e "s#for BINDIR in /usr/local/bin /usr/bin /bin; do#OLLAMA_INSTALL_DIR=\"\${OLLAMA_INSTALL_DIR:-/usr/local}\"; OLLAMA_BIN_DIR=\"\${OLLAMA_BIN_DIR:-\$OLLAMA_INSTALL_DIR/bin}\"; for BINDIR in \"\$OLLAMA_BIN_DIR\"; do#" \
+    "$installer"
+
+  OLLAMA_INSTALL_DIR="$SHARE" OLLAMA_BIN_DIR="$BIN" sh "$installer" \
+    || die "ollama installer failed"
+  rm -f "$installer"
+  # Payload binary lands at $PREFIX/share/bin/ollama; symlink it into .local/bin.
+  [[ -x "$SHARE/bin/ollama" ]] \
+    || die "ollama binary not found at $SHARE/bin/ollama"
+  link_bin "$SHARE/bin/ollama" ollama
+  ok "ollama → $BIN/ollama (payload in $SHARE/bin/ollama)"
 }
 
 # ── Cleanup (removes installed toolchain artifacts) ────────────────────────────
@@ -797,6 +856,11 @@ main() {
     exit 0
   fi
 
+  # Always (re)wire the shell environment on exit — even if an install step
+  # fails — so the toolchain portions that DID succeed remain usable in new
+  # shells (e.g. running --all where one component errors out).
+  trap 'write_bashrc; update_replit_bashrc' EXIT
+
   mkdir -p "$BIN" "$SHARE" "$SKILL_ROOT"
 
   $INSTALL_ANDROID && install_android_tools
@@ -809,10 +873,6 @@ main() {
   if $DOCTOR; then
     doctor || true
   fi
-
-  # Always (re)wire the shell environment so new shells pick up the toolchain.
-  write_bashrc
-  update_replit_bashrc
 
   if $INSTALL_ANDROID; then
     USED=$(du -sh "$SHARE" 2>/dev/null | cut -f1 || echo "?")
