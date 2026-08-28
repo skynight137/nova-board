@@ -640,6 +640,26 @@ install_opencode() {
     ok "Symlinked ~/.claude -> ~/.opencode"
   fi
 
+  # Surface project-level agent docs to OpenCode: when the repo ships AGENTS.md and
+  # CONTRIBUTING.md, link them into the persistent OpenCode config dir so OpenCode
+  # reads the project's own instructions from $OPENCODE_HOME.
+  if [[ -f "$WORKSPACE/AGENTS.md" && -f "$WORKSPACE/CONTRIBUTING.md" ]]; then
+    for doc in AGENTS.md CONTRIBUTING.md; do
+      if [[ -L "$OPENCODE_HOME/$doc" ]]; then
+        skip "$OPENCODE_HOME/$doc -> $(readlink -f "$OPENCODE_HOME/$doc")"
+      else
+        if [[ -e "$OPENCODE_HOME/$doc" ]]; then
+          mv "$OPENCODE_HOME/$doc" "$OPENCODE_HOME/$doc.bak"
+          warn "moved existing $OPENCODE_HOME/$doc to $doc.bak"
+        fi
+        ln -sfn "$WORKSPACE/$doc" "$OPENCODE_HOME/$doc"
+        ok "Symlinked $OPENCODE_HOME/$doc -> $WORKSPACE/$doc"
+      fi
+    done
+  else
+    warn "skipping AGENTS.md/CONTRIBUTING.md link (both not present in project root)"
+  fi
+
   step "Linking ECC binaries into .local/bin"
   if [[ -d "$OPENCODE_HOME/bin" ]]; then
     for b in "$OPENCODE_HOME/bin"/*; do
