@@ -4,17 +4,19 @@ A privacy-first Android keyboard (IME): clipboard history with pin/search, GIF s
 
 ## Run & Operate
 
-Every fresh shell must load the toolchain first:
+The toolchain is installed into the persistent workspace (`$WORKSPACE/.local/bin`
+for binaries, `$WORKSPACE/.local/share` for payload) and wired into the
+workspace `.bashrc`, which is loaded automatically via `REPLIT_BASHRC`. Open a new
+shell — `java`, `python`, `node`, `adb`, and `opencode` are then on PATH directly,
+no `source` step required. (`$HOME` is wiped on restart, so nothing lives there.)
 
 ```bash
-source ~/env.sh   # JAVA_HOME=~/java, ANDROID_HOME=~/android-sdk, GRADLE_USER_HOME=<workspace>/.gradle
-```
-
-First-time provisioning (installs Java 24 + Android SDK into `$HOME`, writes `~/env.sh`):
-
-```bash
-bash scripts/setup.sh --android-tools          # toolchain
+bash scripts/setup.sh --android-tools          # Java 24 + Android SDK
+bash scripts/setup.sh --python                 # Python 3.14 (uv) managed venv
+bash scripts/setup.sh --node                   # managed Node.js
+bash scripts/setup.sh --oc                     # OpenCode via ECC (.config/opencode)
 bash scripts/setup.sh --skills <owner>/<repo>  # skills into .agents/skills/
+bash scripts/setup.sh                          # full provisioning (all of the above)
 ```
 
 Verification commands:
