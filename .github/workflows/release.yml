@@ -84,7 +84,7 @@ jobs:
           cache: gradle
 
       - name: Setup Android build tools
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install Android signing tools
         run: |
