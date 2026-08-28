@@ -8,20 +8,20 @@ package com.novaboard.ime
 object AppConfig {
     // region Quick delete
     /** Spacing used when delivering a burst of DEL key events to foreign/terminal editors. */
-    const val QUICK_DELETE_KEY_SPACING_MS = 80L
+    const val QUICK_DELETE_KEY_SPACING_MS = 100L
 
     /**
      * Repeat cadence for held quick-delete, matched to the long-press trigger so word deletion
      * stays controllable.
      */
-    const val QUICK_DELETE_REPEAT_MS = 450L
+    const val QUICK_DELETE_REPEAT_MS = 350L
     // endregion
 
     // region Cursor / gesture
-    const val SURROUNDING_TEXT_LIMIT = 128
+    const val SURROUNDING_TEXT_LIMIT = 125
     const val CURSOR_REPEAT_INITIAL_DELAY_MS = 350L
-    const val CURSOR_REPEAT_INTERVAL_MS = 70L
-    const val SUGGESTION_REFRESH_DELAY_MS = 40L
+    const val CURSOR_REPEAT_INTERVAL_MS = 75L
+    const val SUGGESTION_REFRESH_DELAY_MS = 50L
     // endregion
 
     // region GIF
@@ -49,18 +49,18 @@ object AppConfig {
     const val KEY_EVENT_QUICK_DELETE_BURST = 10
 
     /** Bounded so an unobservable buffer cannot trigger an unbounded run of deletes. */
-    const val BEFORE_CURSOR_LIMIT = 128
+    const val BEFORE_CURSOR_LIMIT = 125
     // endregion
 
     // region Preference keys
     /** Per-row height of the main keyboard, in dp (mirrored by every panel search keyboard). */
-    const val KEY_ROW_HEIGHT_DP = 58
+    const val KEY_ROW_HEIGHT_DP =50
 
     /** Height of the hotkeys bar shown above a panel search keyboard, in dp. */
-    const val HOTKEYS_HEIGHT_DP = 52
+    const val HOTKEYS_HEIGHT_DP = 50
 
     /** Height of the clipboard item-detail action bar, in dp. */
-    const val PANEL_ACTION_BAR_HEIGHT_DP = 56
+    const val PANEL_ACTION_BAR_HEIGHT_DP = 50
 
     const val SHOW_NUMBER_ROW = "show_number_row"
     const val SHOW_ARROW_KEYS = "show_arrow_keys"
