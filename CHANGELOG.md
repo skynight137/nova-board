@@ -1,3 +1,26 @@
+# [1.3.0](https://github.com/skynight137/nova-board/compare/v1.2.0...v1.3.0) (2026-08-28)
+
+
+### Bug Fixes
+
+* **clipboard:** accept images/text shared from other apps into history ([5e03b83](https://github.com/skynight137/nova-board/commit/5e03b83565ebdd858f5932ec24509d8a05218426))
+* **clipboard:** visible dark-theme 3-dot and right-aligned row actions ([8256794](https://github.com/skynight137/nova-board/commit/82567944b8ba8f23d7e9ce6373317aed5c90ca05))
+* **gif:** correct Klipy query, aspect-ratio grid, remove probes ([1186860](https://github.com/skynight137/nova-board/commit/1186860d2f00bb07aad5a23be075433c5820b74e))
+* **ime:** bind panel height to keyboard band and add search takeover ([e644781](https://github.com/skynight137/nova-board/commit/e644781a23a92234be43a7082bcee38ce2fb753c))
+* **ime:** diagnostic export as .txt with copy or save choice ([c2b2ad9](https://github.com/skynight137/nova-board/commit/c2b2ad9e234a6fcd93c8ba2621800b46663a30e4))
+* **ime:** Enter newline in action editors and Termux Ctrl/Alt chords ([c671ad0](https://github.com/skynight137/nova-board/commit/c671ad0435fc6a9e0f8f73b03cd9f80acf3b850c))
+* **ime:** host panel search in prediction bar and match panel height to keyboard ([dbea473](https://github.com/skynight137/nova-board/commit/dbea473780c33d652a42fb49d9036b35cd0036af))
+* **ime:** reload clipboard after panel show and correct GIF share URI ([e004590](https://github.com/skynight137/nova-board/commit/e0045904571cafb4d0aa41d85366389f1dba9ff6))
+* **ime:** unify two-step search takeover across gif and emoji panels ([3e5322f](https://github.com/skynight137/nova-board/commit/3e5322f5641435741a945518eec1ade3431b6675))
+* **toolchain:** link project AGENTS.md/CONTRIBUTING.md into .config/opencode ([c80980c](https://github.com/skynight137/nova-board/commit/c80980c60e6b9d2828bf10d82872bf4fe144688a))
+
+
+### Features
+
+* **ime:** complete emoji panel with categories, search, skin tones, recents ([d9cd1bf](https://github.com/skynight137/nova-board/commit/d9cd1bfb6c74860155236151d0bb74bebb262d1b))
+* **ime:** panel tools parity, clipboard detail actions, and toolbar reorder ([86328e4](https://github.com/skynight137/nova-board/commit/86328e4c3fac662964ad03e203eb7f3a0e8e044e))
+* **setup:** add --clean, --doctor, and persistent toolchain layout ([aceee34](https://github.com/skynight137/nova-board/commit/aceee34163355f58bd107af773bdde2186a5225d))
+
 # [1.2.0](https://github.com/skynight137/nova-board/compare/v1.1.0...v1.2.0) (2026-08-25)
 
 
