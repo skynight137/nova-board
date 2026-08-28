@@ -50,6 +50,8 @@ fi
 grep -Fq "unsupported APK filename characters" "${TEST_ROOT}/unsafe.stderr" ||
   fail "unsafe root project name error was not descriptive"
 
+[[ "$(unset ANDROID_MODULE; release_tooling_android_module)" == "android" ]] ||
+  fail "default Android module was not android"
 [[ "$(ANDROID_MODULE=mobile release_tooling_android_module)" == "mobile" ]] ||
   fail "configured Android module was not resolved"
 [[ "$(ANDROID_MODULE=mobile release_tooling_version_file)" == "mobile/gradle.properties" ]] ||

@@ -17,15 +17,15 @@ input without a third-party keyboard SDK.
 - **Settings:** `MainActivity` exposes keyboard enable and input-method switch
   actions
 - **Updates:** Manual APK installation from GitHub Releases
-- **Testing:** JVM tests under `app/src/test/java`
+- **Testing:** JVM tests under `android/src/test/java`
 - **Dependency source of truth:** `gradle/libs.versions.toml`
-- **Build configuration:** `settings.gradle.kts` and `app/build.gradle.kts`
+- **Build configuration:** `settings.gradle.kts` and `android/build.gradle.kts`
 
 ## Project structure
 
 ```text
 NovaBoard/
-├── app/
+├── android/
 │   ├── src/main/
 │   │   ├── AndroidManifest.xml
 │   │   ├── java/com/novaboard/ime/
@@ -130,13 +130,13 @@ For development:
 
 ```bash
 source "$HOME/env.sh"
-./gradlew :app:assembleDebug
+./gradlew :android:assembleDebug
 ```
 
 The debug APK is written to:
 
 ```text
-app/build/outputs/apk/debug/NovaBoard-debug.apk
+android/build/outputs/apk/debug/NovaBoard-debug.apk
 ```
 
 The debug application ID is `com.novaboard.ime.debug`.
@@ -147,13 +147,13 @@ For source-only changes:
 
 ```bash
 source "$HOME/env.sh"
-./gradlew :app:testDebugUnitTest
+./gradlew :android:testDebugUnitTest
 ```
 
 For resource, dependency, or packaging changes:
 
 ```bash
-./gradlew :app:assembleDebug
+./gradlew :android:assembleDebug
 ```
 
 ## Releases
@@ -165,7 +165,7 @@ dev  ──> prerelease (automatic push or manual dispatch)
 main ──> stable release (automatic push or manual dispatch)
 ```
 
-The pipeline calculates the next version, updates `app/gradle.properties`,
+The pipeline calculates the next version, updates `android/gradle.properties`,
 builds and signs `NovaBoard-<version>.apk`, and publishes the APK and detached
 signature to GitHub. The release page is opened manually from the app; there is
 no automatic updater.

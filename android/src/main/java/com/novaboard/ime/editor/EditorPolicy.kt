@@ -1,0 +1,49 @@
+package com.novaboard.ime.editor
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+
+/**
+ * Editor variations that should receive conversation-style behavior such as emoji-on-enter. This is
+ * an explicit allowlist so new or sensitive variations are excluded by default rather than relying
+ * on a growing list of things to reject.
+ */
+private val SUPPORTED_CONVERSATION_VARIATIONS =
+    setOf(
+        InputType.TYPE_TEXT_VARIATION_NORMAL,
+        InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+        InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
+        InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+    )
+
+fun isConversationEditorInputType(inputType: Int): Boolean {
+    val editorClass = inputType and InputType.TYPE_MASK_CLASS
+    val variation = inputType and InputType.TYPE_MASK_VARIATION
+    return editorClass == InputType.TYPE_CLASS_TEXT &&
+        variation in SUPPORTED_CONVERSATION_VARIATIONS
+}
+
+/**
+ * Type-Null Editors (inputType == TYPE_NULL, e.g. terminal emulators like Termux) ignore
+ * InputConnection text-mutation calls, so deletion must travel as key events. TYPE_NULL equals
+ * zero, so this is an equality check rather than a flag test.
+ */
+fun isTypeNullEditorInputType(inputType: Int): Boolean = inputType == EditorInfo.TYPE_NULL
+
+/**
+ * Resolves the Enter key behavior for an editor's [EditorInfo.imeOptions]. Returns the editor
+ * action id to perform, or null when Enter should insert a newline.
+ *
+ * Multi-line chat inputs (e.g. WhatsApp's message box) pair an action label with
+ * [EditorInfo.IME_FLAG_NO_ENTER_ACTION] to request newline-on-Enter; standard keyboards honor the
+ * flag. Performing the action anyway sends or dismisses the editor instead of breaking the line.
+ */
+fun enterEditorAction(imeOptions: Int): Int? {
+    if (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return null
+    val action = imeOptions and EditorInfo.IME_MASK_ACTION
+    return when (action) {
+        EditorInfo.IME_ACTION_NONE,
+        EditorInfo.IME_ACTION_UNSPECIFIED -> null
+        else -> action
+    }
+}

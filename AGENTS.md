@@ -4,24 +4,26 @@ A privacy-first Android keyboard (IME): clipboard history with pin/search, GIF s
 
 ## Run & Operate
 
-Every fresh shell must load the toolchain first:
+The toolchain is installed into the persistent workspace (`$WORKSPACE/.local/bin`
+for binaries, `$WORKSPACE/.local/share` for payload) and wired into the
+workspace `.bashrc`, which is loaded automatically via `REPLIT_BASHRC`. Open a new
+shell — `java`, `python`, `node`, `adb`, and `opencode` are then on PATH directly,
+no `source` step required. (`$HOME` is wiped on restart, so nothing lives there.)
 
 ```bash
-source ~/env.sh   # JAVA_HOME=~/java, ANDROID_HOME=~/android-sdk, GRADLE_USER_HOME=<workspace>/.gradle
-```
-
-First-time provisioning (installs Java 24 + Android SDK into `$HOME`, writes `~/env.sh`):
-
-```bash
-bash scripts/setup.sh --android-tools          # toolchain
+bash scripts/setup.sh --android-tools          # Java 24 + Android SDK
+bash scripts/setup.sh --python                 # Python 3.14 (uv) managed venv
+bash scripts/setup.sh --node                   # managed Node.js
+bash scripts/setup.sh --oc                     # OpenCode via ECC (.config/opencode)
 bash scripts/setup.sh --skills <owner>/<repo>  # skills into .agents/skills/
+bash scripts/setup.sh                          # full provisioning (all of the above)
 ```
 
 Verification commands:
 
 ```bash
-./gradlew :app:testDebugUnitTest   # JVM unit tests
-./gradlew :app:assembleDebug       # debug build
+./gradlew :android:testDebugUnitTest   # JVM unit tests
+./gradlew :android:assembleDebug       # debug build
 adb devices -l                     # required before any instrumentation test
 ```
 
@@ -45,7 +47,8 @@ Conventional Commits only (`feat:`, `fix:`, `chore:`, scoped like `fix(clipboard
 
 | Path | Purpose |
 |---|---|
-| `app/src/main/java/com/novaboard/ime/` | App source: `NovaBoardService.kt` (IME core), `view/` (KeyboardView), `clipboard/`, `emoji/`, `gesture/`, `settings/` |
+| `android/src/main/java/com/novaboard/ime/` | App source: `NovaBoardService.kt` (IME core), `view/` (KeyboardView), `clipboard/`, `emoji/`, `gesture/`, `settings/` |
+| `android/src/main/java/com/novaboard/ime/AppConfig.kt` | Single source of truth for app-level config constants (`object AppConfig`) — add new constants here, not local companion objects |
 | `docs/releasing.md` | Release pipeline reference |
 | `.releaserc.cjs`, `package.json` | Semantic-release config and deps |
 | `.github/workflows/` | CI: PR build, release, CodeQL, Crowdin |
@@ -83,6 +86,8 @@ Clipboard history (pin, per-item overflow menu, web search, embedded search keyb
 
 ## Gotchas
 
+- **Kotlin templates: `$Object.CONST` is a silent bug** — `"$AppConfig.X"` interpolates the object's `toString()` and appends literal `.X`; property access needs braces (`${AppConfig.X}`). Compiles clean. Grep `\$AppConfig\.` before shipping template edits; full postmortem in `.agents/memory/clipboard-and-gif.md`.
+- **Server rejected the request? Log what you actually sent first** — capture the exact URL/bytes before probing network, edge, TLS, or MITM theories. The Klipy 422 hunt burned hours on environment probes; one logged (redacted) URL line exposed the bug instantly.
 - **New text files need a terminal newline** — patch-added files can fail Spotless on the final byte alone. Check with `git diff --check`; run `./gradlew spotlessApply` after Kotlin edits before the final build.
 - **Spotless has pre-existing repo-wide violations** — don't broad-format unrelated files in a focused change; treat out-of-scope failures as documented limitation.
 - **Gradle daemon loss ≠ source failure** — this environment is memory-constrained. Rely on `gradle.properties`; if a daemon dies, inspect daemon logs first, retry boundedly, and report both results. Never hide the failure with ad hoc `--max-workers`/jvmargs overrides.

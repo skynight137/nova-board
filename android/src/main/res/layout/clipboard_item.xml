@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@color/kb_key_bg"
+    android:padding="14dp"
+    android:minHeight="64dp"
+    android:layout_marginBottom="8dp">
+
+    <ImageView
+        android:id="@+id/clipImage"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="10dp"
+        android:visibility="gone"
+        android:scaleType="centerCrop" />
+
+    <!-- Weighted spacer keeps the action buttons pinned to the right edge even when the
+         TextView is GONE (image rows); a GONE weighted child does not absorb space. -->
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1">
+
+        <TextView
+            android:id="@+id/clipText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/kb_key_text"
+            android:textSize="14sp"
+            android:maxLines="2"
+            android:ellipsize="end" />
+    </FrameLayout>
+
+    <!-- android:tint (not app:tint): clipboard rows inflate from the non-AppCompat keyboard
+         context, where app:tint is ignored and the black icon source vanishes on dark rows. -->
+    <ImageButton
+        android:id="@+id/btnPin"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_pin"
+        android:tint="@color/kb_toolbar_icon"
+        android:visibility="gone"
+        android:contentDescription="@string/cd_unpin" />
+
+    <ImageButton
+        android:id="@+id/btnMore"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_more"
+        android:tint="@color/kb_toolbar_icon"
+        android:contentDescription="@string/clipboard_item_actions" />
+</LinearLayout>

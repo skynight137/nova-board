@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "NovaBoard"
-include(":app")
+include(":android")

@@ -1,0 +1,20 @@
+package com.novaboard.ime.settings
+
+private val booleanPreferenceDefaults =
+    mapOf(
+        "show_number_row" to true,
+        "show_arrow_keys" to true,
+        "key_popups" to false,
+        "cursor_control" to true,
+        "quick_delete" to true,
+        "dedicated_emoji_key" to true,
+        "sound_on_keypress" to false,
+        "vibration_on_keypress" to false,
+        "image_clipboard_history" to false,
+    )
+
+/** Pure default lookup used by Android storage and JVM preference-contract tests. */
+fun defaultBooleanPreference(key: String): Boolean? = booleanPreferenceDefaults[key]
+
+/** Stored emoji font values are intentionally limited to the two renderers the app supports. */
+fun normalizeEmojiFont(value: String?): String = if (value == "google") "google" else "system"

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/kb_surface"
+    android:elevation="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <ScrollView
+            android:id="@+id/menuScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fillViewport="false"
+            android:scrollbars="vertical"
+            android:padding="12dp"
+            android:background="@color/kb_background">
+
+            <TextView
+                android:id="@+id/menuPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/kb_key_text"
+                android:textSize="14sp"
+                android:autoLink="web" />
+        </ScrollView>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/kb_divider" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/actionPaste"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/nb_panel_action_bar_height"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:padding="4dp"
+                android:text="@string/clipboard_action_paste"
+                android:textColor="@color/kb_key_text"
+                android:textSize="12sp"
+                android:background="?android:attr/selectableItemBackground" />
+
+            <TextView
+                android:id="@+id/actionPin"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/nb_panel_action_bar_height"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:padding="4dp"
+                android:text="@string/clipboard_action_pin"
+                android:textColor="@color/kb_key_text"
+                android:textSize="12sp"
+                android:background="?android:attr/selectableItemBackground" />
+
+            <TextView
+                android:id="@+id/actionSearch"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/nb_panel_action_bar_height"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:padding="4dp"
+                android:text="@string/clipboard_action_search_web"
+                android:textColor="@color/kb_key_text"
+                android:textSize="12sp"
+                android:background="?android:attr/selectableItemBackground" />
+
+            <TextView
+                android:id="@+id/actionDelete"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/nb_panel_action_bar_height"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:padding="4dp"
+                android:text="@string/clipboard_action_delete"
+                android:textColor="@color/kb_danger"
+                android:textSize="12sp"
+                android:background="?android:attr/selectableItemBackground" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
