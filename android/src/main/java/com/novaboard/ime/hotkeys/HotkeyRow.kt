@@ -113,7 +113,10 @@ class HotkeyController(
      * the key was recorded.
      */
     fun recordStep(action: () -> Unit) {
-        if (recording) recordedSteps.add(RecordedStep(currentMeta(), action))
+        if (recording) {
+            recordedSteps.add(RecordedStep(currentMeta(), action))
+            updateModifierViews()
+        }
     }
 
     /** Starts recording a key combination (LOCK pressed). */
@@ -159,7 +162,7 @@ class HotkeyController(
 
     private fun updateModifierViews() {
         lockView?.let {
-            it.text = if (recording) "UNLOCK" else "LOCK"
+            it.text = if (recording) "UNLOCK (${recordedSteps.size})" else "LOCK"
             updateToggleAppearance(it, recording, recording)
         }
         ctrlView?.let { updateToggleAppearance(it, ctrlArmed, recording) }
@@ -167,7 +170,12 @@ class HotkeyController(
         shiftView?.let { updateToggleAppearance(it, shiftArmed, recording) }
     }
 
-    fun build(context: Context, row: LinearLayout, onAction: (HotkeyAction) -> Unit) {
+    fun build(
+        context: Context,
+        row: LinearLayout,
+        onAction: (HotkeyAction) -> Unit,
+        includeLock: Boolean = true,
+    ) {
         row.removeAllViews()
         row.addView(hotkeyButton(context, "ESC") { onAction(HotkeyAction.ESC) })
         row.addView(hotkeyButton(context, "TAB") { onAction(HotkeyAction.TAB) })
@@ -186,11 +194,13 @@ class HotkeyController(
                 setShiftArmed(!shiftArmed)
             }
         row.addView(shiftView)
-        lockView =
-            toggleButton(context, "LOCK", { recording }, { recording }) {
-                toggleLock()
-            }
-        row.addView(lockView)
+        if (includeLock) {
+            lockView =
+                toggleButton(context, "LOCK", { recording }, { recording }) {
+                    toggleLock()
+                }
+            row.addView(lockView)
+        }
         row.addView(hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) })
         row.addView(hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) })
         row.addView(hotkeyButton(context, "END") { onAction(HotkeyAction.END) })
@@ -202,12 +212,12 @@ class HotkeyController(
     /** Routes a hotkey action to the real input connection (used by the main keyboard). */
     fun dispatch(action: HotkeyAction) {
         when (action) {
-            HotkeyAction.ESC -> sendKey(KeyEvent.KEYCODE_ESCAPE)
+            HotkeyAction.ESC -> sendKeyWithMeta(KeyEvent.KEYCODE_ESCAPE)
             HotkeyAction.TAB -> sendTab()
-            HotkeyAction.DEL -> sendKey(KeyEvent.KEYCODE_FORWARD_DEL)
+            HotkeyAction.DEL -> sendKeyWithMeta(KeyEvent.KEYCODE_FORWARD_DEL)
             HotkeyAction.HOME -> sendNavKey(KeyEvent.KEYCODE_MOVE_HOME)
             HotkeyAction.END -> sendNavKey(KeyEvent.KEYCODE_MOVE_END)
-            HotkeyAction.F5 -> sendKey(KeyEvent.KEYCODE_F5)
+            HotkeyAction.F5 -> sendKeyWithMeta(KeyEvent.KEYCODE_F5)
             HotkeyAction.PGUP -> sendNavKey(KeyEvent.KEYCODE_PAGE_UP)
             HotkeyAction.PGDN -> sendNavKey(KeyEvent.KEYCODE_PAGE_DOWN)
         }
@@ -274,6 +284,24 @@ class HotkeyController(
         // emulators and foreign/foreign-origin text — honor DEL/ESC/HOME/END/F5 just like the
         // Backspace key.
         sendKeyViaIme(code)
+    }
+
+    /**
+     * Sends a non-character key (ESC/DEL/F5) with armed CTRL/ALT applied as metaState, so chords
+     * like Ctrl+Del reach editors and terminal TUIs. Armed SHIFT is intentionally ignored for these
+     * keys (it is meaningless for ESC/DEL/F5 and stays sticky for the next key); navigation keys
+     * honor SHIFT via [sendNavKey]. CTRL/ALT are consumed one-shot.
+     */
+    private fun sendKeyWithMeta(code: Int) {
+        var meta = 0
+        if (ctrlArmed) meta = meta or KeyEvent.META_CTRL_ON
+        if (altArmed) meta = meta or KeyEvent.META_ALT_ON
+        if (meta != 0) {
+            sendKeyWithMetaViaIme(code, meta)
+        } else {
+            sendKeyViaIme(code)
+        }
+        consumeModifiers()
     }
 
     /**

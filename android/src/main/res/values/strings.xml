@@ -107,6 +107,8 @@
     <string name="number_row">Number row</string>
     <string name="arrow_keys">Arrow keys</string>
     <string name="key_popups">Key pop-ups</string>
+    <string name="lock_combo">Lock combo key</string>
+    <string name="lock_combo_summary">Show the LOCK button to record and replay key combinations</string>
     <string name="image_clipboard_history">Save image clipboard history</string>
     <string name="cursor_control">Cursor control</string>
     <string name="quick_delete">Quick delete</string>

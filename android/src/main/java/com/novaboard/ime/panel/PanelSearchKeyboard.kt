@@ -61,7 +61,12 @@ class PanelSearchKeyboard(
                 sendKeyViaIme = {},
                 sendKeyWithMetaViaIme = { _, _ -> },
             )
-        searchHotkeyController.build(context, hotkeysRow) { onSearchHotkey(it) }
+        searchHotkeyController.build(
+            context,
+            hotkeysRow,
+            onAction = { onSearchHotkey(it) },
+            includeLock = KeyboardPreferences.getBoolean(context, AppConfig.HOTKEY_LOCK_ENABLED),
+        )
 
         keyboardView =
             KeyboardView(context).apply {

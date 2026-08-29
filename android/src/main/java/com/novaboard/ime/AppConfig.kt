@@ -100,6 +100,7 @@ object AppConfig {
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
     const val KEYBOARD_HEIGHT_SCALE = "keyboard_height_scale"
     const val TOOLBAR_ORDER = "toolbar_order"
+    const val HOTKEY_LOCK_ENABLED = "hotkey_lock_enabled"
     const val DEFAULT_IMAGE_CLIPBOARD_HISTORY = false
     const val DEFAULT_KEYBOARD_HEIGHT_SCALE = 100
     // endregion

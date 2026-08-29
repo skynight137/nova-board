@@ -135,6 +135,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.key_popups_summary,
                         AppConfig.KEY_POPUPS,
                     ),
+                    PreferenceSpec(
+                        R.string.lock_combo,
+                        R.string.lock_combo_summary,
+                        AppConfig.HOTKEY_LOCK_ENABLED,
+                    ),
                 ),
             )
         }

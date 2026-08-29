@@ -206,13 +206,18 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
         applyKeyboardPreferences()
 
-        hotkeyController.build(this, hotkeysRow) {
-            if (hotkeyController.isRecording()) {
-                hotkeyController.recordStep { hotkeyController.dispatch(it) }
-            } else {
-                hotkeyController.dispatch(it)
-            }
-        }
+        hotkeyController.build(
+            this,
+            hotkeysRow,
+            onAction = {
+                if (hotkeyController.isRecording()) {
+                    hotkeyController.recordStep { hotkeyController.dispatch(it) }
+                } else {
+                    hotkeyController.dispatch(it)
+                }
+            },
+            includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
+        )
 
         wireToggleChevrons(root)
         wireToolsBar(root)
