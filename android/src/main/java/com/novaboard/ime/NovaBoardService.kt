@@ -50,6 +50,7 @@ import com.novaboard.ime.gif.GifItem
 import com.novaboard.ime.gif.GifPanel
 import com.novaboard.ime.gif.supportsGifContent
 import com.novaboard.ime.hotkeys.HotkeyController
+import com.novaboard.ime.hotkeys.HotkeyLayoutStore
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
@@ -135,6 +136,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             if (key == AppConfig.INCOGNITO_MODE && ::clipboardHistory.isInitialized) {
                 clipboardHistory.setCaptureEnabled(!KeyboardPreferences.isIncognitoMode(this))
             }
+            if (
+                (key == AppConfig.HOTKEY_ORDER || key == AppConfig.HOTKEY_LOCK_ENABLED) &&
+                    ::hotkeysRow.isInitialized
+            ) {
+                keyboardView.post { rebuildHotkeyRow() }
+            }
             if (key == AppConfig.KEY_THEME && ::keyboardView.isInitialized) {
                 keyboardView.post {
                     keyboardContext = ThemeManager.keyboardContext(this)
@@ -206,18 +213,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
         applyKeyboardPreferences()
 
-        hotkeyController.build(
-            this,
-            hotkeysRow,
-            onAction = {
-                if (hotkeyController.isRecording()) {
-                    hotkeyController.recordStep { hotkeyController.dispatch(it) }
-                } else {
-                    hotkeyController.dispatch(it)
-                }
-            },
-            includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
-        )
+        rebuildHotkeyRow()
 
         wireToggleChevrons(root)
         wireToolsBar(root)
@@ -330,6 +326,26 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         selectionEnd = -1
         resetTypingState()
         hotkeyController.disarm()
+    }
+
+    /**
+     * Rebuilds the hotkey row from the stored order + LOCK setting, reflecting any live changes.
+     */
+    private fun rebuildHotkeyRow() {
+        if (!::hotkeysRow.isInitialized) return
+        hotkeyController.build(
+            this,
+            hotkeysRow,
+            order = HotkeyLayoutStore.getOrder(this),
+            onAction = {
+                if (hotkeyController.isRecording()) {
+                    hotkeyController.recordStep { hotkeyController.dispatch(it) }
+                } else {
+                    hotkeyController.dispatch(it)
+                }
+            },
+            includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
+        )
     }
 
     private fun applyKeyboardPreferences() {

@@ -85,4 +85,18 @@ object KeyboardPreferences {
     fun reset(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
+
+    /** Saved show/hide + left-to-right order of the standard hotkey buttons (excludes LOCK). */
+    fun getHotkeyOrder(context: Context): String? =
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(AppConfig.HOTKEY_ORDER, null)
+
+    fun setHotkeyOrder(context: Context, value: String) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(AppConfig.HOTKEY_ORDER, value)
+            .apply()
+    }
 }

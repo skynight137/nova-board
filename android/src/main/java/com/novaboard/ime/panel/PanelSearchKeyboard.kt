@@ -13,6 +13,7 @@ import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.hotkeys.HotkeyAction
 import com.novaboard.ime.hotkeys.HotkeyController
+import com.novaboard.ime.hotkeys.HotkeyLayoutStore
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.view.KeyboardView
@@ -64,6 +65,7 @@ class PanelSearchKeyboard(
         searchHotkeyController.build(
             context,
             hotkeysRow,
+            order = HotkeyLayoutStore.getOrder(context),
             onAction = { onSearchHotkey(it) },
             includeLock = KeyboardPreferences.getBoolean(context, AppConfig.HOTKEY_LOCK_ENABLED),
         )

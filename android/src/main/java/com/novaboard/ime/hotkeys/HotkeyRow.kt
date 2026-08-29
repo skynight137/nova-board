@@ -173,27 +173,52 @@ class HotkeyController(
     fun build(
         context: Context,
         row: LinearLayout,
+        order: List<StandardHotkey>,
         onAction: (HotkeyAction) -> Unit,
         includeLock: Boolean = true,
     ) {
         row.removeAllViews()
-        row.addView(hotkeyButton(context, "ESC") { onAction(HotkeyAction.ESC) })
-        row.addView(hotkeyButton(context, "TAB") { onAction(HotkeyAction.TAB) })
-        ctrlView =
-            toggleButton(context, "CTRL", { ctrlArmed }, { recording }) {
-                setCtrlArmed(!ctrlArmed)
+        for (hk in order) {
+            when (hk) {
+                StandardHotkey.ESC ->
+                    row.addView(hotkeyButton(context, "ESC") { onAction(HotkeyAction.ESC) })
+                StandardHotkey.TAB ->
+                    row.addView(hotkeyButton(context, "TAB") { onAction(HotkeyAction.TAB) })
+                StandardHotkey.CTRL -> {
+                    ctrlView =
+                        toggleButton(context, "CTRL", { ctrlArmed }, { recording }) {
+                            setCtrlArmed(!ctrlArmed)
+                        }
+                    row.addView(ctrlView)
+                }
+                StandardHotkey.ALT -> {
+                    altView =
+                        toggleButton(context, "ALT", { altArmed }, { recording }) {
+                            setAltArmed(!altArmed)
+                        }
+                    row.addView(altView)
+                }
+                StandardHotkey.SHIFT -> {
+                    shiftView =
+                        toggleButton(context, "SHIFT", { shiftArmed }, { recording }) {
+                            setShiftArmed(!shiftArmed)
+                        }
+                    row.addView(shiftView)
+                }
+                StandardHotkey.DEL ->
+                    row.addView(hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) })
+                StandardHotkey.HOME ->
+                    row.addView(hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) })
+                StandardHotkey.END ->
+                    row.addView(hotkeyButton(context, "END") { onAction(HotkeyAction.END) })
+                StandardHotkey.F5 ->
+                    row.addView(hotkeyButton(context, "F5") { onAction(HotkeyAction.F5) })
+                StandardHotkey.PGUP ->
+                    row.addView(hotkeyButton(context, "PGUP") { onAction(HotkeyAction.PGUP) })
+                StandardHotkey.PGDN ->
+                    row.addView(hotkeyButton(context, "PGDN") { onAction(HotkeyAction.PGDN) })
             }
-        row.addView(ctrlView)
-        altView =
-            toggleButton(context, "ALT", { altArmed }, { recording }) {
-                setAltArmed(!altArmed)
-            }
-        row.addView(altView)
-        shiftView =
-            toggleButton(context, "SHIFT", { shiftArmed }, { recording }) {
-                setShiftArmed(!shiftArmed)
-            }
-        row.addView(shiftView)
+        }
         if (includeLock) {
             lockView =
                 toggleButton(context, "LOCK", { recording }, { recording }) {
@@ -201,12 +226,6 @@ class HotkeyController(
                 }
             row.addView(lockView)
         }
-        row.addView(hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) })
-        row.addView(hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) })
-        row.addView(hotkeyButton(context, "END") { onAction(HotkeyAction.END) })
-        row.addView(hotkeyButton(context, "F5") { onAction(HotkeyAction.F5) })
-        row.addView(hotkeyButton(context, "PGUP") { onAction(HotkeyAction.PGUP) })
-        row.addView(hotkeyButton(context, "PGDN") { onAction(HotkeyAction.PGDN) })
     }
 
     /** Routes a hotkey action to the real input connection (used by the main keyboard). */

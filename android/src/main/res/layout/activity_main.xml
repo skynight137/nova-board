@@ -66,6 +66,12 @@
                 android:text="@string/layout_keys" />
 
             <Button
+                android:id="@+id/btnHotkeyOrder"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/hotkey_order" />
+
+            <Button
                 android:id="@+id/btnTypingSettings"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"
