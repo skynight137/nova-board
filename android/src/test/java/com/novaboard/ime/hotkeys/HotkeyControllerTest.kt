@@ -270,4 +270,74 @@ class HotkeyControllerTest {
             sent,
         )
     }
+
+    @Test
+    fun recordingCapturesKeysWithoutDispatchingUntilUnlock() {
+        // In LOCK (recording) mode each key press is captured, not sent; nothing reaches the editor
+        // until UNLOCK replays the combination.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+        controller.beginRecording()
+
+        controller.recordStep { controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+
+        assertTrue(sent.isEmpty())
+        assertTrue(controller.isRecording())
+
+        controller.endRecording()
+
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isRecording())
+    }
+
+    @Test
+    fun unlockReplaysRecordedComboWithOriginalModifiers() {
+        // The requested flow: Ctrl+X (cut) then Ctrl+ArrowDown, both recorded and fired together on
+        // UNLOCK, each step keeping the modifiers armed when it was recorded.
+        val editor = FakeEditor(handledActions = setOf(android.R.id.cut))
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+        controller.beginRecording()
+
+        controller.recordStep { controller.sendCharWithModifiers('x') }
+        controller.recordStep { controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+
+        controller.endRecording()
+
+        assertEquals(listOf(android.R.id.cut), editor.contextActions)
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isCtrlArmed())
+        assertFalse(controller.isRecording())
+    }
+
+    @Test
+    fun unlockReleasesModifiersAfterReplay() {
+        val controller = controller(FakeEditor(), mutableListOf())
+        controller.setCtrlArmed(true)
+        controller.beginRecording()
+        controller.recordStep { controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+
+        controller.endRecording()
+
+        assertFalse(controller.isCtrlArmed())
+        assertFalse(controller.isRecording())
+    }
+
+    @Test
+    fun shiftStaysArmedAfterChord() {
+        // SHIFT is sticky by design: a Ctrl chord clears Ctrl/Alt but leaves SHIFT armed so a
+        // selection keeps extending across following keys.
+        val editor = FakeEditor()
+        val controller = controller(editor, mutableListOf())
+        controller.setShiftArmed(true)
+        controller.setCtrlArmed(true)
+
+        controller.sendCharWithModifiers('c')
+
+        assertFalse(controller.isCtrlArmed())
+        assertTrue(controller.isShiftArmed())
+    }
 }

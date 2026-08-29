@@ -95,6 +95,10 @@ constructor(
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = themeColor(R.color.kb_key_pressed)
         }
+    private val lockedKeyPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = themeColor(R.color.kb_accent_pressed)
+        }
     private val keyBorderPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = themeColor(R.color.kb_key_border)
@@ -118,6 +122,24 @@ constructor(
 
     private var hitRects: List<Hit> = emptyList()
     private var pressedHit: Hit? = null
+
+    /**
+     * Keys recorded into the current combo; painted in the locked color so the user sees exactly
+     * which keys they are combining.
+     */
+    private val comboHighlightKeys = mutableSetOf<Key>()
+
+    internal fun addComboHighlight(key: Key) {
+        if (comboHighlightKeys.add(key)) invalidate()
+    }
+
+    internal fun clearComboHighlights() {
+        if (comboHighlightKeys.isNotEmpty()) {
+            comboHighlightKeys.clear()
+            invalidate()
+        }
+    }
+
     private val pointerHits = mutableMapOf<Int, Hit>()
     private var primaryPointerId = MotionEvent.INVALID_POINTER_ID
 
@@ -308,18 +330,20 @@ constructor(
                     hit.key.type != KeyType.PERIOD
             val isKeycap = hit.key.type == KeyType.CHAR || hit.key.type == KeyType.SPACE
             val isPressed = hit == pressedHit || pointerHits.values.any { it === hit }
+            val isComboKey = hit.key in comboHighlightKeys
             val paint =
                 when {
                     isPressed -> pressedPaint
+                    isComboKey -> lockedKeyPaint
                     isSpecial -> specialKeyPaint
                     else -> keyPaint
                 }
             val radius = 7 * resources.displayMetrics.density
             // Action keys keep their full touch targets but stay visually open like SwiftKey.
-            if (isKeycap || isPressed) {
+            if (isKeycap || isPressed || isComboKey) {
                 canvas.drawRoundRect(hit.rect, radius, radius, paint)
                 keyBorderPaint.color =
-                    if (isPressed) {
+                    if (isPressed || isComboKey) {
                         themeColor(R.color.kb_key_border_pressed)
                     } else {
                         themeColor(R.color.kb_key_border)
@@ -329,6 +353,12 @@ constructor(
 
             val label = displayLabel(hit.key)
             if (label.isNotEmpty()) {
+                textPaint.color =
+                    if (isPressed || isComboKey) {
+                        resources.getColor(android.R.color.white, context.theme)
+                    } else {
+                        themeColor(R.color.kb_key_text)
+                    }
                 val cy = hit.rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2
                 canvas.drawText(label, hit.rect.centerX(), cy, textPaint)
             }

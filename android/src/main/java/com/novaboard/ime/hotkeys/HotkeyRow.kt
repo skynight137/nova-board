@@ -24,9 +24,16 @@ enum class HotkeyAction {
 }
 
 /**
- * CTRL/ALT/SHIFT are modifier toggles: tapping one arms it, and it's applied as metaState to the
- * *next* key press (e.g. CTRL then C sends Ctrl+C) then automatically clears, mirroring how
- * hardware-keyboard modifier chording feels on a software keyboard.
+ * CTRL/ALT/SHIFT are one-shot modifier toggles: a single tap arms the modifier and it is applied as
+ * metaState to the *next* key press (e.g. CTRL then C sends Ctrl+C), then it clears — mirroring
+ * hardware-keyboard chording. SHIFT is always sticky (it never auto-clears) so it extends
+ * selections across many keys.
+ *
+ * The dedicated [LOCK] button records a key combination: tap LOCK (it flips to UNLOCK) to start
+ * recording, then every key you press — letters, arrows, DEL, HOME, etc. — is captured and
+ * highlighted on the keyboard instead of being sent immediately. Tap UNLOCK to replay the whole
+ * combination in order; each step carries the modifiers that were armed when it was recorded, then
+ * everything resets. This builds multi-key chords like Ctrl+X then Ctrl+Down.
  */
 class HotkeyController(
     private val getInputConnection: () -> InputConnection?,
@@ -40,15 +47,37 @@ class HotkeyController(
     private var ctrlArmed = false
     private var altArmed = false
     private var shiftArmed = false
+    private var recording = false
+    private val recordedSteps = mutableListOf<RecordedStep>()
+
+    private data class RecordedStep(val meta: Int, val action: () -> Unit)
+
     private var ctrlView: TextView? = null
     private var altView: TextView? = null
     private var shiftView: TextView? = null
+    private var lockView: TextView? = null
 
     fun isCtrlArmed() = ctrlArmed
 
     fun isAltArmed() = altArmed
 
     fun isShiftArmed() = shiftArmed
+
+    fun isRecording() = recording
+
+    /**
+     * Notified whenever recording (LOCK) turns on or off, so surfaces outside the hotkey row (e.g.
+     * the main keyboard) can reflect the combo state.
+     */
+    private var onRecordingChanged: ((Boolean) -> Unit)? = null
+
+    fun setOnRecordingChangedListener(listener: (Boolean) -> Unit) {
+        onRecordingChanged = listener
+    }
+
+    private fun notifyRecording() {
+        onRecordingChanged?.invoke(recording)
+    }
 
     fun setCtrlArmed(armed: Boolean) {
         ctrlArmed = armed
@@ -62,13 +91,80 @@ class HotkeyController(
         shiftArmed = armed
     }
 
+    /** Captures the modifier metaState currently armed, for replaying a recorded step later. */
+    private fun currentMeta(): Int {
+        var meta = 0
+        if (ctrlArmed) meta = meta or KeyEvent.META_CTRL_ON
+        if (altArmed) meta = meta or KeyEvent.META_ALT_ON
+        if (shiftArmed) meta = meta or KeyEvent.META_SHIFT_ON
+        return meta
+    }
+
+    /** Restores armed modifiers from a recorded metaState immediately before replaying a step. */
+    private fun applyMeta(meta: Int) {
+        ctrlArmed = meta and (KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON) != 0
+        altArmed = meta and (KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON) != 0
+        shiftArmed = meta and (KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON) != 0
+    }
+
+    /**
+     * Captures a key press as a combo step without dispatching it yet. The [action] re-runs the
+     * original key behavior at replay time (UNLOCK), with the modifier state that was armed when
+     * the key was recorded.
+     */
+    fun recordStep(action: () -> Unit) {
+        if (recording) recordedSteps.add(RecordedStep(currentMeta(), action))
+    }
+
+    /** Starts recording a key combination (LOCK pressed). */
+    fun beginRecording() {
+        recording = true
+        recordedSteps.clear()
+        updateModifierViews()
+        notifyRecording()
+    }
+
+    /** Stops recording (UNLOCK pressed) and replays the captured combination in order. */
+    fun endRecording() {
+        val steps = recordedSteps.toList()
+        recordedSteps.clear()
+        recording = false
+        try {
+            for (step in steps) {
+                applyMeta(step.meta)
+                step.action()
+            }
+        } finally {
+            ctrlArmed = false
+            altArmed = false
+            shiftArmed = false
+            updateModifierViews()
+            notifyRecording()
+        }
+    }
+
+    private fun toggleLock() {
+        if (recording) endRecording() else beginRecording()
+    }
+
     fun disarm() {
+        recording = false
+        recordedSteps.clear()
         ctrlArmed = false
         altArmed = false
         shiftArmed = false
-        ctrlView?.let { updateToggleAppearance(it, false) }
-        altView?.let { updateToggleAppearance(it, false) }
-        shiftView?.let { updateToggleAppearance(it, false) }
+        updateModifierViews()
+        notifyRecording()
+    }
+
+    private fun updateModifierViews() {
+        lockView?.let {
+            it.text = if (recording) "UNLOCK" else "LOCK"
+            updateToggleAppearance(it, recording, recording)
+        }
+        ctrlView?.let { updateToggleAppearance(it, ctrlArmed, recording) }
+        altView?.let { updateToggleAppearance(it, altArmed, recording) }
+        shiftView?.let { updateToggleAppearance(it, shiftArmed, recording) }
     }
 
     fun build(context: Context, row: LinearLayout, onAction: (HotkeyAction) -> Unit) {
@@ -76,20 +172,25 @@ class HotkeyController(
         row.addView(hotkeyButton(context, "ESC") { onAction(HotkeyAction.ESC) })
         row.addView(hotkeyButton(context, "TAB") { onAction(HotkeyAction.TAB) })
         ctrlView =
-            toggleButton(context, "CTRL", { ctrlArmed }) {
-                setCtrlArmed(it)
+            toggleButton(context, "CTRL", { ctrlArmed }, { recording }) {
+                setCtrlArmed(!ctrlArmed)
             }
         row.addView(ctrlView)
         altView =
-            toggleButton(context, "ALT", { altArmed }) {
-                setAltArmed(it)
+            toggleButton(context, "ALT", { altArmed }, { recording }) {
+                setAltArmed(!altArmed)
             }
         row.addView(altView)
         shiftView =
-            toggleButton(context, "SHIFT", { shiftArmed }) {
-                setShiftArmed(it)
+            toggleButton(context, "SHIFT", { shiftArmed }, { recording }) {
+                setShiftArmed(!shiftArmed)
             }
         row.addView(shiftView)
+        lockView =
+            toggleButton(context, "LOCK", { recording }, { recording }) {
+                toggleLock()
+            }
+        row.addView(lockView)
         row.addView(hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) })
         row.addView(hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) })
         row.addView(hotkeyButton(context, "END") { onAction(HotkeyAction.END) })
@@ -120,6 +221,9 @@ class HotkeyController(
         val normalized = char.lowercaseChar()
         val ic = getInputConnection()
         if (ctrlArmed && ic != null) {
+            // Context-menu actions (cut/copy/select-all/paste) are Ctrl-only; an armed SHIFT is
+            // intentionally not forwarded to performContextMenuAction and simply stays armed
+            // (SHIFT is sticky) for the next key.
             val handled =
                 when (normalized) {
                     'a' -> ic.performContextMenuAction(android.R.id.selectAll)
@@ -129,13 +233,14 @@ class HotkeyController(
                     else -> false
                 }
             if (handled) {
-                disarm()
+                consumeModifiers()
                 return
             }
         }
         var meta = 0
         if (ctrlArmed) meta = meta or KeyEvent.META_CTRL_ON
         if (altArmed) meta = meta or KeyEvent.META_ALT_ON
+        if (shiftArmed) meta = meta or KeyEvent.META_SHIFT_ON
         val keyCode = resolveKeyCode(char)
         if (meta != 0 && keyCode != KeyEvent.KEYCODE_UNKNOWN) {
             // Chords travel through the IME-flagged channel, same as DEL/ESC/ENTER: terminal
@@ -145,7 +250,22 @@ class HotkeyController(
         } else {
             ic?.commitText(char.toString(), 1)
         }
-        disarm()
+        consumeModifiers()
+    }
+
+    /**
+     * Clears one-shot modifiers (CTRL/ALT) after a key fires. SHIFT is always sticky and is never
+     * cleared here (only via [disarm] or tapping SHIFT again).
+     */
+    private fun consumeModifiers() {
+        if (ctrlArmed) {
+            ctrlArmed = false
+            ctrlView?.let { updateToggleAppearance(it, false) }
+        }
+        if (altArmed) {
+            altArmed = false
+            altView?.let { updateToggleAppearance(it, false) }
+        }
     }
 
     private fun sendKey(code: Int) {
@@ -171,12 +291,7 @@ class HotkeyController(
         } else {
             sendKeyViaIme(code)
         }
-        if (ctrlArmed || altArmed) {
-            ctrlArmed = false
-            altArmed = false
-            ctrlView?.let { updateToggleAppearance(it, false) }
-            altView?.let { updateToggleAppearance(it, false) }
-        }
+        consumeModifiers()
     }
 
     private fun sendTab() {
@@ -195,28 +310,33 @@ class HotkeyController(
         context: Context,
         label: String,
         isOn: () -> Boolean,
-        onToggle: (Boolean) -> Unit,
+        isLocked: () -> Boolean = { false },
+        onTap: () -> Unit,
     ) =
         TextView(context)
             .apply {
                 text = label
                 setOnClickListener {
-                    onToggle(!isOn())
-                    updateToggleAppearance(this, isOn())
+                    onTap()
+                    updateToggleAppearance(this, isOn(), isLocked())
                 }
             }
             .also {
                 applyHotkeyStyle(it)
-                updateToggleAppearance(it, isOn())
+                updateToggleAppearance(it, isOn(), isLocked())
             }
 
-    private fun updateToggleAppearance(view: TextView, armed: Boolean) {
+    private fun updateToggleAppearance(view: TextView, armed: Boolean, locked: Boolean = false) {
         val density = view.resources.displayMetrics.density
         view.background =
             GradientDrawable().apply {
                 setColor(
                     view.resources.getColor(
-                        if (armed) R.color.kb_accent else R.color.kb_key_bg_special,
+                        when {
+                            !armed -> R.color.kb_key_bg_special
+                            locked -> R.color.kb_accent_pressed
+                            else -> R.color.kb_accent
+                        },
                         view.context.theme,
                     )
                 )
@@ -229,7 +349,12 @@ class HotkeyController(
             )
         )
         view.alpha = 1f
-        view.contentDescription = if (armed) "${view.text} is armed" else "${view.text} is unarmed"
+        view.contentDescription =
+            when {
+                locked -> "${view.text} is locked (stays on)"
+                armed -> "${view.text} is armed (next key)"
+                else -> "${view.text} is unarmed"
+            }
     }
 
     private fun applyHotkeyStyle(view: TextView) {

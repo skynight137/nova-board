@@ -201,9 +201,18 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
 
         keyboardView.listener = this
+        hotkeyController.setOnRecordingChangedListener { recording ->
+            if (!recording) keyboardView.clearComboHighlights()
+        }
         applyKeyboardPreferences()
 
-        hotkeyController.build(this, hotkeysRow) { hotkeyController.dispatch(it) }
+        hotkeyController.build(this, hotkeysRow) {
+            if (hotkeyController.isRecording()) {
+                hotkeyController.recordStep { hotkeyController.dispatch(it) }
+            } else {
+                hotkeyController.dispatch(it)
+            }
+        }
 
         wireToggleChevrons(root)
         wireToolsBar(root)
@@ -1156,6 +1165,17 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onKey(key: Key, outputChar: String) {
         if (clipboardPanel?.handleKey(key, outputChar) == true) return
+
+        if (hotkeyController.isRecording()) {
+            keyboardView.addComboHighlight(key)
+            hotkeyController.recordStep { dispatchKey(key, outputChar) }
+            return
+        }
+
+        dispatchKey(key, outputChar)
+    }
+
+    private fun dispatchKey(key: Key, outputChar: String) {
         val ic = currentInputConnection ?: return
 
         if (
@@ -1206,6 +1226,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onBackspace() {
         if (clipboardPanel?.handleBackspace() == true) return
+        if (hotkeyController.isRecording()) {
+            hotkeyController.recordStep { onBackspace() }
+            return
+        }
         val controller = deletionController() ?: return
         if (selectionStart >= 0 && selectionEnd > selectionStart) {
             if (typeNullEditorActive()) {
@@ -1225,6 +1249,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onEnter() {
         if (clipboardPanel?.handleEnter() == true) return
+        if (hotkeyController.isRecording()) {
+            hotkeyController.recordStep { onEnter() }
+            return
+        }
         val ic = currentInputConnection ?: return
         if (typeNullEditorActive()) {
             // Terminals (Termux, etc.) honor IME-flagged ENTER key events, not committed text:
@@ -1289,6 +1317,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onCursorMove(direction: Int) {
+        if (hotkeyController.isRecording()) {
+            hotkeyController.recordStep { onCursorMove(direction) }
+            return
+        }
         sendDpad(if (direction > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
     }
 
