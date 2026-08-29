@@ -13,6 +13,7 @@
     <dimen name="nb_touch_target_min">44dp</dimen>
     <dimen name="nb_toolbar_height">48dp</dimen>
     <dimen name="nb_cursor_row_height">48dp</dimen>
+    <dimen name="nb_banner_height">24dp</dimen>
     <dimen name="nb_panel_action_bar_height">56dp</dimen>
     <dimen name="nb_key_label">20sp</dimen>
     <dimen name="nb_utility_label">12sp</dimen>

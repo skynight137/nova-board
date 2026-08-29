@@ -13,7 +13,7 @@
     <TextView
         android:id="@+id/incognitoBanner"
         android:layout_width="match_parent"
-         android:layout_height="@dimen/nb_toolbar_height"
+        android:layout_height="@dimen/nb_banner_height"
         android:background="@color/kb_incognito_background"
         android:clickable="true"
         android:focusable="true"
@@ -22,7 +22,7 @@
         android:paddingEnd="12dp"
         android:text="@string/incognito_on"
         android:textColor="@color/kb_incognito_text"
-        android:textSize="13sp"
+        android:textSize="12sp"
         android:visibility="gone" />
 
     <!-- Tools row expands above the always-visible prediction row. -->
