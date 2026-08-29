@@ -96,6 +96,28 @@ class SuggestionEngine {
         )
     private val wordFrequency = seedWordFrequency.toMutableMap()
 
+    /**
+     * Personal (learned) word counts, kept separate from the seed dictionary so a learned word can
+     * be ranked above the built-in corpus regardless of how common the seed word is.
+     */
+    private val personalFrequency = mutableMapOf<String, Int>()
+
+    /**
+     * Hard cap on the size of [personalFrequency]; once exceeded the least-frequent learned word is
+     * evicted so a long-lived IME session can't grow the personal dictionary without bound.
+     */
+    private val PERSONAL_MAX_SIZE = 2000
+
+    /**
+     * Flat priority added to any learned word before sorting. High enough that a single learned
+     * word always outranks the most frequent seed term (max 100), so personal vocabulary surfaces
+     * immediately instead of being buried under the built-in dictionary.
+     */
+    private val PERSONAL_PRIORITY = 1000
+
+    /** Frequency added to the personal tally on each commit (recency/repeat reinforcement). */
+    private val PERSONAL_LEARN_STEP = 5
+
     // previous word -> likely next words, ordered by likelihood. Small seed set.
     private val bigrams: Map<String, List<String>> =
         mapOf(
@@ -112,16 +134,35 @@ class SuggestionEngine {
         val w = word.lowercase()
         if (w.length < 2) return
         wordFrequency[w] = (wordFrequency[w] ?: 0) + 3
+        personalFrequency[w] = (personalFrequency[w] ?: 0) + PERSONAL_LEARN_STEP
+        if (personalFrequency.size > PERSONAL_MAX_SIZE) {
+            val leastFrequent = personalFrequency.minByOrNull { it.value }?.key
+            if (leastFrequent != null) personalFrequency.remove(leastFrequent)
+        }
     }
 
     /** Discard learned frequency changes while retaining the built-in dictionary. */
     fun clearLearnedData() {
         wordFrequency.clear()
         wordFrequency.putAll(seedWordFrequency)
+        personalFrequency.clear()
     }
 
     /** Snapshot of the live frequency dictionary, used as the gesture-matching word list. */
-    fun dictionarySnapshot(): Map<String, Int> = wordFrequency.toMap()
+    fun dictionarySnapshot(): Map<String, Int> {
+        val merged = wordFrequency.toMutableMap()
+        for ((word, count) in personalFrequency) {
+            merged[word] = (merged[word] ?: 0) + count
+        }
+        return merged
+    }
+
+    /**
+     * Ranking score combines the seed/built-in frequency with a flat priority for any personally
+     * learned word, so the user's own vocabulary always wins over the generic dictionary.
+     */
+    private fun rankScore(word: String): Int =
+        (wordFrequency[word] ?: 0) + if (word in personalFrequency) PERSONAL_PRIORITY else 0
 
     /**
      * Returns up to 3 suggestions for the given typing state. If [currentWord] is non-empty:
@@ -141,7 +182,10 @@ class SuggestionEngine {
         val prefixMatches =
             wordFrequency.keys
                 .filter { it.startsWith(lower) }
-                .sortedByDescending { wordFrequency[it] }
+                .sortedWith(
+                    compareByDescending<String> { rankScore(it) }
+                        .thenByDescending { wordFrequency[it] }
+                )
 
         val result = prefixMatches.toMutableList()
         if (result.size < 3) {
@@ -162,8 +206,13 @@ class SuggestionEngine {
     private fun predictions(previousWord: String?): List<String> {
         val prev = previousWord?.lowercase()
         val next = prev?.let { bigrams[it] } ?: emptyList()
+        val personal =
+            personalFrequency.keys.sortedWith(
+                compareByDescending<String> { personalFrequency[it] }
+                    .thenByDescending { wordFrequency[it] }
+            )
         val fill = wordFrequency.keys.sortedByDescending { wordFrequency[it] }
-        return (next + fill).distinct().take(3)
+        return (personal + next + fill).distinct().take(3)
     }
 
     private fun editDistance(a: String, b: String): Int {

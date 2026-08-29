@@ -64,4 +64,26 @@ class SuggestionEngineTest {
 
         assertFalse(engine.dictionarySnapshot().containsKey("novaboard"))
     }
+
+    @Test
+    fun learnedWordsOutrankMoreFrequentSeededWords() {
+        val engine = SuggestionEngine()
+        // "the" is the highest-frequency seed word; ensure a learned word wins for the same prefix.
+        engine.learn("thunder")
+
+        val suggestions = engine.suggest("th", null)
+
+        assertTrue(suggestions.contains("thunder"))
+        assertTrue(suggestions.indexOf("thunder") < suggestions.indexOf("the"))
+    }
+
+    @Test
+    fun learnedWordsSurfaceAsNextWordPredictions() {
+        val engine = SuggestionEngine()
+        engine.learn("novaboard")
+
+        val suggestions = engine.suggest("", null)
+
+        assertTrue(suggestions.contains("novaboard"))
+    }
 }
