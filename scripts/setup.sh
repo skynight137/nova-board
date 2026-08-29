@@ -634,11 +634,12 @@ install_opencode() {
   export PATH="$BIN:$PATH"
   ensure_node_for_opencode
 
+  echo "  npm i opencode-ai"
+  npm i -g opencode-ai --no-save || { echo "  ✗ npm i opencode-ai failed" >&2; exit 1; }    
+  
   git clone --depth=1 --filter=blob:none -q https://github.com/affaan-m/ECC
   (
     cd ECC
-    echo "  npm i opencode-ai"
-    npm i -g opencode-ai || { echo "  ✗ npm i opencode-ai failed" >&2; exit 1; }    
     echo "  npm i --include=dev"
     npm i --include=dev || { echo "  ✗ npm i --include=dev failed" >&2; exit 1; }
     echo "  npm run build:opencode"
