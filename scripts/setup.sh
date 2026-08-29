@@ -24,7 +24,6 @@ SDK="$SHARE/android-sdk"
 VENV="$SHARE/venv"                 # Python 3.14 virtualenv (uv-managed)
 NODE_DIR="$SHARE/node"             # Node.js (managed tarball)
 UV_PYTHON_DIR="$SHARE/uv-python"   # uv-downloaded interpreters (persistent)
-OPENCODE_HOME="$WORKSPACE/.config/opencode"
 GRADLE_USER_HOME="$WORKSPACE/.gradle"
 SKILL_ROOT="$WORKSPACE/.agents/skills"
 
@@ -98,7 +97,7 @@ Options:
   --android-tools      Install Java $JAVA_MAJOR and the Android SDK build toolchain
   --python             Install Python $PYTHON_VERSION (via uv) into a managed virtualenv
   --node               Install a managed Node.js (tarball) into .local/share/node
-  --oc                 Install OpenCode via ECC into .config/opencode
+  --oc                 Install OpenCode via ECC into .opencode
   --ollama             Install Ollama (LLM runtime) into .local
   --doctor             Verify the toolchain (no install) — prints versions + flags
   --clean [target]     Remove installed toolchain artifacts.
@@ -243,7 +242,7 @@ export GRADLE_USER_HOME="$GRADLE_USER_HOME"
 export JAVA_TOOL_OPTIONS="-XX:-UsePerfData --enable-native-access=ALL-UNNAMED"
 export UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR"
 export VIRTUAL_ENV="$VENV"
-export CLAUDE_PLUGIN_ROOT="$OPENCODE_HOME"
+export CLAUDE_PLUGIN_ROOT="${OPENCODE_CONFIG_DIR:-$WORKSPACE/.opencode}"
 
 # Project shortcuts — defined as FUNCTIONS (not aliases) so they also work in
 # non-interactive/agent shells, where alias expansion is disabled.
@@ -633,9 +632,14 @@ install_opencode() {
   step "Setup OpenCode (ECC)"
   export PATH="$BIN:$PATH"
   ensure_node_for_opencode
+  # Install ECC/OpenCode state into the OpenCode config dir. Honor OPENCODE_CONFIG_DIR
+  # from the environment (the user sets it); default to a persistent project-local
+  # .opencode so state survives $HOME wipes. This is the env var opencode (and the ECC
+  # installer) use to resolve the config root.
+  export OPENCODE_CONFIG_DIR="${OPENCODE_CONFIG_DIR:-$WORKSPACE/.opencode}"
 
   echo "  npm i opencode-ai"
-  npm i -g opencode-ai --no-save || { echo "  ✗ npm i opencode-ai failed" >&2; exit 1; }    
+  npm i opencode-ai --no-save || { echo "  ✗ npm i opencode-ai failed" >&2; exit 1; }    
   
   git clone --depth=1 --filter=blob:none -q https://github.com/affaan-m/ECC
   (
@@ -653,24 +657,29 @@ install_opencode() {
 
   step "Linking ECC home to persistent storage"
   # $HOME is wiped on restart, so back ECC/OpenCode state with a symlink into
-  # the persistent workspace .config/opencode.
+  # the persistent workspace .opencode.
   if [[ -L "$HOME/.opencode" ]]; then
-    skip "~/.opencode -> $(readlink -f "$HOME/.opencode")"
+    if [[ "$(readlink -f "$HOME/.opencode")" == "$(readlink -f "$OPENCODE_CONFIG_DIR")" ]]; then
+      skip "~/.opencode -> $(readlink -f "$HOME/.opencode")"
+    else
+      ln -sfn "$OPENCODE_CONFIG_DIR" "$HOME/.opencode"
+      ok "Repointed ~/.opencode -> $OPENCODE_CONFIG_DIR"
+    fi
   else
     if [[ -e "$HOME/.opencode" ]]; then
-      cp -rn "$HOME/.opencode/." "$OPENCODE_HOME/" 2>/dev/null || true
+      cp -rn "$HOME/.opencode/." "$OPENCODE_CONFIG_DIR/" 2>/dev/null || true
       rm -rf "$HOME/.opencode"
-      ok "Migrated ~/.opencode -> $OPENCODE_HOME"
+      ok "Migrated ~/.opencode -> $OPENCODE_CONFIG_DIR"
     fi
-    ln -sfn "$OPENCODE_HOME" "$HOME/.opencode"
-    ok "Symlinked ~/.opencode -> $OPENCODE_HOME"
+    ln -sfn "$OPENCODE_CONFIG_DIR" "$HOME/.opencode"
+    ok "Symlinked ~/.opencode -> $OPENCODE_CONFIG_DIR"
   fi
 
   if [[ -L "$HOME/.claude" ]]; then
     skip "~/.claude -> $(readlink -f "$HOME/.claude")"
   else
     if [[ -e "$HOME/.claude" ]]; then
-      cp -rn "$HOME/.claude/." "$OPENCODE_HOME/" 2>/dev/null || true
+      cp -rn "$HOME/.claude/." "$OPENCODE_CONFIG_DIR/" 2>/dev/null || true
       rm -rf "$HOME/.claude"
     fi
     ln -sfn "$HOME/.opencode" "$HOME/.claude"
@@ -679,18 +688,18 @@ install_opencode() {
 
   # Surface project-level agent docs to OpenCode: when the repo ships AGENTS.md and
   # CONTRIBUTING.md, link them into the persistent OpenCode config dir so OpenCode
-  # reads the project's own instructions from $OPENCODE_HOME.
+  # reads the project's own instructions from $OPENCODE_CONFIG_DIR.
   if [[ -f "$WORKSPACE/AGENTS.md" && -f "$WORKSPACE/CONTRIBUTING.md" ]]; then
     for doc in AGENTS.md CONTRIBUTING.md; do
-      if [[ -L "$OPENCODE_HOME/$doc" ]]; then
-        skip "$OPENCODE_HOME/$doc -> $(readlink -f "$OPENCODE_HOME/$doc")"
+      if [[ -L "$OPENCODE_CONFIG_DIR/$doc" ]]; then
+        skip "$OPENCODE_CONFIG_DIR/$doc -> $(readlink -f "$OPENCODE_CONFIG_DIR/$doc")"
       else
-        if [[ -e "$OPENCODE_HOME/$doc" ]]; then
-          mv "$OPENCODE_HOME/$doc" "$OPENCODE_HOME/$doc.bak"
-          warn "moved existing $OPENCODE_HOME/$doc to $doc.bak"
+        if [[ -e "$OPENCODE_CONFIG_DIR/$doc" ]]; then
+          mv "$OPENCODE_CONFIG_DIR/$doc" "$OPENCODE_CONFIG_DIR/$doc.bak"
+          warn "moved existing $OPENCODE_CONFIG_DIR/$doc to $doc.bak"
         fi
-        ln -sfn "$WORKSPACE/$doc" "$OPENCODE_HOME/$doc"
-        ok "Symlinked $OPENCODE_HOME/$doc -> $WORKSPACE/$doc"
+        ln -sfn "$WORKSPACE/$doc" "$OPENCODE_CONFIG_DIR/$doc"
+        ok "Symlinked $OPENCODE_CONFIG_DIR/$doc -> $WORKSPACE/$doc"
       fi
     done
   else
@@ -698,13 +707,13 @@ install_opencode() {
   fi
 
   step "Linking ECC binaries into .local/bin"
-  if [[ -d "$OPENCODE_HOME/bin" ]]; then
-    for b in "$OPENCODE_HOME/bin"/*; do
+  if [[ -d "$OPENCODE_CONFIG_DIR/bin" ]]; then
+    for b in "$OPENCODE_CONFIG_DIR/bin"/*; do
       [[ -e "$b" ]] || continue
       link_bin "$b" "$(basename "$b")"
     done
   else
-    warn "no ECC binaries found at $OPENCODE_HOME/bin"
+    warn "no ECC binaries found at $OPENCODE_CONFIG_DIR/bin"
   fi
 }
 
@@ -792,7 +801,7 @@ clean_node() {
 clean_opencode() {
   step "Removing OpenCode (ECC)"
   rm_bin opencode
-  rm_dir "$OPENCODE_HOME"
+  rm_dir "$OPENCODE_CONFIG_DIR"
   [[ -L "$HOME/.opencode" ]] && rm -f "$HOME/.opencode"
   [[ -L "$HOME/.claude" ]] && rm -f "$HOME/.claude"
   ok "OpenCode removed (node_modules/.bin/opencode, if present, is left intact)"
