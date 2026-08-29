@@ -3,6 +3,7 @@ package com.novaboard.ime.view
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -55,9 +56,20 @@ constructor(
         fun onCursorMove(direction: Int)
 
         fun onQuickDelete(): Int
+
+        /**
+         * Called when a slide across the letter keys completes. [trail] is the visited key sequence
+         * (lowercase letters, consecutive repeats preserved). Returns true when the trail was
+         * committed, so the view only consumes one-shot shift for gestures that typed. Default
+         * returns false so panel keyboards reusing this listener ignore gestures.
+         */
+        fun onGesture(trail: String, capitalize: Boolean): Boolean = false
     }
 
     var listener: OnKeyListener? = null
+
+    /** Panel search keyboards and the settings preview opt out of gesture capture. */
+    var gestureTypingAllowed = true
 
     private var page: KeyboardPage = KeyboardLayouts.letters
     private var shiftOn = false
@@ -127,6 +139,22 @@ constructor(
     private var cursorDragLastX = 0f
     private var deleteRepeatRunnable: Runnable? = null
     private var deleteRepeatTriggered = false
+    private var gestureTyping = false
+    private var gestureActive = false
+    private val gestureTrail = StringBuilder()
+    private var gestureStartHit: Hit? = null
+    private var gestureLastHit: Hit? = null
+    private var gestureStartX = 0f
+    private var gestureStartY = 0f
+    private val gesturePath = Path()
+    private val gesturePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = themeColor(R.color.kb_key_pressed)
+            style = Paint.Style.STROKE
+            strokeWidth = 4 * resources.displayMetrics.density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
     private val audioManager by lazy {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
@@ -188,6 +216,8 @@ constructor(
         showEmojiKey = KeyboardPreferences.getBoolean(context, AppConfig.DEDICATED_EMOJI_KEY)
         cursorControl = KeyboardPreferences.getBoolean(context, AppConfig.CURSOR_CONTROL)
         quickDelete = KeyboardPreferences.getBoolean(context, AppConfig.QUICK_DELETE)
+        gestureTyping = KeyboardPreferences.getBoolean(context, AppConfig.GESTURE_TYPING)
+        resetGestureState()
         rebuildHitRects(width.takeIf { it > 0 } ?: return)
         invalidate()
     }
@@ -201,6 +231,7 @@ constructor(
     fun cancelInteractions() {
         cancelPopup()
         cancelDeleteRepeat()
+        resetGestureState()
         pressedHit = null
         pointerHits.clear()
         primaryPointerId = MotionEvent.INVALID_POINTER_ID
@@ -208,6 +239,41 @@ constructor(
         deleteRepeatTriggered = false
         invalidate()
     }
+
+    private fun resetGestureState() {
+        gestureActive = false
+        gestureTrail.setLength(0)
+        gestureStartHit = null
+        gestureLastHit = null
+        gesturePath.reset()
+    }
+
+    private fun finishGesture() {
+        val trail = gestureTrail.toString()
+        val startHit = gestureStartHit
+        resetGestureState()
+        if (trail.length >= AppConfig.GESTURE_MIN_TRAIL_KEYS) {
+            val consumed = listener?.onGesture(trail, shiftOn || capsLock) ?: false
+            if (consumed && shiftOn && !capsLock) {
+                shiftOn = false
+                listener?.onShiftToggled(false, false)
+            }
+        } else {
+            // The finger travelled but never left the first key, so commit it as a normal tap
+            // instead of dropping the input.
+            startHit?.let { handleKeyUp(it.key) }
+        }
+        pressedHit = null
+        pointerHits.clear()
+        primaryPointerId = MotionEvent.INVALID_POINTER_ID
+        invalidate()
+    }
+
+    private fun isGestureKey(hit: Hit?): Boolean =
+        hit != null &&
+            hit.key.type == KeyType.CHAR &&
+            hit.key.label.length == 1 &&
+            hit.key.label[0].isLetter()
 
     private fun rebuildHitRects(width: Int) {
         val hits = mutableListOf<Hit>()
@@ -267,6 +333,9 @@ constructor(
                 canvas.drawText(label, hit.rect.centerX(), cy, textPaint)
             }
         }
+        if (gestureActive && !gesturePath.isEmpty) {
+            canvas.drawPath(gesturePath, gesturePaint)
+        }
     }
 
     private fun displayLabel(key: Key): String {
@@ -299,6 +368,19 @@ constructor(
                 if (keyPopups) {
                     showKeyPreview(primaryPointerId, hit)
                 }
+                if (gestureTyping && gestureTypingAllowed && isGestureKey(hit)) {
+                    gestureTrail.setLength(0)
+                    gestureTrail.append(hit.key.label[0].lowercaseChar())
+                    gestureStartHit = hit
+                    gestureLastHit = hit
+                    gestureStartX = event.x
+                    gestureStartY = event.y
+                    gestureActive = false
+                    gesturePath.reset()
+                    gesturePath.moveTo(event.x, event.y)
+                } else {
+                    resetGestureState()
+                }
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val index = event.actionIndex
@@ -312,6 +394,32 @@ constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 val hit = hitAt(event.x, event.y)
+                if (gestureTyping && gestureTrail.isNotEmpty()) {
+                    if (!gestureActive) {
+                        val travel =
+                            kotlin.math.hypot(event.x - gestureStartX, event.y - gestureStartY)
+                        if (
+                            travel >=
+                                AppConfig.GESTURE_MIN_TRAVEL_DP * resources.displayMetrics.density
+                        ) {
+                            // Crossing the travel threshold turns the press into a gesture: drop
+                            // the pressed-key visuals and preview so the slide owns the pointer.
+                            gestureActive = true
+                            cancelActivePopup(primaryPointerId)
+                            pressedHit = null
+                            pointerHits.remove(primaryPointerId)
+                        }
+                    }
+                    if (gestureActive) {
+                        gesturePath.lineTo(event.x, event.y)
+                        if (hit != null && hit != gestureLastHit && isGestureKey(hit)) {
+                            gestureTrail.append(hit.key.label[0].lowercaseChar())
+                            gestureLastHit = hit
+                        }
+                        invalidate()
+                        return true
+                    }
+                }
                 if (
                     quickDelete &&
                         !quickDeleteTriggered &&
@@ -349,33 +457,49 @@ constructor(
                 val index = event.actionIndex
                 val pointerId = event.getPointerId(index)
                 dismissKeyPreview(pointerId)
-                pointerHits.remove(pointerId)?.let { hit ->
-                    if (hit.key.type != KeyType.BACKSPACE) {
-                        handleKeyUp(hit.key)
+                if (gestureActive) {
+                    // A second finger must not type while the gesture owns the primary pointer,
+                    // and if the primary finger lifts, the gesture ends now instead of tracking
+                    // the pointer Android re-indexes into slot 0.
+                    pointerHits.remove(pointerId)
+                    if (pointerId == primaryPointerId) {
+                        finishGesture()
                     }
-                }
-                if (pointerId == primaryPointerId) {
-                    pressedHit = null
+                } else {
+                    pointerHits.remove(pointerId)?.let { hit ->
+                        if (hit.key.type != KeyType.BACKSPACE) {
+                            handleKeyUp(hit.key)
+                        }
+                    }
+                    if (pointerId == primaryPointerId) {
+                        pressedHit = null
+                    }
                 }
             }
             MotionEvent.ACTION_UP -> {
                 cancelPopup()
                 cancelDeleteRepeat()
-                if (pointerHits.size > 1 || pressedHit == null) {
-                    pointerHits.values
-                        .filter { it.key.type != KeyType.BACKSPACE }
-                        .forEach { handleKeyUp(it.key) }
-                } else if (!quickDeleteTriggered && !deleteRepeatTriggered) {
-                    pressedHit?.let { handleKeyUp(it.key) }
+                if (gestureActive) {
+                    finishGesture()
+                } else {
+                    resetGestureState()
+                    if (pointerHits.size > 1 || pressedHit == null) {
+                        pointerHits.values
+                            .filter { it.key.type != KeyType.BACKSPACE }
+                            .forEach { handleKeyUp(it.key) }
+                    } else if (!quickDeleteTriggered && !deleteRepeatTriggered) {
+                        pressedHit?.let { handleKeyUp(it.key) }
+                    }
+                    pressedHit = null
+                    pointerHits.clear()
+                    primaryPointerId = MotionEvent.INVALID_POINTER_ID
+                    invalidate()
                 }
-                pressedHit = null
-                pointerHits.clear()
-                primaryPointerId = MotionEvent.INVALID_POINTER_ID
-                invalidate()
             }
             MotionEvent.ACTION_CANCEL -> {
                 cancelPopup()
                 cancelDeleteRepeat()
+                resetGestureState()
                 pressedHit = null
                 pointerHits.clear()
                 primaryPointerId = MotionEvent.INVALID_POINTER_ID

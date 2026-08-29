@@ -110,6 +110,7 @@
     <string name="image_clipboard_history">Save image clipboard history</string>
     <string name="cursor_control">Cursor control</string>
     <string name="quick_delete">Quick delete</string>
+    <string name="gesture_typing">Gesture typing</string>
     <string name="clear_typing_data">Clear typing data</string>
     <string name="typing_data_cleared">Typing data cleared</string>
     <string name="dedicated_emoji_key">Emoji button</string>
@@ -124,6 +125,7 @@
     <string name="delete">Delete</string>
     <string name="cursor_control_summary">Tap and hold the spacebar to move the cursor</string>
     <string name="quick_delete_summary">Slide from the delete key to delete the previous word</string>
+    <string name="gesture_typing_summary">Slide across the letter keys to type a whole word</string>
     <string name="dedicated_emoji_key_summary">Show the emoji button on the toolbar (next to clipboard and GIF)</string>
     <string name="emoji_font">Emoji font</string>
     <string name="system_emoji">Default system emoji typeface</string>

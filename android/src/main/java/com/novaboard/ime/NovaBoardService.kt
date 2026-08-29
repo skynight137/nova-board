@@ -45,6 +45,7 @@ import com.novaboard.ime.editor.enterEditorAction
 import com.novaboard.ime.editor.isConversationEditorInputType
 import com.novaboard.ime.editor.isTypeNullEditorInputType
 import com.novaboard.ime.emoji.EmojiPanel
+import com.novaboard.ime.gesture.GestureMatcher
 import com.novaboard.ime.gif.GifItem
 import com.novaboard.ime.gif.GifPanel
 import com.novaboard.ime.gif.supportsGifContent
@@ -957,8 +958,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         // delegated to the dedicated PGUP/PGDN hotkeys, so the chevrons stay cursor-only by design.
         // Raw ic.sendKeyEvent is NOT used here: foreign editors / terminal emulators ignore
         // unflagged
-        // IME-sent keys, matching the Backspace and DEL key handling.
-        sendDownUpKeyEvents(code)
+        // IME-sent keys, matching the Backspace and DEL key handling. Armed modifiers (CTRL/ALT
+        // one-shot, SHIFT sticky) are applied by the hotkey controller, so Ctrl+arrow chords
+        // reach editors and terminal TUIs the same way Ctrl+letter chords do.
+        hotkeyController.sendNavKey(code)
     }
 
     private fun typeNullEditorActive(): Boolean =
@@ -1297,6 +1300,30 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             scheduleSuggestionsRefresh()
         }
         return removedUnits
+    }
+
+    override fun onGesture(trail: String, capitalize: Boolean): Boolean {
+        // The emoji panel container does not block touches, so the main keyboard can still
+        // receive slides while a panel is open; ignore them instead of typing behind the panel.
+        if (clipboardPanel != null || emojiPanel != null || gifPanel != null) return false
+        if (hotkeyController.isCtrlArmed() || hotkeyController.isAltArmed()) return false
+        val ic = currentInputConnection ?: return false
+        val matcher = GestureMatcher(suggestionEngine.dictionarySnapshot())
+        val matched = matcher.match(trail).firstOrNull()?.word
+        val word = matched ?: matcher.literalFallback(trail)
+        if (word.isEmpty()) return false
+        val output = if (capitalize) word.replaceFirstChar { it.uppercaseChar() } else word
+        val deleteCount = typing.currentWord.length
+        if (deleteCount > 0) {
+            ic.deleteSurroundingText(deleteCount, 0)
+        }
+        ic.commitText("$output ", 1)
+        typing.advanceTo(word)
+        if (matched != null) {
+            learnWordIfAllowed(word)
+        }
+        scheduleSuggestionsRefresh()
+        return true
     }
 
     // ---- voice typing ----

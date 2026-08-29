@@ -43,4 +43,25 @@ class SuggestionEngineTest {
         assertFalse(engine.suggest("nova", null).contains("novaboard"))
         assertEquals(listOf("am", "think", "know"), engine.suggest("", "I"))
     }
+
+    @Test
+    fun dictionarySnapshotExposesSeedAndLearnedWords() {
+        val engine = SuggestionEngine()
+        engine.learn("novaboard")
+
+        val snapshot = engine.dictionarySnapshot()
+
+        assertTrue(snapshot.containsKey("the"))
+        assertTrue(snapshot.containsKey("novaboard"))
+    }
+
+    @Test
+    fun dictionarySnapshotTracksClearedLearnedData() {
+        val engine = SuggestionEngine()
+        engine.learn("novaboard")
+
+        engine.clearLearnedData()
+
+        assertFalse(engine.dictionarySnapshot().containsKey("novaboard"))
+    }
 }

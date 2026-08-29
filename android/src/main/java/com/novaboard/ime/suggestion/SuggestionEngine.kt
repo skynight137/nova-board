@@ -120,6 +120,9 @@ class SuggestionEngine {
         wordFrequency.putAll(seedWordFrequency)
     }
 
+    /** Snapshot of the live frequency dictionary, used as the gesture-matching word list. */
+    fun dictionarySnapshot(): Map<String, Int> = wordFrequency.toMap()
+
     /**
      * Returns up to 3 suggestions for the given typing state. If [currentWord] is non-empty:
      * completion candidates. If [currentWord] is empty: next-word prediction based on

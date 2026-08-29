@@ -65,6 +65,7 @@ class PanelSearchKeyboard(
 
         keyboardView =
             KeyboardView(context).apply {
+                gestureTypingAllowed = false
                 applyPreferences()
                 setPage(
                     if (KeyboardPreferences.getBoolean(context, AppConfig.SHOW_NUMBER_ROW)) {
@@ -136,8 +137,21 @@ class PanelSearchKeyboard(
             }
             HotkeyAction.TAB -> searchHotkeyInsertText(action)?.let { searchField.append(it) }
             HotkeyAction.DEL -> deleteAroundCaret()
-            HotkeyAction.HOME -> searchField.setSelection(0)
-            HotkeyAction.END -> searchField.setSelection(searchField.text?.length ?: 0)
+            HotkeyAction.HOME -> {
+                if (searchHotkeyController.isShiftArmed()) {
+                    searchField.setSelection(searchField.selectionStart.coerceAtLeast(0), 0)
+                } else {
+                    searchField.setSelection(0)
+                }
+            }
+            HotkeyAction.END -> {
+                val len = searchField.text?.length ?: 0
+                if (searchHotkeyController.isShiftArmed()) {
+                    searchField.setSelection(searchField.selectionStart.coerceAtLeast(0), len)
+                } else {
+                    searchField.setSelection(len)
+                }
+            }
             HotkeyAction.F5 -> {
                 /* no-op in a search field */
             }
@@ -217,6 +231,10 @@ class PanelSearchKeyboard(
 
     private fun moveCaret(move: Move) {
         val len = searchField.text?.length ?: 0
+        if (searchHotkeyController.isShiftArmed()) {
+            extendSelection(move, len)
+            return
+        }
         val pos = searchField.selectionStart.coerceAtLeast(0)
         val next =
             when (move) {
@@ -226,6 +244,20 @@ class PanelSearchKeyboard(
                 Move.TO_END -> len
             }
         searchField.setSelection(next)
+    }
+
+    /** SHIFT armed: arrows extend the selection from its anchor instead of moving the caret. */
+    private fun extendSelection(move: Move, len: Int) {
+        val anchor = searchField.selectionStart.coerceAtLeast(0)
+        val cursor = searchField.selectionEnd.coerceAtLeast(0)
+        val next =
+            when (move) {
+                Move.LEFT -> (cursor - 1).coerceAtLeast(0)
+                Move.RIGHT -> (cursor + 1).coerceAtMost(len)
+                Move.TO_START -> 0
+                Move.TO_END -> len
+            }
+        searchField.setSelection(anchor, next)
     }
 
     internal companion object {

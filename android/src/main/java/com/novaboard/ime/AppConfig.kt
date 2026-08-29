@@ -24,6 +24,29 @@ object AppConfig {
     const val SUGGESTION_REFRESH_DELAY_MS = 50L
     // endregion
 
+    // region Gesture typing
+    /** Minimum pointer travel (dp) before a letter-key press is treated as a gesture. */
+    const val GESTURE_MIN_TRAVEL_DP = 20
+
+    /**
+     * Minimum distinct keys in a trail before it is committed as a word gesture. Two-key slides are
+     * too easily produced by a drifting tap, so they fall back to tapping the first key.
+     */
+    const val GESTURE_MIN_TRAIL_KEYS = 3
+
+    /** Maximum gesture word candidates considered when committing a trail. */
+    const val GESTURE_MAX_RESULTS = 3
+
+    /** Score bonus when the matched word ends on the trail's final key. */
+    const val GESTURE_ENDPOINT_BONUS = 40
+
+    /** Score bonus when the word's key path exactly matches the collapsed trail. */
+    const val GESTURE_EXACT_PATH_BONUS = 25
+
+    /** Score penalty per extra key crossed between matched letters. */
+    const val GESTURE_SKIP_PENALTY = 8
+    // endregion
+
     // region GIF
     const val GIF_PER_PAGE = 24
     const val GIF_PREVIEW_MAX_BYTES = 8 * 1024 * 1024
@@ -54,7 +77,7 @@ object AppConfig {
 
     // region Preference keys
     /** Per-row height of the main keyboard, in dp (mirrored by every panel search keyboard). */
-    const val KEY_ROW_HEIGHT_DP =50
+    const val KEY_ROW_HEIGHT_DP = 50
 
     /** Height of the hotkeys bar shown above a panel search keyboard, in dp. */
     const val HOTKEYS_HEIGHT_DP = 50
@@ -67,6 +90,7 @@ object AppConfig {
     const val KEY_POPUPS = "key_popups"
     const val CURSOR_CONTROL = "cursor_control"
     const val QUICK_DELETE = "quick_delete"
+    const val GESTURE_TYPING = "gesture_typing"
     const val DEDICATED_EMOJI_KEY = "dedicated_emoji_key"
     const val SOUND_ON_KEYPRESS = "sound_on_keypress"
     const val VIBRATION_ON_KEYPRESS = "vibration_on_keypress"

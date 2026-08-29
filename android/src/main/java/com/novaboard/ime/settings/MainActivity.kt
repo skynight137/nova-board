@@ -155,6 +155,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.quick_delete_summary,
                         AppConfig.QUICK_DELETE,
                     ),
+                    PreferenceSpec(
+                        R.string.gesture_typing,
+                        R.string.gesture_typing_summary,
+                        AppConfig.GESTURE_TYPING,
+                    ),
                 ),
             )
         }
@@ -583,6 +588,7 @@ class MainActivity : AppCompatActivity() {
     private fun showLayoutPreview() {
         val preview = LayoutInflater.from(this).inflate(R.layout.keyboard_container, null)
         val keyboard = preview.findViewById<KeyboardView>(R.id.keyboardView)
+        keyboard.gestureTypingAllowed = false
         keyboard.applyPreferences()
         keyboard.setPage(
             if (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_NUMBER_ROW)) {

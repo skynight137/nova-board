@@ -39,12 +39,16 @@ class HotkeyController(
 
     private var ctrlArmed = false
     private var altArmed = false
+    private var shiftArmed = false
     private var ctrlView: TextView? = null
     private var altView: TextView? = null
+    private var shiftView: TextView? = null
 
     fun isCtrlArmed() = ctrlArmed
 
     fun isAltArmed() = altArmed
+
+    fun isShiftArmed() = shiftArmed
 
     fun setCtrlArmed(armed: Boolean) {
         ctrlArmed = armed
@@ -54,11 +58,17 @@ class HotkeyController(
         altArmed = armed
     }
 
+    fun setShiftArmed(armed: Boolean) {
+        shiftArmed = armed
+    }
+
     fun disarm() {
         ctrlArmed = false
         altArmed = false
+        shiftArmed = false
         ctrlView?.let { updateToggleAppearance(it, false) }
         altView?.let { updateToggleAppearance(it, false) }
+        shiftView?.let { updateToggleAppearance(it, false) }
     }
 
     fun build(context: Context, row: LinearLayout, onAction: (HotkeyAction) -> Unit) {
@@ -75,6 +85,11 @@ class HotkeyController(
                 setAltArmed(it)
             }
         row.addView(altView)
+        shiftView =
+            toggleButton(context, "SHIFT", { shiftArmed }) {
+                setShiftArmed(it)
+            }
+        row.addView(shiftView)
         row.addView(hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) })
         row.addView(hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) })
         row.addView(hotkeyButton(context, "END") { onAction(HotkeyAction.END) })
@@ -89,11 +104,11 @@ class HotkeyController(
             HotkeyAction.ESC -> sendKey(KeyEvent.KEYCODE_ESCAPE)
             HotkeyAction.TAB -> sendTab()
             HotkeyAction.DEL -> sendKey(KeyEvent.KEYCODE_FORWARD_DEL)
-            HotkeyAction.HOME -> sendKey(KeyEvent.KEYCODE_MOVE_HOME)
-            HotkeyAction.END -> sendKey(KeyEvent.KEYCODE_MOVE_END)
+            HotkeyAction.HOME -> sendNavKey(KeyEvent.KEYCODE_MOVE_HOME)
+            HotkeyAction.END -> sendNavKey(KeyEvent.KEYCODE_MOVE_END)
             HotkeyAction.F5 -> sendKey(KeyEvent.KEYCODE_F5)
-            HotkeyAction.PGUP -> sendKey(KeyEvent.KEYCODE_PAGE_UP)
-            HotkeyAction.PGDN -> sendKey(KeyEvent.KEYCODE_PAGE_DOWN)
+            HotkeyAction.PGUP -> sendNavKey(KeyEvent.KEYCODE_PAGE_UP)
+            HotkeyAction.PGDN -> sendNavKey(KeyEvent.KEYCODE_PAGE_DOWN)
         }
     }
 
@@ -139,6 +154,29 @@ class HotkeyController(
         // emulators and foreign/foreign-origin text — honor DEL/ESC/HOME/END/F5 just like the
         // Backspace key.
         sendKeyViaIme(code)
+    }
+
+    /**
+     * Navigation key (arrows/HOME/END/PGUP/PGDN) carrying every armed modifier as metaState, so
+     * chords like Ctrl+Down reach editors and terminal TUIs. CTRL/ALT are consumed one-shot like
+     * character chords; SHIFT stays armed so repeated presses keep extending a selection.
+     */
+    fun sendNavKey(code: Int) {
+        var meta = 0
+        if (ctrlArmed) meta = meta or KeyEvent.META_CTRL_ON
+        if (altArmed) meta = meta or KeyEvent.META_ALT_ON
+        if (shiftArmed) meta = meta or KeyEvent.META_SHIFT_ON
+        if (meta != 0) {
+            sendKeyWithMetaViaIme(code, meta)
+        } else {
+            sendKeyViaIme(code)
+        }
+        if (ctrlArmed || altArmed) {
+            ctrlArmed = false
+            altArmed = false
+            ctrlView?.let { updateToggleAppearance(it, false) }
+            altView?.let { updateToggleAppearance(it, false) }
+        }
     }
 
     private fun sendTab() {

@@ -131,4 +131,143 @@ class HotkeyControllerTest {
         assertEquals(listOf("z"), editor.committed)
         assertFalse(controller.isCtrlArmed())
     }
+
+    @Test
+    fun shiftArmedHomeSendsShiftMetaForSelection() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setShiftArmed(true)
+
+        controller.dispatch(HotkeyAction.HOME)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_MOVE_HOME to KeyEvent.META_SHIFT_ON), sent)
+        assertTrue(controller.isShiftArmed())
+    }
+
+    @Test
+    fun shiftStaysArmedAcrossNavigationKeysSoSelectionExtends() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setShiftArmed(true)
+
+        controller.dispatch(HotkeyAction.HOME)
+        controller.dispatch(HotkeyAction.END)
+        controller.dispatch(HotkeyAction.PGUP)
+        controller.dispatch(HotkeyAction.PGDN)
+
+        assertEquals(
+            listOf(
+                KeyEvent.KEYCODE_MOVE_HOME to KeyEvent.META_SHIFT_ON,
+                KeyEvent.KEYCODE_MOVE_END to KeyEvent.META_SHIFT_ON,
+                KeyEvent.KEYCODE_PAGE_UP to KeyEvent.META_SHIFT_ON,
+                KeyEvent.KEYCODE_PAGE_DOWN to KeyEvent.META_SHIFT_ON,
+            ),
+            sent,
+        )
+        assertTrue(controller.isShiftArmed())
+    }
+
+    @Test
+    fun navigationKeysSendNoMetaWhenShiftIsNotArmed() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+
+        controller.dispatch(HotkeyAction.END)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_MOVE_END to 0), sent)
+    }
+
+    @Test
+    fun nonNavigationHotkeysIgnoreArmedShift() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setShiftArmed(true)
+
+        controller.dispatch(HotkeyAction.ESC)
+        controller.dispatch(HotkeyAction.DEL)
+
+        assertEquals(
+            listOf(KeyEvent.KEYCODE_ESCAPE to 0, KeyEvent.KEYCODE_FORWARD_DEL to 0),
+            sent,
+        )
+        assertTrue(controller.isShiftArmed())
+    }
+
+    @Test
+    fun disarmClearsShift() {
+        val editor = FakeEditor()
+        val controller = controller(editor, mutableListOf())
+        controller.setShiftArmed(true)
+
+        controller.disarm()
+
+        assertFalse(controller.isShiftArmed())
+    }
+
+    @Test
+    fun ctrlArmedArrowSendsCtrlMetaAndConsumesModifier() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+
+        controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun altArmedArrowSendsAltMetaAndConsumesModifier() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setAltArmed(true)
+
+        controller.sendNavKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_RIGHT to KeyEvent.META_ALT_ON), sent)
+        assertFalse(controller.isAltArmed())
+    }
+
+    @Test
+    fun combinedCtrlShiftChordSendsBothMetaAndOnlyConsumesCtrl() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+        controller.setShiftArmed(true)
+
+        controller.sendNavKey(KeyEvent.KEYCODE_DPAD_LEFT)
+
+        assertEquals(
+            listOf(KeyEvent.KEYCODE_DPAD_LEFT to (KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)),
+            sent,
+        )
+        assertFalse(controller.isCtrlArmed())
+        assertTrue(controller.isShiftArmed())
+    }
+
+    @Test
+    fun ctrlHomeThenPlainArrowSendsHomeWithMetaThenBareArrow() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+
+        controller.dispatch(HotkeyAction.HOME)
+        controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN)
+
+        assertEquals(
+            listOf(
+                KeyEvent.KEYCODE_MOVE_HOME to KeyEvent.META_CTRL_ON,
+                KeyEvent.KEYCODE_DPAD_DOWN to 0,
+            ),
+            sent,
+        )
+    }
 }
