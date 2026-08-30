@@ -19,7 +19,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -34,10 +33,10 @@ import com.novaboard.ime.AppConfig
 import com.novaboard.ime.BuildConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
-import com.novaboard.ime.emoji.EmojiPanel
+import com.novaboard.ime.hotkeys.HotkeyController
 import com.novaboard.ime.hotkeys.HotkeyLayoutStore
+import com.novaboard.ime.hotkeys.HotkeyMacroStore
 import com.novaboard.ime.hotkeys.StandardHotkey
-import com.novaboard.ime.model.Key
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.theme.ThemeMode
 import com.novaboard.ime.util.AppLog
@@ -676,6 +675,11 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    /**
+     * Display-only preview of the configured keyboard: renders the saved hotkey order, LOCK and
+     * macro buttons, number/arrow rows, and height exactly as the live keyboard would appear. It is
+     * deliberately non-interactive apart from the height slider, which resizes the preview live.
+     */
     private fun showLayoutPreview() {
         val preview = LayoutInflater.from(this).inflate(R.layout.keyboard_container, null)
         val keyboard = preview.findViewById<KeyboardView>(R.id.keyboardView)
@@ -694,7 +698,24 @@ class MainActivity : AppCompatActivity() {
             } else {
                 View.GONE
             }
-        wirePreview(preview, keyboard)
+        preview.findViewById<View>(R.id.toolsBar).visibility = View.VISIBLE
+
+        // Render the configured hotkey row with a display-only controller so the preview shows the
+        // exact buttons (order, hidden keys, LOCK, saved macros) the live keyboard will show.
+        HotkeyController(
+                getInputConnection = { null },
+                sendKeyViaIme = {},
+                sendKeyWithMetaViaIme = { _, _ -> },
+            )
+            .build(
+                this,
+                preview.findViewById(R.id.hotkeysRow),
+                order = HotkeyLayoutStore.getOrder(this),
+                onAction = {},
+                includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
+                macros = HotkeyMacroStore.getMacros(this),
+            )
+        preview.findViewById<View>(R.id.hotkeysScroller).visibility = View.VISIBLE
 
         val content =
             LinearLayout(this).apply {
@@ -764,188 +785,6 @@ class MainActivity : AppCompatActivity() {
             includePreview = false,
             contentMatchParent = true,
         )
-    }
-
-    private fun wirePreview(root: View, keyboard: KeyboardView) {
-        val toolsBar = root.findViewById<View>(R.id.toolsBar)
-        val toggle = root.findViewById<ImageButton>(R.id.btnToggleStripFromSuggestions)
-        toggle.setOnClickListener {
-            val expanded = toolsBar.visibility != View.VISIBLE
-            toolsBar.visibility = if (expanded) View.VISIBLE else View.GONE
-            toggle.setImageResource(
-                if (expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_up
-            )
-            toggle.contentDescription =
-                getString(if (expanded) R.string.cd_collapse_tools else R.string.cd_expand_tools)
-        }
-        root.findViewById<ImageButton>(R.id.btnMore).setOnClickListener {
-            showPreviewTools(root)
-        }
-        root.findViewById<ImageButton>(R.id.btnClipboard).setOnClickListener {
-            showPreviewPanel(root, R.string.preview_clipboard, "No clipboard items yet")
-        }
-        root.findViewById<ImageButton>(R.id.btnVoice).setOnClickListener {
-            Toast.makeText(this, R.string.preview_voice_ready, Toast.LENGTH_SHORT).show()
-        }
-        root.findViewById<ImageButton>(R.id.btnHotkeys).setOnClickListener {
-            root.findViewById<View>(R.id.hotkeysScroller).visibility = View.VISIBLE
-            root.findViewById<View>(R.id.cursorRow).visibility = View.GONE
-        }
-        keyboard.listener =
-            object : KeyboardView.OnKeyListener {
-                override fun onKey(key: Key, outputChar: String) = Unit
-
-                override fun onBackspace() = Unit
-
-                override fun onEnter() = Unit
-
-                override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) = Unit
-
-                override fun onSwitchToSymbols() = Unit
-
-                override fun onSwitchToLetters() = Unit
-
-                override fun onCursorMove(direction: Int) = Unit
-
-                override fun onQuickDelete(): Int = 0
-
-                override fun onEmoji() {
-                    val container = root.findViewById<FrameLayout>(R.id.emojiPanelContainer)
-                    val previewContext = this@MainActivity
-                    val field =
-                        android.widget.EditText(previewContext).apply {
-                            isFocusable = false
-                            visibility = View.GONE
-                        }
-                    val close =
-                        android.widget.ImageButton(previewContext).apply { visibility = View.GONE }
-                    val controller = com.novaboard.ime.panel.PanelSearchController(field, close)
-                    EmojiPanel(
-                            previewContext,
-                            controller,
-                            0,
-                            onPick = {},
-                            onClose = {},
-                        )
-                        .show(container)
-                }
-            }
-    }
-
-    private fun showPreviewTools(root: View) {
-        val overlay = root.findViewById<FrameLayout>(R.id.overlayPanelContainer)
-        overlay.removeAllViews()
-        val panel =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(getColor(R.color.kb_background))
-                setPadding(dp(12), dp(8), dp(12), dp(12))
-            }
-        val header =
-            LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-            }
-        header.addView(
-            TextView(this).apply {
-                text = getString(R.string.preview_tools)
-                textSize = 18f
-                setTextColor(getColor(R.color.kb_key_text))
-                layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f)
-            }
-        )
-        header.addView(
-            ImageButton(this).apply {
-                setImageResource(R.drawable.ic_arrow_back)
-                contentDescription = getString(R.string.preview_close_panel)
-                setBackgroundColor(Color.TRANSPARENT)
-                setColorFilter(getColor(R.color.kb_toolbar_icon))
-                minimumWidth = dp(48)
-                minimumHeight = dp(48)
-                setOnClickListener { overlay.visibility = View.GONE }
-            },
-            LinearLayout.LayoutParams(dp(48), dp(56)),
-        )
-        panel.addView(header)
-        val grid = GridLayout(this).apply { columnCount = 3 }
-        listOf(
-                R.string.cd_clipboard to R.drawable.ic_clipboard,
-                R.string.cd_hotkeys to R.drawable.ic_hotkeys,
-                R.string.cd_voice to R.drawable.ic_mic,
-                R.string.cd_emoji to R.drawable.ic_keyboard,
-                R.string.tool_resize to R.drawable.ic_more,
-            )
-            .forEach { (labelRes, iconRes) ->
-                val cell =
-                    ImageButton(this).apply {
-                        setImageResource(iconRes)
-                        contentDescription = getString(labelRes)
-                        setBackgroundColor(Color.TRANSPARENT)
-                        setColorFilter(getColor(R.color.kb_toolbar_icon))
-                        setOnClickListener {
-                            overlay.visibility = View.GONE
-                            when (labelRes) {
-                                R.string.cd_emoji ->
-                                    root
-                                        .findViewById<KeyboardView>(R.id.keyboardView)
-                                        .listener
-                                        ?.onEmoji()
-                                R.string.cd_clipboard ->
-                                    showPreviewPanel(
-                                        root,
-                                        R.string.preview_clipboard,
-                                        "No clipboard items yet",
-                                    )
-                            }
-                        }
-                    }
-                grid.addView(
-                    cell,
-                    GridLayout.LayoutParams().apply {
-                        width = 0
-                        height = dp(64)
-                        columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                    },
-                )
-            }
-        panel.addView(grid)
-        overlay.addView(panel)
-        overlay.visibility = View.VISIBLE
-    }
-
-    private fun showPreviewPanel(root: View, titleRes: Int, message: String) {
-        val overlay = root.findViewById<FrameLayout>(R.id.overlayPanelContainer)
-        overlay.removeAllViews()
-        val panel =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(getColor(R.color.kb_background))
-                setPadding(dp(16), dp(8), dp(16), dp(16))
-            }
-        panel.addView(
-            TextView(this).apply {
-                text = getString(titleRes)
-                textSize = 18f
-                setTextColor(getColor(R.color.kb_key_text))
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, 0, dp(12))
-            }
-        )
-        panel.addView(
-            TextView(this).apply {
-                text = message
-                textSize = 16f
-                setTextColor(getColor(R.color.kb_toolbar_icon))
-                setPadding(0, dp(16), 0, dp(16))
-            }
-        )
-        panel.addView(
-            Button(this).apply {
-                text = getString(R.string.preview_close_panel)
-                setOnClickListener { overlay.visibility = View.GONE }
-            }
-        )
-        overlay.addView(panel)
-        overlay.visibility = View.VISIBLE
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
