@@ -51,6 +51,9 @@ import com.novaboard.ime.gif.GifPanel
 import com.novaboard.ime.gif.supportsGifContent
 import com.novaboard.ime.hotkeys.HotkeyController
 import com.novaboard.ime.hotkeys.HotkeyLayoutStore
+import com.novaboard.ime.hotkeys.HotkeyMacro
+import com.novaboard.ime.hotkeys.HotkeyMacroStore
+import com.novaboard.ime.hotkeys.MacroStep
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
@@ -211,6 +214,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         hotkeyController.setOnRecordingChangedListener { recording ->
             if (!recording) keyboardView.clearComboHighlights()
         }
+        hotkeyController.setOnSaveMacroListener { steps -> saveMacroFromSteps(steps) }
         applyKeyboardPreferences()
 
         rebuildHotkeyRow()
@@ -339,13 +343,45 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             order = HotkeyLayoutStore.getOrder(this),
             onAction = {
                 if (hotkeyController.isRecording()) {
-                    hotkeyController.recordStep { hotkeyController.dispatch(it) }
+                    hotkeyController.recordHotkeyStep(it)
                 } else {
                     hotkeyController.dispatch(it)
                 }
             },
             includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
+            macros = HotkeyMacroStore.getMacros(this),
+            onMacro = { id -> playMacro(id) },
+            onMacroDelete = { id -> deleteMacroFromRow(id) },
         )
+    }
+
+    private fun playMacro(id: String) {
+        val macro = HotkeyMacroStore.getMacros(this).firstOrNull { it.id == id } ?: return
+        hotkeyController.playMacro(macro)
+    }
+
+    private fun saveMacroFromSteps(steps: List<MacroStep>) {
+        if (steps.isEmpty()) return
+        val label = steps.joinToString(" ") { describeMacroStep(it) }.take(18)
+        val id = "macro_${System.currentTimeMillis()}"
+        HotkeyMacroStore.saveMacro(this, HotkeyMacro(id, label, steps))
+        rebuildHotkeyRow()
+        Toast.makeText(this, R.string.macro_saved, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun describeMacroStep(step: MacroStep): String {
+        val prefix = buildString {
+            if (step.meta and KeyEvent.META_CTRL_ON != 0) append("Ctrl+")
+            if (step.meta and KeyEvent.META_ALT_ON != 0) append("Alt+")
+            if (step.meta and KeyEvent.META_SHIFT_ON != 0) append("Shift+")
+        }
+        return prefix + step.action.name.lowercase().replaceFirstChar { it.uppercase() }
+    }
+
+    private fun deleteMacroFromRow(id: String) {
+        HotkeyMacroStore.deleteMacro(this, id)
+        rebuildHotkeyRow()
+        Toast.makeText(this, R.string.macro_deleted, Toast.LENGTH_SHORT).show()
     }
 
     private fun applyKeyboardPreferences() {

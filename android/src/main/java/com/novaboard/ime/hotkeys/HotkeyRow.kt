@@ -49,6 +49,7 @@ class HotkeyController(
     private var shiftArmed = false
     private var recording = false
     private val recordedSteps = mutableListOf<RecordedStep>()
+    private val recordedMacroSteps = mutableListOf<MacroStep>()
 
     private data class RecordedStep(val meta: Int, val action: () -> Unit)
 
@@ -73,6 +74,13 @@ class HotkeyController(
 
     fun setOnRecordingChangedListener(listener: (Boolean) -> Unit) {
         onRecordingChanged = listener
+    }
+
+    /** Notified when the user long-presses LOCK mid-recording to save the combo as a macro. */
+    private var onSaveMacroRequested: ((List<MacroStep>) -> Unit)? = null
+
+    fun setOnSaveMacroListener(listener: (List<MacroStep>) -> Unit) {
+        onSaveMacroRequested = listener
     }
 
     private fun notifyRecording() {
@@ -119,10 +127,22 @@ class HotkeyController(
         }
     }
 
+    /**
+     * Captures a hotkey press as a combo step without dispatching it yet, and (when recording) also
+     * appends it to the macro capture so the combo can be saved as a macro later. This is the
+     * recording path for on-screen hotkey buttons.
+     */
+    fun recordHotkeyStep(action: HotkeyAction) {
+        if (!recording) return
+        recordedMacroSteps.add(MacroStep(currentMeta(), action))
+        recordStep { dispatch(action) }
+    }
+
     /** Starts recording a key combination (LOCK pressed). */
     fun beginRecording() {
         recording = true
         recordedSteps.clear()
+        recordedMacroSteps.clear()
         updateModifierViews()
         notifyRecording()
     }
@@ -144,6 +164,7 @@ class HotkeyController(
             updateModifierViews()
             notifyRecording()
         }
+        recordedMacroSteps.clear()
     }
 
     private fun toggleLock() {
@@ -153,6 +174,7 @@ class HotkeyController(
     fun disarm() {
         recording = false
         recordedSteps.clear()
+        recordedMacroSteps.clear()
         ctrlArmed = false
         altArmed = false
         shiftArmed = false
@@ -176,6 +198,9 @@ class HotkeyController(
         order: List<StandardHotkey>,
         onAction: (HotkeyAction) -> Unit,
         includeLock: Boolean = true,
+        macros: List<HotkeyMacro> = emptyList(),
+        onMacro: (String) -> Unit = {},
+        onMacroDelete: (String) -> Unit = {},
     ) {
         row.removeAllViews()
         for (hk in order) {
@@ -222,13 +247,59 @@ class HotkeyController(
         if (includeLock) {
             lockView =
                 toggleButton(context, "LOCK", { recording }, { recording }) {
-                    toggleLock()
-                }
+                        toggleLock()
+                    }
+                    .also { lv ->
+                        lv.setOnLongClickListener {
+                            if (recording) {
+                                onSaveMacroRequested?.invoke(takeRecordedMacro())
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    }
             row.addView(lockView)
+        }
+        for (macro in macros) {
+            val macroId = macro.id
+            row.addView(
+                hotkeyButton(context, macro.label.take(10)) {
+                        onMacro(macroId)
+                    }
+                    .also { mv ->
+                        mv.setOnLongClickListener {
+                            onMacroDelete(macroId)
+                            true
+                        }
+                    }
+            )
         }
     }
 
     /** Routes a hotkey action to the real input connection (used by the main keyboard). */
+    /** Returns a snapshot of the hotkey steps recorded so far (for saving as a macro). */
+    fun takeRecordedMacro(): List<MacroStep> = recordedMacroSteps.toList()
+
+    /**
+     * Replays a saved macro: each step re-arms its recorded modifier metaState and fires the
+     * action, then everything resets. Only hotkey actions are stored in macros, so this mirrors the
+     * on-screen hotkey buttons rather than free-form typing.
+     */
+    fun playMacro(macro: HotkeyMacro) {
+        try {
+            for (step in macro.steps) {
+                applyMeta(step.meta)
+                dispatch(step.action)
+            }
+        } finally {
+            ctrlArmed = false
+            altArmed = false
+            shiftArmed = false
+            updateModifierViews()
+        }
+    }
+
     fun dispatch(action: HotkeyAction) {
         when (action) {
             HotkeyAction.ESC -> sendKeyWithMeta(KeyEvent.KEYCODE_ESCAPE)

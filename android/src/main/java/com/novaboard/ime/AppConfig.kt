@@ -102,6 +102,7 @@ object AppConfig {
     const val TOOLBAR_ORDER = "toolbar_order"
     const val HOTKEY_LOCK_ENABLED = "hotkey_lock_enabled"
     const val HOTKEY_ORDER = "hotkey_order"
+    const val HOTKEY_MACROS = "hotkey_macros"
     const val DEFAULT_IMAGE_CLIPBOARD_HISTORY = false
     const val DEFAULT_KEYBOARD_HEIGHT_SCALE = 100
     // endregion

@@ -99,4 +99,20 @@ object KeyboardPreferences {
             .putString(AppConfig.HOTKEY_ORDER, value)
             .apply()
     }
+
+    /**
+     * Saved user macros as an encoded string (see [com.novaboard.ime.hotkeys.HotkeyMacroStore]).
+     */
+    fun getHotkeyMacros(context: Context): String? =
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(AppConfig.HOTKEY_MACROS, null)
+
+    fun setHotkeyMacros(context: Context, value: String) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(AppConfig.HOTKEY_MACROS, value)
+            .apply()
+    }
 }

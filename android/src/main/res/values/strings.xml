@@ -110,6 +110,8 @@
     <string name="lock_combo">Lock combo key</string>
     <string name="lock_combo_summary">Show the LOCK button to record and replay key combinations</string>
     <string name="hotkey_order">Hotkey order</string>
+    <string name="macro_saved">Macro saved</string>
+    <string name="macro_deleted">Macro deleted</string>
     <string name="image_clipboard_history">Save image clipboard history</string>
     <string name="cursor_control">Cursor control</string>
     <string name="quick_delete">Quick delete</string>
