@@ -352,6 +352,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             macros = HotkeyMacroStore.getMacros(this),
             onMacro = { id -> playMacro(id) },
             onMacroDelete = { id -> deleteMacroFromRow(id) },
+            draggable = true,
+            onStandardOrderChanged = { newOrder ->
+                // Persist the dragged order; panel search keyboards rebuild from storage when
+                // their panels next open, so no live mirror is needed.
+                HotkeyLayoutStore.setOrder(this, newOrder)
+            },
         )
     }
 

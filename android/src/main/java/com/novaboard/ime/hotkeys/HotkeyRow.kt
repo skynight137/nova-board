@@ -1,8 +1,11 @@
 package com.novaboard.ime.hotkeys
 
+import android.content.ClipData
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.view.DragEvent
 import android.view.KeyEvent
+import android.view.View
 import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -201,47 +204,93 @@ class HotkeyController(
         macros: List<HotkeyMacro> = emptyList(),
         onMacro: (String) -> Unit = {},
         onMacroDelete: (String) -> Unit = {},
+        draggable: Boolean = false,
+        onStandardOrderChanged: (List<StandardHotkey>) -> Unit = {},
     ) {
         row.removeAllViews()
+        builtOrder = order
         for (hk in order) {
             when (hk) {
                 StandardHotkey.ESC ->
-                    row.addView(hotkeyButton(context, "ESC") { onAction(HotkeyAction.ESC) })
+                    addDraggableKey(
+                        row,
+                        hotkeyButton(context, "ESC") { onAction(HotkeyAction.ESC) },
+                        hk,
+                        draggable,
+                    )
                 StandardHotkey.TAB ->
-                    row.addView(hotkeyButton(context, "TAB") { onAction(HotkeyAction.TAB) })
+                    addDraggableKey(
+                        row,
+                        hotkeyButton(context, "TAB") { onAction(HotkeyAction.TAB) },
+                        hk,
+                        draggable,
+                    )
                 StandardHotkey.CTRL -> {
-                    ctrlView =
+                    val ctrl =
                         toggleButton(context, "CTRL", { ctrlArmed }, { recording }) {
                             setCtrlArmed(!ctrlArmed)
                         }
-                    row.addView(ctrlView)
+                    ctrlView = ctrl
+                    addDraggableKey(row, ctrl, hk, draggable)
                 }
                 StandardHotkey.ALT -> {
-                    altView =
+                    val alt =
                         toggleButton(context, "ALT", { altArmed }, { recording }) {
                             setAltArmed(!altArmed)
                         }
-                    row.addView(altView)
+                    altView = alt
+                    addDraggableKey(row, alt, hk, draggable)
                 }
                 StandardHotkey.SHIFT -> {
-                    shiftView =
+                    val shift =
                         toggleButton(context, "SHIFT", { shiftArmed }, { recording }) {
                             setShiftArmed(!shiftArmed)
                         }
-                    row.addView(shiftView)
+                    shiftView = shift
+                    addDraggableKey(row, shift, hk, draggable)
                 }
                 StandardHotkey.DEL ->
-                    row.addView(hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) })
+                    addDraggableKey(
+                        row,
+                        hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) },
+                        hk,
+                        draggable,
+                    )
                 StandardHotkey.HOME ->
-                    row.addView(hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) })
+                    addDraggableKey(
+                        row,
+                        hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) },
+                        hk,
+                        draggable,
+                    )
                 StandardHotkey.END ->
-                    row.addView(hotkeyButton(context, "END") { onAction(HotkeyAction.END) })
+                    addDraggableKey(
+                        row,
+                        hotkeyButton(context, "END") { onAction(HotkeyAction.END) },
+                        hk,
+                        draggable,
+                    )
                 StandardHotkey.F5 ->
-                    row.addView(hotkeyButton(context, "F5") { onAction(HotkeyAction.F5) })
+                    addDraggableKey(
+                        row,
+                        hotkeyButton(context, "F5") { onAction(HotkeyAction.F5) },
+                        hk,
+                        draggable,
+                    )
                 StandardHotkey.PGUP ->
-                    row.addView(hotkeyButton(context, "PGUP") { onAction(HotkeyAction.PGUP) })
+                    addDraggableKey(
+                        row,
+                        hotkeyButton(context, "PGUP") { onAction(HotkeyAction.PGUP) },
+                        hk,
+                        draggable,
+                    )
                 StandardHotkey.PGDN ->
-                    row.addView(hotkeyButton(context, "PGDN") { onAction(HotkeyAction.PGDN) })
+                    addDraggableKey(
+                        row,
+                        hotkeyButton(context, "PGDN") { onAction(HotkeyAction.PGDN) },
+                        hk,
+                        draggable,
+                    )
             }
         }
         if (includeLock) {
@@ -275,7 +324,106 @@ class HotkeyController(
                     }
             )
         }
+        if (draggable) {
+            row.setOnDragListener { dragRow, event ->
+                handleStandardDrag(dragRow as LinearLayout, event, onStandardOrderChanged)
+            }
+        }
     }
+
+    /**
+     * Adds a standard hotkey button tagged for drag-and-drop reordering. When [draggable] is on
+     * (main keyboard), long-press starts a drag; the row's drag listener ([handleStandardDrag])
+     * moves the view live and reports the final order when the drag ends. Tap behaviour is
+     * untouched; read-only rows (panel search, preview) get no drag.
+     */
+    private fun addDraggableKey(
+        row: LinearLayout,
+        view: TextView,
+        hk: StandardHotkey,
+        draggable: Boolean,
+    ) {
+        view.tag = hk
+        if (draggable) {
+            view.setOnLongClickListener { v ->
+                v.startDragAndDrop(
+                    ClipData.newPlainText("hotkey", hk.token),
+                    View.DragShadowBuilder(v),
+                    v,
+                    0,
+                )
+                true
+            }
+        }
+        row.addView(view)
+    }
+
+    /** Last order the row was built with, so a drag that changes nothing rewrites nothing. */
+    private var builtOrder: List<StandardHotkey> = emptyList()
+
+    /**
+     * Live-reorders the dragged standard hotkey within the row as the finger moves, then reports
+     * the final order once the drag ends. Only children tagged with a [StandardHotkey] participate;
+     * LOCK and macro buttons keep their positions.
+     */
+    private fun handleStandardDrag(
+        row: LinearLayout,
+        event: DragEvent,
+        onStandardOrderChanged: (List<StandardHotkey>) -> Unit,
+    ): Boolean {
+        val dragged = event.localState as? View ?: return false
+        if (dragged.tag !is StandardHotkey) return false
+        when (event.action) {
+            DragEvent.ACTION_DRAG_STARTED -> {
+                dragged.alpha = 0.35f
+                return true
+            }
+            DragEvent.ACTION_DRAG_LOCATION -> {
+                // Insert before the first key whose midpoint the finger crossed, or at the end
+                // when dragging past the last key — so a key can be dropped into last place.
+                val standards = standardChildren(row)
+                val others = standards.filter { it !== dragged }
+                val insertAmongStandards =
+                    others
+                        .indexOfFirst { event.x < it.left + (it.width / 2) }
+                        .let { if (it == -1) others.size else it }
+                val anchor = others.getOrNull(insertAmongStandards)
+                if (anchor != null) {
+                    if (row.indexOfChild(dragged) != row.indexOfChild(anchor)) {
+                        row.removeView(dragged)
+                        row.addView(
+                            dragged,
+                            row.indexOfChild(anchor).coerceIn(0, row.childCount),
+                        )
+                    }
+                } else if (others.isNotEmpty()) {
+                    // Dropped past every other key: move to the end of the standard keys.
+                    val last = others.last()
+                    if (row.indexOfChild(dragged) != row.indexOfChild(last) + 1) {
+                        row.removeView(dragged)
+                        row.addView(
+                            dragged,
+                            row.indexOfChild(last) + 1,
+                        )
+                    }
+                }
+                return true
+            }
+            DragEvent.ACTION_DRAG_ENDED -> {
+                dragged.alpha = 1f
+                val current = standardChildren(row).mapNotNull { it.tag as? StandardHotkey }
+                if (current != builtOrder) {
+                    builtOrder = current
+                    onStandardOrderChanged(current)
+                }
+                return true
+            }
+            else -> return true
+        }
+    }
+
+    private fun standardChildren(row: LinearLayout): List<View> =
+        (0 until row.childCount).map(row::getChildAt).filter { it.tag is StandardHotkey }
 
     /** Routes a hotkey action to the real input connection (used by the main keyboard). */
     /** Returns a snapshot of the hotkey steps recorded so far (for saving as a macro). */

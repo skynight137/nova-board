@@ -468,9 +468,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Lets the user hide/show each standard hotkey and reorder the shown ones. The list holds the
-     * *shown* hotkeys in order; hidden ones are omitted but recoverable from
-     * [StandardHotkey.DEFAULT_ORDER].
+     * Hide/show each standard hotkey. Reordering happens directly on the keyboard's hotkey row by
+     * long-pressing a key and dragging it; this page only controls visibility.
      */
     private fun showHotkeyOrderPage() {
         val scroll =
@@ -482,68 +481,32 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
             }
         scroll.addView(content)
-        val order = HotkeyLayoutStore.getOrder(this).toMutableList()
-        fun refresh() {
-            content.removeAllViews()
-            for (hk in StandardHotkey.DEFAULT_ORDER) {
-                val shown = order.contains(hk)
-                val idx = order.indexOf(hk)
-                val row =
-                    LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, dp(6), 0, dp(6))
-                    }
-                val check =
-                    CheckBox(this).apply {
-                        isChecked = shown
-                        text = hk.label
-                        setTextColor(getColor(R.color.kb_key_text))
-                        setOnCheckedChangeListener { _, checked ->
-                            if (checked) {
-                                if (!order.contains(hk)) order.add(hk)
-                            } else {
-                                order.remove(hk)
-                            }
-                            HotkeyLayoutStore.setOrder(this@MainActivity, order)
-                            refresh()
-                        }
-                    }
-                val up =
-                    Button(this).apply {
-                        text = "▲"
-                        isEnabled = shown && idx > 0
-                        setOnClickListener {
-                            if (idx > 0) {
-                                val tmp = order[idx - 1]
-                                order[idx - 1] = hk
-                                order[idx] = tmp
-                                HotkeyLayoutStore.setOrder(this@MainActivity, order)
-                                refresh()
-                            }
-                        }
-                    }
-                val down =
-                    Button(this).apply {
-                        text = "▼"
-                        isEnabled = shown && idx < order.size - 1
-                        setOnClickListener {
-                            if (idx < order.size - 1) {
-                                val tmp = order[idx + 1]
-                                order[idx + 1] = hk
-                                order[idx] = tmp
-                                HotkeyLayoutStore.setOrder(this@MainActivity, order)
-                                refresh()
-                            }
-                        }
-                    }
-                row.addView(check)
-                row.addView(up)
-                row.addView(down)
-                content.addView(row)
+        content.addView(
+            TextView(this).apply {
+                text = getString(R.string.hotkey_visibility_hint)
+                textSize = 13f
+                setTextColor(getColor(R.color.kb_toolbar_icon))
+                setPadding(0, 0, 0, dp(12))
             }
+        )
+        for (hk in StandardHotkey.DEFAULT_ORDER) {
+            content.addView(
+                CheckBox(this).apply {
+                    isChecked = HotkeyLayoutStore.getOrder(this@MainActivity).contains(hk)
+                    text = hk.label
+                    setTextColor(getColor(R.color.kb_key_text))
+                    setOnCheckedChangeListener { _, checked ->
+                        val order = HotkeyLayoutStore.getOrder(this@MainActivity).toMutableList()
+                        if (checked && !order.contains(hk)) {
+                            order.add(hk)
+                        } else if (!checked) {
+                            order.remove(hk)
+                        }
+                        HotkeyLayoutStore.setOrder(this@MainActivity, order)
+                    }
+                }
+            )
         }
-        refresh()
         showSettingsContentPage(R.string.hotkey_order, scroll, includePreview = false)
     }
 
