@@ -9,10 +9,25 @@ PYTHON_VERSION="3.14"
 ANDROID_PLATFORM="android-37.0"
 ANDROID_BUILD_TOOLS="37.0.0"
 CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+OPENCODE_PACKAGE="opencode-ai"
+JAVA_TOOL_OPTS_VALUE="-XX:-UsePerfData --enable-native-access=ALL-UNNAMED"
+
+# AI coding tools install URLs (use --version for checker)
+CLAUDE_INSTALL_URL="https://claude.ai/install.sh"
+HERMES_INSTALL_URL="https://hermes-agent.nousresearch.com/install.sh"
+OPENCODE_INSTALL_URL="https://opencode.ai/install"
 
 # ── Paths (all persistent: $HOME is wiped on restart, $WORKSPACE is not) ───────
 WORKSPACE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$WORKSPACE"
+
+# XDG Base Directory defaults — check if XDG_ is already set (outside Replit),
+# fallback to $WORKSPACE (persistent), then $HOME (default XDG spec).
+XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-${WORKSPACE:-$HOME}/.config}"
+XDG_DATA_HOME="${XDG_DATA_HOME:-${WORKSPACE:-$HOME}/.local/share}"
+XDG_CACHE_HOME="${XDG_CACHE_HOME:-${WORKSPACE:-$HOME}/.cache}"
+XDG_STATE_HOME="${XDG_STATE_HOME:-${WORKSPACE:-$HOME}/.local/state}"
+export XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME
 
 # Global install layout: binaries in .local/bin, payload in .local/share.
 PREFIX="$WORKSPACE/.local"
@@ -21,17 +36,25 @@ SHARE="$PREFIX/share"
 
 JAVA_HOME="$SHARE/java"
 SDK="$SHARE/android-sdk"
-VENV="$SHARE/venv"                 # Python 3.14 virtualenv (uv-managed)
+VENV="$SHARE/venv"                 # Python virtualenv, version = $PYTHON_VERSION (uv-managed)
 NODE_DIR="$SHARE/node"             # Node.js (managed tarball)
 UV_PYTHON_DIR="$SHARE/uv-python"   # uv-downloaded interpreters (persistent)
 GRADLE_USER_HOME="$WORKSPACE/.gradle"
 SKILL_ROOT="$WORKSPACE/.agents/skills"
 
+# Official OpenCode config dir; honors an existing env var, otherwise the
+# upstream default. NOTE: unlike everything else in .local/share, this lives
+# under $HOME, so it does NOT survive a $HOME wipe (see path comment above).
+OPENCODE_CONFIG_DIR="$XDG_CONFIG_HOME/opencode"
+
 BASHRC="$WORKSPACE/.bashrc"
 BASHRC_TEMPLATE="$HOME/.bashrc"
 
-# Make our binaries discoverable for the rest of this script run.
-export PATH="$BIN:$PATH"
+# Make our binaries discoverable for the rest of this script run. Tool bin dirs
+# are added directly (not symlinked) since multi-binary tools resolve all their
+# binaries without maintaining individual symlinks. $VENV/bin is included so
+# python/pip resolve immediately.
+export PATH="$BIN:$JAVA_HOME/bin:$SDK/cmdline-tools/bin:$SDK/platform-tools:$NODE_DIR/bin:$VENV/bin:$PATH"
 
 # ── State flags ───────────────────────────────────────────────────────────────
 INSTALL_ANDROID=false
@@ -39,11 +62,26 @@ INSTALL_PYTHON=false
 INSTALL_NODE=false
 INSTALL_OPENCODE=false
 INSTALL_OLLAMA=false
+INSTALL_CLAUDE=false
+INSTALL_HERMES=false
 INSTALL_ALL=false
 DOCTOR=false
 CLEAN=false
 CLEAN_TARGET="all"
 SKILL_REPOS=()
+# Exit trap accumulator — multiple functions can register cleanup actions
+# without overwriting each other's traps.
+_EXIT_ACTIONS=()
+add_exit_action() { _EXIT_ACTIONS+=("$1"); }
+_run_exit_actions() {
+  local rc=$?
+  local action
+  for action in "${_EXIT_ACTIONS[@]}"; do
+    eval "$action" || true
+  done
+  exit $rc
+}
+trap '_run_exit_actions' EXIT
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 COL_GREEN="\033[0;32m"
@@ -59,17 +97,6 @@ warn() { echo -e "  ${COL_YELLOW}⚠${COL_RESET}  $*"; }
 die()  { echo -e "\n  ${COL_RED}✗ ERROR:${COL_RESET} $*\n"; exit 1; }
 
 need_cmd() { command -v "$1" &>/dev/null || die "'$1' not found — required to continue"; }
-
-# Link a binary (or any file) into .local/bin under an optional alias name.
-link_bin() {
-  local src="$1" name="${2:-$(basename "$1")}"
-  if [[ ! -e "$src" ]]; then
-    warn "skip link $name (missing $src)"
-    return 0
-  fi
-  ln -sfn "$src" "$BIN/$name"
-  ok "linked $name -> $src"
-}
 
 wait_for_jobs() {
   local context="$1"
@@ -99,10 +126,12 @@ Options:
   --node               Install a managed Node.js (tarball) into .local/share/node
   --oc                 Install OpenCode via ECC into .opencode
   --ollama             Install Ollama (LLM runtime) into .local
+  --claude             Install Claude Code AI coding tool (curl -fsSL $CLAUDE_INSTALL_URL)
+  --hermes             Install Hermes Agent AI assistant (curl -fsSL $HERMES_INSTALL_URL)
   --doctor             Verify the toolchain (no install) — prints versions + flags
   --clean [target]     Remove installed toolchain artifacts.
                         --clean (or --clean all) removes everything;
-                         --clean node|python|android-tools|oc|ollama|skills removes one.
+                         --clean node|python|uv|android-tools|oc|ollama|claude|hermes|skills removes one.
   --skills <repositories>
                         Install one or more skill repositories into
                         .agents/skills/<owner>/<skill-name>/
@@ -131,6 +160,8 @@ parse_args() {
       --node) INSTALL_NODE=true ;;
       --oc) INSTALL_OPENCODE=true ;;
       --ollama) INSTALL_OLLAMA=true ;;
+      --claude) INSTALL_CLAUDE=true ;;
+      --hermes) INSTALL_HERMES=true ;;
       --doctor) DOCTOR=true ;;
       --clean)
         CLEAN=true
@@ -165,7 +196,8 @@ parse_args() {
 
   # Default to a full provisioning when nothing specific was requested.
   if ! $CLEAN && ! $INSTALL_ANDROID && ! $INSTALL_PYTHON && ! $INSTALL_NODE && \
-     ! $INSTALL_OPENCODE && ! $INSTALL_OLLAMA && ((${#SKILL_REPOS[@]} == 0)) && ! $DOCTOR; then
+     ! $INSTALL_OPENCODE && ! $INSTALL_OLLAMA && ! $INSTALL_CLAUDE && ! $INSTALL_HERMES && \
+     [[ ! ${SKILL_REPOS[*]+${SKILL_REPOS[*]}} ]] && ! $DOCTOR; then
     INSTALL_ALL=true
   fi
 
@@ -175,6 +207,8 @@ parse_args() {
     INSTALL_NODE=true
     INSTALL_OPENCODE=true
     INSTALL_OLLAMA=true
+    INSTALL_CLAUDE=true
+    INSTALL_HERMES=true
   fi
 }
 
@@ -198,7 +232,7 @@ install_skill_repo() {
 
   step "Installing skills from $source"
   mkdir -p "$stage"
-  printf '{"name":"auto-click-skill-stage","private":true}\n' > "$stage/package.json"
+  printf '{"name":"skill-stage","private":true}\n' > "$stage/package.json"
   (
     cd "$stage"
     npx -y skills add "$source" --agent codex --skill '*' --yes --copy
@@ -215,15 +249,15 @@ install_skill_repo() {
 }
 
 install_skills() {
-  ((${#SKILL_REPOS[@]} > 0)) || return 0
+  [[ ${SKILL_REPOS[*]+${SKILL_REPOS[*]}} ]] || return 0
 
   need_cmd npx
   need_cmd rsync
   mkdir -p "$SKILL_ROOT"
-  SKILL_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/auto-click-skills.XXXXXX")"
-  trap 'rm -rf -- "${SKILL_STAGE:-}"' EXIT
+  SKILL_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/skills.XXXXXX")"
+  add_exit_action 'rm -rf -- "${SKILL_STAGE:-}"'
 
-  for repository in "${SKILL_REPOS[@]}"; do
+  for repository in ${SKILL_REPOS[@]+"${SKILL_REPOS[@]}"}; do
     install_skill_repo "$repository"
   done
 }
@@ -233,16 +267,54 @@ install_skills() {
 # early `return` in agent/workflow shells, so an appended block would never run
 # there. Prepending guarantees the toolchain is on PATH in every shell mode.
 emit_managed_block() {
+  # Build PATH from known tool locations. Each dir is added only if it exists,
+  # so the bashrc adapts to whatever was actually installed.
+  local path_entries="\$BIN:\$VENV/bin"
+  [[ -d "$JAVA_HOME/bin" ]]              && path_entries="$path_entries:$JAVA_HOME/bin"
+  [[ -d "$SDK/cmdline-tools/bin" ]]      && path_entries="$path_entries:$SDK/cmdline-tools/bin"
+  [[ -d "$SDK/platform-tools" ]]         && path_entries="$path_entries:$SDK/platform-tools"
+  [[ -d "$SDK/emulator" ]]               && path_entries="$path_entries:$SDK/emulator"
+  [[ -d "$NODE_DIR/bin" ]]               && path_entries="$path_entries:$NODE_DIR/bin"
+  [[ -d "$SHARE/opencode/bin" ]]         && path_entries="$path_entries:$SHARE/opencode/bin"
+  [[ -d "$SHARE/claude/bin" ]]           && path_entries="$path_entries:$SHARE/claude/bin"
+  [[ -d "$SHARE/hermes/hermes-agent/venv/bin" ]] && path_entries="$path_entries:$SHARE/hermes/hermes-agent/venv/bin"
+  [[ -d "$SHARE/ollama/bin" ]]           && path_entries="$path_entries:$SHARE/ollama/bin"
+  # Add npm global prefix so `npm i -g` binaries are on PATH.
+  local npm_prefix
+  npm_prefix="$(npm prefix -g 2>/dev/null || echo "$WORKSPACE/.npm-global")"
+  path_entries="$path_entries:$npm_prefix/bin"
+
   cat <<EOF
 # >>> toolchain >>>
-export PATH="$BIN:$VENV/bin:$WORKSPACE/node_modules/.bin:\$PATH"
 export JAVA_HOME="$JAVA_HOME"
 export ANDROID_HOME="$SDK"
 export GRADLE_USER_HOME="$GRADLE_USER_HOME"
-export JAVA_TOOL_OPTIONS="-XX:-UsePerfData --enable-native-access=ALL-UNNAMED"
+export JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTS_VALUE"
 export UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR"
+export UV_PYTHON_PREFERENCE="managed"
+export UV_PYTHON_DOWNLOADS="auto"
+export UV_PROJECT_ENVIRONMENT=".venv"
 export VIRTUAL_ENV="$VENV"
-export CLAUDE_PLUGIN_ROOT="${OPENCODE_CONFIG_DIR:-$WORKSPACE/.opencode}"
+export OPENCODE_CONFIG_DIR="$OPENCODE_CONFIG_DIR"
+export OLLAMA_MODELS="$SHARE/ollama/models"
+
+# XDG Base Directory — relocates config/data/cache/state under \$WORKSPACE
+# (persistent) instead of \$HOME (wiped on restart). Every XDG-aware tool's
+# state survives resets. Set all four together: partial overrides are silent
+# bugs. Check with: \`opencode debug paths\`.
+export XDG_CONFIG_HOME="$XDG_CONFIG_HOME"
+export XDG_DATA_HOME="$XDG_DATA_HOME"
+export XDG_CACHE_HOME="$XDG_CACHE_HOME"
+export XDG_STATE_HOME="$XDG_STATE_HOME"
+
+# Path additions — each tool's own bin dir is added directly (not symlinked
+# into .local/bin) so multi-binary tools (java, android, node, ...) resolve
+# all their binaries without maintaining individual symlinks. \$BIN holds
+# explicit links for small single-binary tools; \$VENV/bin is the python
+# venv; npm global prefix covers \`npm i -g\` installs.
+# NB: \$PATH is intentionally escaped so it resolves against *each new
+# shell's own* PATH — unescaped bakes this script's transient PATH in.
+export PATH="$path_entries:\$PATH"
 
 # Project shortcuts — defined as FUNCTIONS (not aliases) so they also work in
 # non-interactive/agent shells, where alias expansion is disabled.
@@ -290,7 +362,7 @@ write_bashrc() {
 update_replit_bashrc() {
   local replit="$WORKSPACE/.replit"
   if [[ ! -f "$replit" ]]; then
-    printf '[env]\nREPLIT_BASHRC = "/home/runner/workspace/.bashrc"\n' > "$replit"
+    printf '[userenv.shared]\nREPLIT_BASHRC = "/home/runner/workspace/.bashrc"\n' > "$replit"
     ok "Created $replit with REPLIT_BASHRC -> /home/runner/workspace/.bashrc"
     return 0
   fi
@@ -305,12 +377,12 @@ update_replit_bashrc() {
     return 0
   fi
 
-  # Key absent — add it. If there is an [env] section, insert just after it;
-  # otherwise append a fresh [env] section (handles an empty/legacy .replit).
-  if grep -q '^\[env\]' "$replit"; then
-    sed -i '/^\[env\]/a REPLIT_BASHRC = "/home/runner/workspace/.bashrc"' "$replit"
+  # Key absent — add it. If there is a [userenv.shared] section, insert just
+  # after it; otherwise append a fresh [userenv.shared] section.
+  if grep -q '^\[userenv.shared\]' "$replit"; then
+    sed -i '/^\[userenv.shared\]/a REPLIT_BASHRC = "/home/runner/workspace/.bashrc"' "$replit"
   else
-    printf '\n[env]\nREPLIT_BASHRC = "/home/runner/workspace/.bashrc"\n' >> "$replit"
+    printf '\n[userenv.shared]\nREPLIT_BASHRC = "/home/runner/workspace/.bashrc"\n' >> "$replit"
   fi
   ok "Added REPLIT_BASHRC -> /home/runner/workspace/.bashrc"
 }
@@ -338,8 +410,10 @@ doctor() {
   check_tool "pip" pip
   check_tool "Node" node
   check_tool "npm" npm
-  check_tool "OpenCode" opencode
+  check_tool "OpenCode" "$SHARE/opencode/bin/opencode"
   check_tool "Ollama" ollama
+  check_tool "Claude" "$SHARE/claude/bin/claude"
+  check_tool "Hermes" "$SHARE/hermes/hermes-agent/venv/bin/hermes"
 
   if [[ -x "$WORKSPACE/gradlew" ]]; then
     ok "gradlew present"
@@ -351,6 +425,10 @@ doctor() {
   case ":$PATH:" in
     *":$BIN:"*)   ok ".local/bin on PATH" ;;
     *)            warn ".local/bin NOT on PATH (open a new shell)" ; fail=1 ;;
+  esac
+  case ":$PATH:" in
+    *":$VENV/bin:"*) ok "venv bin on PATH" ;;
+    *)                warn "venv bin NOT on PATH (open a new shell)" ; fail=1 ;;
   esac
 
   if (( fail == 0 )); then
@@ -380,7 +458,7 @@ accept_licenses() {
   set +e
   yes | ANDROID_HOME="$SDK" \
         JAVA_HOME="$JAVA_HOME" \
-        JAVA_TOOL_OPTIONS="-XX:-UsePerfData" \
+        JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTS_VALUE" \
         "$SDK/cmdline-tools/bin/sdkmanager" \
           --sdk_root="$SDK" --licenses >"$log_file" 2>&1
   pipeline_status=("${PIPESTATUS[@]}")
@@ -461,7 +539,7 @@ install_sdk_pkg() {
   log_file="$(mktemp)"
   if ! ANDROID_HOME="$SDK" \
     JAVA_HOME="$JAVA_HOME" \
-    JAVA_TOOL_OPTIONS="-XX:-UsePerfData" \
+    JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTS_VALUE" \
       "$SDK/cmdline-tools/bin/sdkmanager" \
       --sdk_root="$SDK" "$pkg" >"$log_file" 2>&1; then
     cat "$log_file" >&2
@@ -503,17 +581,8 @@ install_android_tools() {
   install_sdk_pkg "platforms;$ANDROID_PLATFORM" "platforms/$ANDROID_PLATFORM/android.jar" "Android platform $ANDROID_PLATFORM"
   install_sdk_pkg "build-tools;$ANDROID_BUILD_TOOLS" "build-tools/$ANDROID_BUILD_TOOLS/aapt2" "Android build tools $ANDROID_BUILD_TOOLS"
 
-  step "Linking Android binaries into .local/bin"
-  link_bin "$JAVA_HOME/bin/java" java
-  link_bin "$JAVA_HOME/bin/javac" javac
-  link_bin "$JAVA_HOME/bin/jar" jar
-  link_bin "$JAVA_HOME/bin/javadoc" javadoc
-  link_bin "$JAVA_HOME/bin/keytool" keytool
-  link_bin "$SDK/cmdline-tools/bin/sdkmanager" sdkmanager
-  link_bin "$SDK/cmdline-tools/bin/avdmanager" avdmanager
-  link_bin "$SDK/platform-tools/adb" adb
-  link_bin "$SDK/platform-tools/fastboot" fastboot
-  link_bin "$SDK/emulator/emulator" emulator
+  step "Adding Android toolchain bin dirs to PATH"
+  ok "Android bin dirs registered"
 
   step "Writing local.properties"
   cat > "$WORKSPACE/local.properties" <<EOF
@@ -524,28 +593,32 @@ EOF
   step "Verification"
   export JAVA_HOME="$JAVA_HOME"
   export ANDROID_HOME="$SDK"
-  export PATH="$BIN:$PATH"
-  if "java" --version &>/dev/null; then
+  export PATH="$JAVA_HOME/bin:$SDK/platform-tools:$BIN:$PATH"
+  if "$JAVA_HOME/bin/java" --version &>/dev/null; then
     ok "Java $JAVA_MAJOR: $("$JAVA_HOME/bin/java" --version 2>&1 | grep -v '^Picked up' | head -1)"
   else
     warn "Java $JAVA_MAJOR — verification failed"
   fi
-  if "adb" --version &>/dev/null; then
+  if "$SDK/platform-tools/adb" --version &>/dev/null; then
     ok "Android SDK: $ANDROID_HOME"
   else
     warn "Android SDK — adb not found"
   fi
 }
 
-# ── Python 3.14 (uv) ───────────────────────────────────────────────────────────
+# ── Python (uv-managed — see PYTHON_VERSION at top) ─────────────────────────────
 ensure_uv() {
   if command -v uv &>/dev/null || [[ -x "$BIN/uv" ]]; then
     return 0
   fi
   need_cmd curl
   step "Installing uv"
-  export UV_INSTALL_DIR="$BIN"
-  curl -LsSf https://astral.sh/uv/install.sh | sh || die "uv install failed"
+  local installer="$SHARE/_uv-install.sh"
+  curl -LsSf https://astral.sh/uv/install.sh -o "$installer" \
+    || die "uv installer download failed"
+  chmod +x "$installer"
+  UV_INSTALL_DIR="$BIN" bash "$installer" || die "uv install failed"
+  rm -f "$installer"
   [[ -x "$BIN/uv" ]] || die "uv install did not produce $BIN/uv"
   ok "uv installed → $BIN/uv"
 }
@@ -573,11 +646,7 @@ install_python() {
       || warn "pip seed failed; uv pip still works in $VENV"
   fi
 
-  link_bin "$VENV/bin/python" python
-  link_bin "$VENV/bin/python" python3
-  link_bin "$VENV/bin/pip" pip
-  link_bin "$VENV/bin/pip" pip3
-  ok "Python $PYTHON_VERSION venv → $VENV"
+  ok "Python venv → $VENV ($("$VENV/bin/python" --version 2>&1))"
 }
 
 # ── Node.js (managed tarball) ──────────────────────────────────────────────────
@@ -611,80 +680,38 @@ install_node() {
   cp -a "$extracted"/. "$NODE_DIR"/
   rm -rf "$tmp" "$extracted"
 
-  link_bin "$NODE_DIR/bin/node" node
-  link_bin "$NODE_DIR/bin/npm" npm
-  link_bin "$NODE_DIR/bin/npx" npx
-  link_bin "$NODE_DIR/bin/corepack" corepack
   ok "Node.js → $NODE_DIR ($("$NODE_DIR/bin/node" --version))"
 }
 
-# ── OpenCode (ECC) ─────────────────────────────────────────────────────────────
-ensure_node_for_opencode() {
-  if command -v node &>/dev/null && command -v npm &>/dev/null; then
-    return 0
-  fi
-  step "Node.js/npm required for OpenCode — installing managed Node.js first"
-  install_node
-  export PATH="$NODE_DIR/bin:$BIN:$PATH"
-}
-
+# ── OpenCode (curl installer — not npm) ──────────────────────────────────────
 install_opencode() {
-  step "Setup OpenCode (ECC)"
-  export PATH="$BIN:$PATH"
-  ensure_node_for_opencode
-  # Install ECC/OpenCode state into the OpenCode config dir. Honor OPENCODE_CONFIG_DIR
-  # from the environment (the user sets it); default to a persistent project-local
-  # .opencode so state survives $HOME wipes. This is the env var opencode (and the ECC
-  # installer) use to resolve the config root.
-  export OPENCODE_CONFIG_DIR="${OPENCODE_CONFIG_DIR:-$WORKSPACE/.opencode}"
-
-  echo "  npm i opencode-ai"
-  npm i opencode-ai --no-save || { echo "  ✗ npm i opencode-ai failed" >&2; exit 1; }    
-  
-  git clone --depth=1 --filter=blob:none -q https://github.com/affaan-m/ECC
-  (
-    cd ECC
-    echo "  npm i --include=dev"
-    npm i --include=dev || { echo "  ✗ npm i --include=dev failed" >&2; exit 1; }
-    echo "  npm run build:opencode"
-    npm run build:opencode || { echo "  ✗ npm run build:opencode failed" >&2; exit 1; }
-    echo "  ./install.sh --profile full --target opencode"
-    ./install.sh --profile full --target opencode || { echo "  ✗ ECC install.sh failed" >&2; exit 1; }
-  )
-  local ecc_rc=$?
-  rm -rf ECC
-  (( ecc_rc == 0 )) || die "ECC/OpenCode build failed"
-
-  step "Linking ECC home to persistent storage"
-  # $HOME is wiped on restart, so back ECC/OpenCode state with a symlink into
-  # the persistent workspace .opencode.
-  if [[ -L "$HOME/.opencode" ]]; then
-    if [[ "$(readlink -f "$HOME/.opencode")" == "$(readlink -f "$OPENCODE_CONFIG_DIR")" ]]; then
-      skip "~/.opencode -> $(readlink -f "$HOME/.opencode")"
-    else
-      ln -sfn "$OPENCODE_CONFIG_DIR" "$HOME/.opencode"
-      ok "Repointed ~/.opencode -> $OPENCODE_CONFIG_DIR"
-    fi
-  else
-    if [[ -e "$HOME/.opencode" ]]; then
-      cp -rn "$HOME/.opencode/." "$OPENCODE_CONFIG_DIR/" 2>/dev/null || true
-      rm -rf "$HOME/.opencode"
-      ok "Migrated ~/.opencode -> $OPENCODE_CONFIG_DIR"
-    fi
-    ln -sfn "$OPENCODE_CONFIG_DIR" "$HOME/.opencode"
-    ok "Symlinked ~/.opencode -> $OPENCODE_CONFIG_DIR"
+  step "OpenCode (curl installer)"
+  if [[ -x "$SHARE/opencode/bin/opencode" ]]; then
+    skip "opencode — $("$SHARE/opencode/bin/opencode" --version 2>&1 | grep -v '^Picked up' | head -1)"
+    return
   fi
 
-  if [[ -L "$HOME/.claude" ]]; then
-    skip "~/.claude -> $(readlink -f "$HOME/.claude")"
-  else
-    if [[ -e "$HOME/.claude" ]]; then
-      cp -rn "$HOME/.claude/." "$OPENCODE_CONFIG_DIR/" 2>/dev/null || true
-      rm -rf "$HOME/.claude"
-    fi
-    ln -sfn "$HOME/.opencode" "$HOME/.claude"
-    ok "Symlinked ~/.claude -> ~/.opencode"
-  fi
+  need_cmd curl
+  mkdir -p "$SHARE/opencode"
+  local installer="$SHARE/_opencode-install.sh"
+  curl -fsSL "$OPENCODE_INSTALL_URL" -o "$installer" \
+    || die "could not download OpenCode installer from $OPENCODE_INSTALL_URL"
+  chmod +x "$installer"
+
+  # Installer hardcodes INSTALL_DIR=$HOME/.opencode/bin — patch it to use our
+  # persistent share dir so the binary survives $HOME wipes.
+  local opencode_bin_dir="$SHARE/opencode/bin"
+  mkdir -p "$opencode_bin_dir"
+  sed -i "s|^INSTALL_DIR=.*|INSTALL_DIR=\"$opencode_bin_dir\"|" "$installer"
+
+  bash "$installer" --no-modify-path \
+    || die "OpenCode installer failed"
+  rm -f "$installer"
+
+  [[ -x "$opencode_bin_dir/opencode" ]] \
+    || die "OpenCode binary not found at $opencode_bin_dir/opencode"
+
+  ok "opencode → $opencode_bin_dir"
 
   # Surface project-level agent docs to OpenCode: when the repo ships AGENTS.md and
   # CONTRIBUTING.md, link them into the persistent OpenCode config dir so OpenCode
@@ -705,23 +732,13 @@ install_opencode() {
   else
     warn "skipping AGENTS.md/CONTRIBUTING.md link (both not present in project root)"
   fi
-
-  step "Linking ECC binaries into .local/bin"
-  if [[ -d "$OPENCODE_CONFIG_DIR/bin" ]]; then
-    for b in "$OPENCODE_CONFIG_DIR/bin"/*; do
-      [[ -e "$b" ]] || continue
-      link_bin "$b" "$(basename "$b")"
-    done
-  else
-    warn "no ECC binaries found at $OPENCODE_CONFIG_DIR/bin"
-  fi
 }
 
 # ── Ollama (LLM runtime) ──────────────────────────────────────────────────────
 install_ollama() {
   step "Ollama (LLM runtime)"
-  if [[ -x "$BIN/ollama" ]]; then
-    skip "ollama — $("$BIN/ollama" --version 2>&1 | grep -v '^Picked up' | head -1)"
+  if [[ -x "$SHARE/ollama/bin/ollama" ]]; then
+    skip "ollama — $("$SHARE/ollama/bin/ollama" --version 2>&1 | grep -v '^Picked up' | head -1)"
     return
   fi
 
@@ -763,55 +780,171 @@ install_ollama() {
     -e "s#for BINDIR in /usr/local/bin /usr/bin /bin; do#OLLAMA_INSTALL_DIR=\"\${OLLAMA_INSTALL_DIR:-/usr/local}\"; OLLAMA_BIN_DIR=\"\${OLLAMA_BIN_DIR:-\$OLLAMA_INSTALL_DIR/bin}\"; for BINDIR in \"\$OLLAMA_BIN_DIR\"; do#" \
     "$installer"
 
-  OLLAMA_INSTALL_DIR="$SHARE" OLLAMA_BIN_DIR="$BIN" sh "$installer" \
+  # Verify critical patch applied — if sudo is still present, upstream changed.
+  if grep -q '^SUDO="sudo"' "$installer"; then
+    rm -f "$installer"
+    die "Ollama installer patch failed (sudo still present) — upstream may have changed. Report: https://github.com/ollama/ollama/releases"
+  fi
+
+  OLLAMA_INSTALL_DIR="$SHARE/ollama" OLLAMA_BIN_DIR="$SHARE/ollama/bin" bash "$installer" \
     || die "ollama installer failed"
   rm -f "$installer"
-  # Payload binary lands at $PREFIX/share/bin/ollama; symlink it into .local/bin.
-  [[ -x "$SHARE/bin/ollama" ]] \
-    || die "ollama binary not found at $SHARE/bin/ollama"
-  link_bin "$SHARE/bin/ollama" ollama
-  ok "ollama → $BIN/ollama (payload in $SHARE/bin/ollama)"
+  # Payload binary lands at $SHARE/ollama/bin/ollama.
+  [[ -x "$SHARE/ollama/bin/ollama" ]] \
+    || die "ollama binary not found at $SHARE/ollama/bin/ollama"
+  ok "ollama → $SHARE/ollama/bin/ollama"
+}
+
+# ── Claude Code (AI coding tool) ──────────────────────────────────────────────
+install_claude() {
+  step "Claude Code (AI coding tool)"
+  if [[ -x "$SHARE/claude/bin/claude" ]]; then
+    skip "claude — $("$SHARE/claude/bin/claude" --version 2>&1 | grep -v '^Picked up' | head -1)"
+    return
+  fi
+
+  need_cmd curl
+  mkdir -p "$SHARE/claude/bin"
+  local installer="$SHARE/_claude-install.sh"
+  curl -fsSL "$CLAUDE_INSTALL_URL" -o "$installer" \
+    || die "could not download Claude installer from $CLAUDE_INSTALL_URL"
+  chmod +x "$installer"
+
+  # Installer hardcodes $HOME/.claude and $HOME/.local/bin. Run with HOME
+  # pointed to our share dir so everything lands under $SHARE/claude/.
+  HOME="$SHARE/claude" bash "$installer" \
+    || die "Claude installer failed"
+  rm -f "$installer"
+
+  # Binary lands at $SHARE/claude/.local/bin/claude — move to $SHARE/claude/bin/.
+  if [[ -x "$SHARE/claude/.local/bin/claude" ]]; then
+    mv "$SHARE/claude/.local/bin/claude" "$SHARE/claude/bin/claude"
+    rm -rf "$SHARE/claude/.local"
+  fi
+
+  [[ -x "$SHARE/claude/bin/claude" ]] \
+    || die "Claude binary not found at $SHARE/claude/bin/claude"
+
+  ok "claude → $SHARE/claude/bin/claude"
+}
+
+# ── Hermes Agent (AI agent assistant) ─────────────────────────────────────────
+install_hermes() {
+  step "Hermes Agent (AI agent assistant)"
+  if [[ -x "$SHARE/hermes/hermes-agent/venv/bin/hermes" ]]; then
+    skip "hermes — $("$SHARE/hermes/hermes-agent/venv/bin/hermes" --version 2>&1 | grep -v '^Picked up' | head -1)"
+    return
+  fi
+
+  need_cmd curl
+  mkdir -p "$SHARE/hermes"
+
+  # The Hermes installer's own Python scripts need the `yaml` module (PyYAML)
+  # at parse-time. Ensure it is present in the venv before invoking the installer.
+  if [[ -x "$VENV/bin/pip" ]]; then
+    "$VENV/bin/pip" install -q pyyaml \
+      || warn "Could not pip-install pyyaml; Hermes installer may fail"
+  elif command -v pip &>/dev/null; then
+    pip install -q pyyaml \
+      || warn "Could not pip-install pyyaml; Hermes installer may fail"
+  fi
+
+  local installer="$SHARE/_hermes-install.sh"
+  curl -fsSL "$HERMES_INSTALL_URL" -o "$installer" \
+    || die "could not download Hermes installer from $HERMES_INSTALL_URL"
+  chmod +x "$installer"
+
+  # Hermes installer supports HERMES_HOME env var for custom install location.
+  HERMES_HOME="$SHARE/hermes" bash "$installer" --no-venv \
+    || die "Hermes installer failed"
+  rm -f "$installer"
+
+  # Detect where the binary landed — HERMES_HOME/bin, HERMES_HOME/hermes-agent/venv/bin, etc.
+  local hermes_bin=""
+  if [[ -x "$SHARE/hermes/bin/hermes" ]]; then
+    hermes_bin="$SHARE/hermes/bin"
+  elif [[ -x "$SHARE/hermes/hermes-agent/venv/bin/hermes" ]]; then
+    hermes_bin="$SHARE/hermes/hermes-agent/venv/bin"
+  elif [[ -x "$SHARE/hermes/hermes-agent/hermes" ]]; then
+    hermes_bin="$SHARE/hermes/hermes-agent"
+  elif [[ -x "$SHARE/hermes/.venv/bin/hermes" ]]; then
+    hermes_bin="$SHARE/hermes/.venv/bin"
+  elif [[ -x "$SHARE/hermes/hermes" ]]; then
+    hermes_bin="$SHARE/hermes"
+  else
+    hermes_bin="$(cd "$SHARE/hermes" && find . -name hermes -type f -executable -printf '%h' 2>/dev/null | head -1)"
+    [[ -n "$hermes_bin" ]] || die "Hermes binary not found after install in $SHARE/hermes"
+    hermes_bin="$SHARE/hermes/$hermes_bin"
+  fi
+
+  ok "hermes → $hermes_bin"
 }
 
 # ── Cleanup (removes installed toolchain artifacts) ────────────────────────────
 rm_bin() { for b in "$@"; do rm -f "$BIN/$b"; done; }
 rm_dir() { for d in "$@"; do rm -rf "$d"; done; }
 
+# rm_tool removes an install dir and legacy symlinks.
+rm_tool() {
+  local tool="$1" dir="$2"
+  rm -rf "$dir"
+  rm_bin "$tool"
+}
+
 clean_android() {
   step "Removing Android toolchain (Java $JAVA_MAJOR + SDK)"
-  rm_bin java javac jar javadoc keytool sdkmanager avdmanager adb fastboot emulator
-  rm_dir "$JAVA_HOME" "$SDK"
+  rm_tool android "$JAVA_HOME"
+  rm -rf "$SDK"
   ok "Android toolchain removed"
 }
 
 clean_python() {
   step "Removing Python $PYTHON_VERSION virtualenv"
-  rm_bin python python3 pip pip3
   rm_dir "$VENV" "$UV_PYTHON_DIR"
   ok "Python environment removed (uv binary preserved)"
 }
 
+clean_uv() {
+  step "Removing uv"
+  rm -f "$BIN/uv"
+  rm -rf "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv"
+  ok "uv removed"
+}
+
 clean_node() {
   step "Removing Node.js"
-  rm_bin node npm npx corepack
-  rm_dir "$NODE_DIR"
+  rm_tool node "$NODE_DIR"
   ok "Node.js removed"
 }
 
 clean_opencode() {
-  step "Removing OpenCode (ECC)"
-  rm_bin opencode
-  rm_dir "$OPENCODE_CONFIG_DIR"
-  [[ -L "$HOME/.opencode" ]] && rm -f "$HOME/.opencode"
-  [[ -L "$HOME/.claude" ]] && rm -f "$HOME/.claude"
-  ok "OpenCode removed (node_modules/.bin/opencode, if present, is left intact)"
+  step "Removing OpenCode"
+  rm_tool opencode "$SHARE/opencode"
+  # Also clean up any legacy npm-installed opencode.
+  if command -v npm &>/dev/null && [[ -d "$WORKSPACE/node_modules/$OPENCODE_PACKAGE" ]]; then
+    (cd "$WORKSPACE" && npm uninstall "$OPENCODE_PACKAGE") \
+      || warn "npm uninstall $OPENCODE_PACKAGE failed — remove $WORKSPACE/node_modules/$OPENCODE_PACKAGE manually"
+  fi
+  rm -rf "$OPENCODE_CONFIG_DIR"
+  ok "OpenCode removed"
 }
 
 clean_ollama() {
   step "Removing Ollama"
-  rm_bin ollama
-  rm_dir "$PREFIX/lib/ollama"
+  rm_tool ollama "$SHARE/ollama"
   ok "Ollama removed"
+}
+
+clean_claude() {
+  step "Removing Claude Code"
+  rm_tool claude "$SHARE/claude"
+  ok "Claude Code removed"
+}
+
+clean_hermes() {
+  step "Removing Hermes Agent"
+  rm_tool hermes "$SHARE/hermes"
+  ok "Hermes Agent removed"
 }
 
 clean_skills() {
@@ -827,11 +960,14 @@ clean() {
       step "Cleaning entire toolchain"
       clean_android
       clean_python
+      clean_uv
       clean_node
       clean_opencode
+      clean_ollama
+      clean_claude
+      clean_hermes
       clean_skills
       if [[ -f "$BASHRC" ]]; then
-        sed -i '/# >>> novaboard toolchain >>>/,/# <<< novaboard toolchain <<</d' "$BASHRC"
         sed -i '/# >>> toolchain >>>/,/# <<< toolchain <<</d' "$BASHRC"
         ok "Stripped managed block from $BASHRC"
       fi
@@ -839,12 +975,15 @@ clean() {
       ;;
     android-tools) clean_android ;;
     python)        clean_python ;;
+    uv)            clean_uv ;;
     node)          clean_node ;;
     oc|opencode)   clean_opencode ;;
     ollama)        clean_ollama ;;
+    claude)        clean_claude ;;
+    hermes)        clean_hermes ;;
     skills)        clean_skills ;;
     *)
-      die "Unknown --clean target '$CLEAN_TARGET'. Valid: all, android-tools, python, node, oc, skills"
+      die "Unknown --clean target '$CLEAN_TARGET'. Valid: all, android-tools, python, uv, node, oc, ollama, claude, hermes, skills"
       ;;
   esac
   cat <<CLEANMSG
@@ -869,7 +1008,7 @@ main() {
   # Always (re)wire the shell environment on exit — even if an install step
   # fails — so the toolchain portions that DID succeed remain usable in new
   # shells (e.g. running --all where one component errors out).
-  trap 'write_bashrc; update_replit_bashrc' EXIT
+  add_exit_action 'write_bashrc; update_replit_bashrc'
 
   mkdir -p "$BIN" "$SHARE" "$SKILL_ROOT"
 
@@ -879,6 +1018,8 @@ main() {
   install_skills
   $INSTALL_OPENCODE && install_opencode
   $INSTALL_OLLAMA && install_ollama
+  $INSTALL_CLAUDE && install_claude
+  $INSTALL_HERMES && install_hermes
 
   if $DOCTOR; then
     doctor || true
@@ -902,10 +1043,12 @@ main() {
 
   Run directly, no sourcing needed:
       java --version · adb --version · python --version
-       node --version · opencode · ollama
+       node --version · opencode · ollama · claude · hermes
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SUMMARY
 }
 
-bash -n "$0"
+if ! bash -n "$0"; then
+  die "Script has syntax errors — refusing to run"
+fi
 main "$@"

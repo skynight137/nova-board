@@ -30,18 +30,9 @@ npm_config_registry= "https://registry.npmjs.org/"
 NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
 GOPROXY = "https://proxy.golang.org,direct"
 PIP_TRUSTED_HOST = "pypi.org"
-UV_PYTHON_PREFERENCE = "managed"
-UV_PYTHON_DOWNLOADS = "auto"
-UV_PROJECT_ENVIRONMENT = ".venv"
-GIT_CONFIG_GLOBAL="/home/runner/workspace/.git/config"
 REPLIT_BASHRC = "/home/runner/workspace/.bashrc"
-OLLAMA_MODELS = "/home/runner/workspace/.local/models"
-OLLAMA_KEEP_ALIVE = "-1"
-OPENCODE_CONFIG_DIR = "/home/runner/workspace/.opencode"
 
 [[ports]]
 localPort = 8080
 externalPort = 8080
 
-[[ports]]
-localPort = 11434
