@@ -4,21 +4,6 @@ A privacy-first Android keyboard (IME): clipboard history with pin/search, GIF s
 
 ## Run & Operate
 
-The toolchain is installed into the persistent workspace (`$WORKSPACE/.local/bin`
-for binaries, `$WORKSPACE/.local/share` for payload) and wired into the
-workspace `.bashrc`, which is loaded automatically via `REPLIT_BASHRC`. Open a new
-shell — `java`, `python`, `node`, `adb`, and `opencode` are then on PATH directly,
-no `source` step required. (`$HOME` is wiped on restart, so nothing lives there.)
-
-```bash
-bash scripts/setup.sh --android-tools          # Java 24 + Android SDK
-bash scripts/setup.sh --python                 # Python 3.14 (uv) managed venv
-bash scripts/setup.sh --node                   # managed Node.js
-bash scripts/setup.sh --oc                     # OpenCode via ECC (.config/opencode)
-bash scripts/setup.sh --skills <owner>/<repo>  # skills into .agents/skills/
-bash scripts/setup.sh                          # full provisioning (all of the above)
-```
-
 Verification commands:
 
 ```bash
@@ -52,18 +37,12 @@ Conventional Commits only (`feat:`, `fix:`, `chore:`, scoped like `fix(clipboard
 | `docs/releasing.md` | Release pipeline reference |
 | `.releaserc.cjs`, `package.json` | Semantic-release config and deps |
 | `.github/workflows/` | CI: PR build, release, CodeQL, Crowdin |
-| `scripts/setup.sh` | Toolchain/skills/OpenCode provisioning |
-| `scripts/rewrite-commit-messages.sh` | History message normalization |
-| `.replit` | Run-button entrypoints |
 
 ## Agents Vault
 
 Agent-owned knowledge base at `.agents/` (mostly git-local):
 
 - `.agents/memory/` — consolidated **codebase** knowledge by domain (`keyboard-input`, `ime-overlay-tools`, `clipboard-and-gif`, `theme-settings-ui`, `release-ci-security`, `data-contracts`); index in `MEMORY.md`.
-- `.agents/skills/<author>/<skill>/SKILL.md` — installed skills; catalog auto-generated via `node .agents/skills/generate-catalog.mjs > .agents/skills/README.md`.
-- `.agents/rules/` — full coding-rules pack (all languages kept as reference); apply `common/` always and `kotlin/` for `*.kt`/`*.kts` changes today, other language packs when the stack grows.
-- `.agents/plans/` — transient plans, deleted once executed.
 - Policy: memory holds codebase facts only; workflow/tooling rules live here in `AGENTS.md`.
 
 ## Architecture decisions
@@ -95,7 +74,7 @@ Clipboard history (pin, per-item overflow menu, web search, embedded search keyb
 - **SDK package IDs differ from labels** — e.g. platform installs as `platforms;android-37.0`, not `37`. Query `sdkmanager --list` before adding packages; keep install failures observable (no output-filtering pipelines that mask exit status).
 - **Release notes preset** — use the default `@semantic-release/release-notes-generator`; forcing the `conventionalcommits` preset silently drops Features/Bug Fixes groups with current dep versions. Verify grouped notes with a representative `feat:` commit when touching release tooling.
 - **History rewrites** — `git filter-branch HEAD` covers the root commit (`--root` is invalid); dry-run mapping first, clean worktree required, then `push --force-with-lease`. Scoped subjects (`type(scope):`) must match both preview and rewrite patterns.
-- **Workflow renames** — update `.replit` run-button targets, documented commands, and live callers in the same change as any bootstrap/workflow rename.
+- **Workflow renames** — update documented commands and live callers in the same change as any bootstrap/workflow rename.
 
 ## Pointers
 

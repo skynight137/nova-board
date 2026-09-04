@@ -154,7 +154,7 @@ The following project checks passed during the latest review:
 ```text
 source "$HOME/env.sh" && ./gradlew :android:testDebugUnitTest --stacktrace
 source "$HOME/env.sh" && ./gradlew :android:assembleDebug --stacktrace
-bash -n scripts/setup.sh scripts/rewrite-commit-messages.sh .github/release-tooling/*.sh
+bash -n .github/release-tooling/*.sh
 git diff --check
 ```
 

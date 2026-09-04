@@ -46,7 +46,6 @@ NovaBoard/
 ├── .github/
 ├── docs/
 ├── gradle/libs.versions.toml
-├── scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
 ├── package.json

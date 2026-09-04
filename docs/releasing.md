@@ -324,7 +324,7 @@ source "$HOME/env.sh"
   :"${ANDROID_MODULE:-android}":assembleDebug
 npm ci --include=dev
 node -e "const config = require('./.releaserc.cjs'); if (!Array.isArray(config.plugins)) process.exit(1); console.log('semantic-release config valid')"
-bash -n scripts/setup.sh .github/release-tooling/*.sh
+bash -n .github/release-tooling/*.sh
 bash .github/release-tooling/test-github-repository.sh
 bash .github/release-tooling/test-release-workflow.sh
 bash .github/release-tooling/test-release-artifacts.sh
