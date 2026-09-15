@@ -7,8 +7,10 @@ A privacy-first Android keyboard (IME): clipboard history with pin/search, GIF s
 Verification commands:
 
 ```bash
-./gradlew :android:testDebugUnitTest   # JVM unit tests
-./gradlew :android:assembleDebug       # debug build
+./gradlew --no-daemon :android:testDebugUnitTest   # JVM unit tests
+./gradlew --no-daemon :android:assembleDebug       # debug build
+# Always pass --no-daemon (8 GB RAM, no swap): the build JVM exits at end of
+# run, releasing memory instead of leaving a ~2 GB daemon resident.
 adb devices -l                     # required before any instrumentation test
 ```
 
