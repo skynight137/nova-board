@@ -86,4 +86,20 @@ class SuggestionEngineTest {
 
         assertTrue(suggestions.contains("novaboard"))
     }
+
+    @Test
+    fun expandedDictionaryCompletesCommonContentWords() {
+        val engine = SuggestionEngine()
+
+        assertTrue(engine.suggest("hosp", null).contains("hospital"))
+        assertTrue(engine.suggest("coff", null).contains("coffee"))
+        assertTrue(engine.suggest("ban", null).contains("banana"))
+    }
+
+    @Test
+    fun dictionaryIsSubstantiallyLargerThanTheOriginalSeed() {
+        val snapshot = SuggestionEngine().dictionarySnapshot()
+
+        assertTrue(snapshot.size >= 150)
+    }
 }
