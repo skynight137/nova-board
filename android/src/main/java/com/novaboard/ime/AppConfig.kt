@@ -24,6 +24,15 @@ object AppConfig {
     const val SUGGESTION_REFRESH_DELAY_MS = 50L
     // endregion
 
+    // region Word boundaries
+    /**
+     * Punctuation that ends the in-flight word: committing one promotes the tracked word so
+     * suggestions restart from a clean word. `.` is listed defensively — it is committed by the
+     * dedicated period key path, not this set.
+     */
+    val WORD_BOUNDARY_CHARS = setOf('.', '!', '?')
+    // endregion
+
     // region Gesture typing
     /** Minimum pointer travel (dp) before a letter-key press is treated as a gesture. */
     const val GESTURE_MIN_TRAVEL_DP = 20
@@ -65,12 +74,6 @@ object AppConfig {
     // endregion
 
     // region Deletion
-    /**
-     * Key-event burst size for quick delete in a Type-Null Editor where the text before the cursor
-     * cannot be observed.
-     */
-    const val KEY_EVENT_QUICK_DELETE_BURST = 10
-
     /** Bounded so an unobservable buffer cannot trigger an unbounded run of deletes. */
     const val BEFORE_CURSOR_LIMIT = 125
     // endregion

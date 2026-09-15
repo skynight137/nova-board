@@ -1120,6 +1120,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             typeNullEditorActive(),
             typing.currentWord.isNotEmpty(),
             ::sendKeyDeletes,
+            sendWordBackspace = { sendDownUpKeyEvents(KeyEvent.KEYCODE_W, KeyEvent.META_CTRL_ON) },
         )
     }
 
@@ -1252,29 +1253,39 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
         when (key.type) {
             KeyType.CHAR -> {
+                val isBoundary = outputChar.singleOrNull() in AppConfig.WORD_BOUNDARY_CHARS
+                if (isBoundary) {
+                    commitPendingWord()
+                }
                 ic.commitText(outputChar, 1)
-                typing.append(outputChar)
+                // A boundary char is a separator, not the start of the next word: commit it but
+                // leave it out of the tracked word, mirroring how PERIOD/COMMA never append.
+                if (!isBoundary) {
+                    typing.append(outputChar)
+                }
             }
             KeyType.SPACE -> {
                 ic.commitText(" ", 1)
-                if (typing.currentWord.isNotEmpty()) {
-                    learnWordIfAllowed(typing.currentWord.toString())
-                }
-                typing.consumeCurrentWord()
-                scheduleSuggestionsRefresh()
+                commitPendingWord()
             }
             KeyType.COMMA,
             KeyType.PERIOD -> {
-                val suffix = outputChar
-                ic.commitText(suffix, 1)
-                if (typing.currentWord.isNotEmpty()) {
-                    learnWordIfAllowed(typing.currentWord.toString())
-                }
-                typing.consumeCurrentWord()
+                ic.commitText(outputChar, 1)
+                commitPendingWord()
             }
             else -> Unit
         }
         scheduleSuggestionsRefresh()
+    }
+
+    /**
+     * Learns and promotes the in-flight word (if any) — shared by the space and punctuation paths.
+     */
+    private fun commitPendingWord() {
+        if (typing.currentWord.isNotEmpty()) {
+            learnWordIfAllowed(typing.currentWord.toString())
+            typing.consumeCurrentWord()
+        }
     }
 
     private fun refreshSuggestionsIfReady() {
@@ -1407,7 +1418,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val matched = matcher.match(trail).firstOrNull()?.word
         val word = matched ?: matcher.literalFallback(trail)
         if (word.isEmpty()) return false
-        val output = if (capitalize) word.replaceFirstChar { it.uppercaseChar() } else word
+        val output =
+            if (capitalize) {
+                word.replaceFirstChar { it.uppercaseChar() }
+            } else {
+                word
+            }
         val deleteCount = typing.currentWord.length
         if (deleteCount > 0) {
             ic.deleteSurroundingText(deleteCount, 0)

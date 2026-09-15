@@ -39,6 +39,20 @@ sealed interface QuickDeleteResult {
     data class Deleted(val utf16Units: Int) : QuickDeleteResult
 
     data class KeyBurst(val events: Int) : QuickDeleteResult
+
+    /**
+     * No word could be measured (unobservable buffer), so a single standard word-backspace chord
+     * (Ctrl+W) was sent — the word-rubout terminals and line editors understand natively. Only
+     * ever sent to type-null editors: browsers and normal apps bind Ctrl+W to close-tab.
+     */
+    data object WordBackspace : QuickDeleteResult
+
+    /**
+     * Nothing observable in a normal editor: the delete is a no-op. No key chord is sent,
+     * because browsers bind Ctrl+W to close-tab — ticking it on an empty webview field would
+     * close the user's tab on every repeat press.
+     */
+    data object Idle : QuickDeleteResult
 }
 
 /**
@@ -58,6 +72,7 @@ class DeletionController(
     private val typeNull: Boolean,
     private val ownsText: Boolean,
     private val sendKeyDeletes: (count: Int) -> Unit,
+    private val sendWordBackspace: () -> Unit = {},
 ) {
     fun backspace(): BackspaceResult {
         if (editor == null) return BackspaceResult.Idle
@@ -88,17 +103,18 @@ class DeletionController(
             // Terminals and webview inputs (Termux, many AI coding prompts) often withhold their
             // buffer from getTextBeforeCursor (returning null or an empty string).
             // getSurroundingText
-            // frequently still exposes it, so we fall back to that before resorting to a blind
-            // burst.
+            // frequently still exposes it, so we fall back to that before resorting to a word
+            // backspace.
             // When the buffer is observable we delete the precise word via DEL key events;
             // otherwise
-            // a bounded burst is the only channel those editors honor.
-            val events =
-                if (observable.isNullOrEmpty()) {
-                    AppConfig.KEY_EVENT_QUICK_DELETE_BURST
-                } else {
-                    quickDeleteCount(observable)
-                }
+            // we send the standard word-backspace chord (Ctrl+W) — terminals (bash/readline's
+            // unix-word-rubout) delete exactly one word, which stays controllable at the repeat
+            // cadence, while a blind DEL burst would remove an uncontrollable number of chars.
+            if (observable.isNullOrEmpty()) {
+                sendWordBackspace()
+                return QuickDeleteResult.WordBackspace
+            }
+            val events = quickDeleteCount(observable)
             sendKeyDeletes(events)
             return QuickDeleteResult.KeyBurst(events)
         }
@@ -132,8 +148,10 @@ class DeletionController(
             sendKeyDeletes(count)
             return QuickDeleteResult.KeyBurst(count)
         }
-        sendKeyDeletes(AppConfig.KEY_EVENT_QUICK_DELETE_BURST)
-        return QuickDeleteResult.KeyBurst(AppConfig.KEY_EVENT_QUICK_DELETE_BURST)
+        // Nothing observable in a normal editor: no-op. The word-backspace chord (Ctrl+W) is
+        // reserved for type-null editors because browsers and normal apps bind it to close-tab —
+        // sending it on an empty webview field would close the user's tab on every repeat tick.
+        return QuickDeleteResult.Idle
     }
 
     /**

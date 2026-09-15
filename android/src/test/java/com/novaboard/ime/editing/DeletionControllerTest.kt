@@ -1,6 +1,5 @@
 package com.novaboard.ime.editing
 
-import com.novaboard.ime.AppConfig
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -39,7 +38,8 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun normalEditorEmptyBufferFallsBackToBoundedBurst() {
+    fun normalEditorEmptyBufferNoOpsInsteadOfClosingTabs() {
+        var chordSent = 0
         val editor = FakeEditor("hi")
         val controller =
             DeletionController(
@@ -47,18 +47,17 @@ class DeletionControllerTest {
                 typeNull = false,
                 ownsText = true,
                 sendKeyDeletes = {},
+                sendWordBackspace = { chordSent++ },
             )
 
         controller.quickDelete()
         assertEquals("", editor.text)
-        // Buffer now genuinely empty: rather than silently stopping (which also fails for hosts
-        // that withhold their buffer), fall back to a bounded DEL burst (a harmless no-op here).
+        // Buffer now genuinely empty and nothing observable: browsers bind Ctrl+W to close-tab,
+        // so a normal editor must get a no-op — not the word-backspace chord and not a key
+        // burst — while holding the delete key on an empty webview field.
         val result = controller.quickDelete()
-        assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
-        assertEquals(
-            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
-            (result as QuickDeleteResult.KeyBurst).events,
-        )
+        assertEquals(QuickDeleteResult.Idle, result)
+        assertEquals(0, chordSent)
     }
 
     @Test
@@ -80,8 +79,9 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun editorHidingBufferFallsBackToBoundedKeyEventBurst() {
+    fun editorHidingBufferNoOpsForNormalEditors() {
         var sent = 0
+        var chordSent = 0
         val editor =
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = null
@@ -95,15 +95,15 @@ class DeletionControllerTest {
                 typeNull = false,
                 ownsText = false,
                 sendKeyDeletes = { count -> sent += count },
+                sendWordBackspace = { chordSent++ },
             )
 
         val result = controller.quickDelete()
-        assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
-        assertEquals(
-            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
-            (result as QuickDeleteResult.KeyBurst).events,
-        )
-        assertEquals(AppConfig.KEY_EVENT_QUICK_DELETE_BURST, sent)
+        // Browsers bind Ctrl+W to close-tab, so a normal editor with a hidden buffer must
+        // delete nothing rather than receive the word-backspace chord.
+        assertEquals(QuickDeleteResult.Idle, result)
+        assertEquals(0, chordSent)
+        assertEquals(0, sent)
     }
 
     @Test
@@ -133,8 +133,9 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun typeNullEditorWithEmptyBufferFallsBackToBoundedBurst() {
+    fun typeNullEditorWithEmptyBufferFallsBackToWordBackspace() {
         var sent = 0
+        var chordSent = 0
         // Terminals/webviews withhold their buffer: getTextBeforeCursor succeeds but returns "".
         val editor =
             object : DeletingEditor {
@@ -149,20 +150,21 @@ class DeletionControllerTest {
                 typeNull = true,
                 ownsText = false,
                 sendKeyDeletes = { count -> sent += count },
+                sendWordBackspace = { chordSent++ },
             )
 
         val result = controller.quickDelete()
-        assertEquals(QuickDeleteResult.KeyBurst::class, result::class)
-        assertEquals(
-            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
-            (result as QuickDeleteResult.KeyBurst).events,
-        )
-        assertEquals(AppConfig.KEY_EVENT_QUICK_DELETE_BURST, sent)
+        // The buffer is unobservable: the standard word-backspace chord (Ctrl+W) deletes exactly
+        // one word in terminals — controllable, unlike a blind DEL burst.
+        assertEquals(QuickDeleteResult.WordBackspace, result)
+        assertEquals(1, chordSent)
+        assertEquals(0, sent)
     }
 
     @Test
-    fun typeNullEditorWithNullBufferFallsBackToBoundedBurst() {
+    fun typeNullEditorWithNullBufferFallsBackToWordBackspace() {
         var sent = 0
+        var chordSent = 0
         val editor =
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = null
@@ -176,20 +178,20 @@ class DeletionControllerTest {
                 typeNull = true,
                 ownsText = false,
                 sendKeyDeletes = { count -> sent += count },
+                sendWordBackspace = { chordSent++ },
             )
 
         val result = controller.quickDelete()
-        assertEquals(
-            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
-            (result as QuickDeleteResult.KeyBurst).events,
-        )
-        assertEquals(AppConfig.KEY_EVENT_QUICK_DELETE_BURST, sent)
+        assertEquals(QuickDeleteResult.WordBackspace, result)
+        assertEquals(1, chordSent)
+        assertEquals(0, sent)
     }
 
     @Test
     fun nonTypeNullEditorHidingDirectBufferFallsBackToSurroundingText() {
         var sent = 0
-        // getTextBeforeCursor is withheld (webview), but getSurroundingText still exposes the text.
+        // getTextBeforeCursor is withheld (webview), but getSurroundingText still exposes the
+        // text: a precise DEL burst beats the word-backspace chord when the word is measurable.
         val editor =
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = ""
@@ -240,8 +242,9 @@ class DeletionControllerTest {
     }
 
     @Test
-    fun editorWithBothBuffersHiddenFallsBackToBoundedBurst() {
+    fun editorWithBothBuffersHiddenNoOpsForNormalEditors() {
         var sent = 0
+        var chordSent = 0
         val editor =
             object : DeletingEditor {
                 override fun textBeforeCursor(maxChars: Int): String? = ""
@@ -257,13 +260,12 @@ class DeletionControllerTest {
                 typeNull = false,
                 ownsText = false,
                 sendKeyDeletes = { count -> sent += count },
+                sendWordBackspace = { chordSent++ },
             )
 
         val result = controller.quickDelete()
-        assertEquals(
-            AppConfig.KEY_EVENT_QUICK_DELETE_BURST,
-            (result as QuickDeleteResult.KeyBurst).events,
-        )
-        assertEquals(AppConfig.KEY_EVENT_QUICK_DELETE_BURST, sent)
+        assertEquals(QuickDeleteResult.Idle, result)
+        assertEquals(0, chordSent)
+        assertEquals(0, sent)
     }
 }

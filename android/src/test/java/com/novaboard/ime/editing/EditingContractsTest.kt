@@ -7,24 +7,6 @@ import org.junit.Test
 
 class EditingContractsTest {
     @Test
-    fun previousWordDeletionIncludesWhitespaceAndWord() {
-        assertEquals(6, previousWordDeletionCount("hello "))
-        assertEquals(5, previousWordDeletionCount("hello world"))
-        assertEquals(5, previousWordDeletionCount("  hello"))
-        assertEquals(5, previousWordDeletionCount("hello   world"))
-        assertEquals(0, previousWordDeletionCount(""))
-    }
-
-    @Test
-    fun previousWordDeletionHandlesPunctuationAndUnicode() {
-        assertEquals(5, previousWordDeletionCount("hi!!!"))
-        assertEquals(6, previousWordDeletionCount("hello, world!"))
-        assertEquals("こんにちは".length, previousWordDeletionCount("こんにちは"))
-        assertEquals("😀".length, previousWordDeletionCount("😀"))
-        assertEquals("😀".length, previousWordDeletionCount("x 😀"))
-    }
-
-    @Test
     fun previousCodePointDeletionRemovesBothSurrogateUnitsForEmoji() {
         assertEquals(0, previousCodePointDeletionCount(""))
         assertEquals(1, previousCodePointDeletionCount("a"))
@@ -42,15 +24,31 @@ class EditingContractsTest {
     }
 
     @Test
-    fun quickDeleteCountSplitsOnPathSeparator() {
-        // URLs are removed segment by segment rather than all at once.
+    fun quickDeleteCountSplitsOnAnySymbol() {
+        // Words are split at every non-alphanumeric character, so URLs and punctuation are
+        // removed segment by segment rather than all at once.
         assertEquals(4, quickDeleteCount("https://some.com/path/path")) // last "path"
-        assertEquals(5, quickDeleteCount("https://some.com/path/")) // "path/" (trailing slash)
-        assertEquals(8, quickDeleteCount("https://some.com")) // "some.com"
+        assertEquals(3, quickDeleteCount("https://some.com")) // "com"
         assertEquals(8, quickDeleteCount("https://")) // "https://"
         assertEquals(1, quickDeleteCount("a/b")) // "b"
         assertEquals(2, quickDeleteCount("a/b/")) // "b/"
         assertEquals(1, quickDeleteCount("/b")) // "b"
+        assertEquals(3, quickDeleteCount("foo,bar")) // "bar"
+        assertEquals(4, quickDeleteCount("foo,")) // "foo,"
+        assertEquals(7, quickDeleteCount("hello. ")) // "hello. "
+        assertEquals(1, quickDeleteCount("192.168.1.1")) // "1"
+        assertEquals(2, quickDeleteCount("192.168.1.")) // "1."
+    }
+
+    @Test
+    fun quickDeleteCountKeepsApostrophesInsideWords() {
+        // The apostrophe is word-internal (standard-editor behavior): contractions delete as one
+        // word; a lone apostrophe run is still removed with the preceding word.
+        assertEquals(5, quickDeleteCount("don't")) // "don't"
+        assertEquals(5, quickDeleteCount("it's ")) // "it's "
+        assertEquals(6, quickDeleteCount("don't ")) // "don't "
+        assertEquals(1, quickDeleteCount("'")) // "'"
+        assertEquals(2, quickDeleteCount("a'")) // "a'"
     }
 
     @Test
@@ -58,6 +56,11 @@ class EditingContractsTest {
         assertEquals(1, quickDeleteUnits(QuickDeleteResult.Deleted(5)))
         assertEquals(0, quickDeleteUnits(QuickDeleteResult.KeyBurst(0)))
         assertEquals(10, quickDeleteUnits(QuickDeleteResult.KeyBurst(10)))
+        // A word-backspace chord is one atomic editor command: one instant event for cadence.
+        assertEquals(1, quickDeleteUnits(QuickDeleteResult.WordBackspace))
+        // A no-op (empty normal-editor field) removes nothing: zero events keeps the hold-repeat
+        // from ticking forever on an empty field.
+        assertEquals(0, quickDeleteUnits(QuickDeleteResult.Idle))
     }
 
     @Test
