@@ -46,14 +46,14 @@ class HotkeyControllerTest {
         editor: FakeEditor,
         sentKeys: MutableList<Pair<Int, Int>>,
         resolve: (Char) -> Int = { KeyEvent.KEYCODE_V },
-        isTypeNull: Boolean = false,
+        isTerminal: Boolean = false,
     ) =
         HotkeyController(
             getInputConnection = { editor.connection },
             sendKeyViaIme = { sentKeys.add(it to 0) },
             sendKeyWithMetaViaIme = { keyCode, metaState -> sentKeys.add(keyCode to metaState) },
             resolveKeyCode = resolve,
-            isTypeNullEditor = { isTypeNull },
+            isTerminalEditor = { isTerminal },
         )
 
     @Test
@@ -91,9 +91,9 @@ class HotkeyControllerTest {
 
     @Test
     fun terminalSkipsClipboardShortcutAndSendsControlCharacter() {
-        // Type-null editors (terminals) must receive real control characters: Ctrl+C is the
-        // interrupt (^C), not a copy shortcut, so no context-menu action may be attempted even
-        // when the editor would otherwise claim to handle copy.
+        // Terminals (auto-detected type-null editors) must receive real control characters:
+        // Ctrl+C is the interrupt (^C), not a copy shortcut, so no context-menu action may be
+        // attempted even when the editor would otherwise claim to handle copy.
         val editor = FakeEditor(handledActions = setOf(android.R.id.copy))
         val sent = mutableListOf<Pair<Int, Int>>()
         val controller =
@@ -101,7 +101,7 @@ class HotkeyControllerTest {
                 editor,
                 sent,
                 resolve = { KeyEvent.KEYCODE_C },
-                isTypeNull = true,
+                isTerminal = true,
             )
         controller.setCtrlArmed(true)
 

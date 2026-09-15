@@ -59,6 +59,11 @@ sealed interface QuickDeleteResult {
  * Routes Deletion Paths either through InputConnection text mutation or, when we cannot prove we
  * own the text before the cursor, as raw KEYCODE_DEL key events.
  *
+ * [typeNull] gates the Ctrl+W fallback and stays strictly type-null (never the manual Terminal
+ * mode preference): browsers bind Ctrl+W to close-tab, so a web terminal wrongly classified as
+ * a terminal would close the user's tab on every quick-delete press. Terminal mode therefore
+ * only widens the Ctrl+letter chord path, where the worst case is a harmless unhandled chord.
+ *
  * The IME cannot tell whose text sits before the cursor, so it must not assume a surrounding-text
  * delete will be honored for committed text. The only channel every host editor honors for
  * foreign/foreign-origin text (pasted, pre-filled, typed by another keyboard, shell history recall)
