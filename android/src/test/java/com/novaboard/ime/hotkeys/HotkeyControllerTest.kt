@@ -46,12 +46,14 @@ class HotkeyControllerTest {
         editor: FakeEditor,
         sentKeys: MutableList<Pair<Int, Int>>,
         resolve: (Char) -> Int = { KeyEvent.KEYCODE_V },
+        isTypeNull: Boolean = false,
     ) =
         HotkeyController(
             getInputConnection = { editor.connection },
             sendKeyViaIme = { sentKeys.add(it to 0) },
             sendKeyWithMetaViaIme = { keyCode, metaState -> sentKeys.add(keyCode to metaState) },
             resolveKeyCode = resolve,
+            isTypeNullEditor = { isTypeNull },
         )
 
     @Test
@@ -84,6 +86,29 @@ class HotkeyControllerTest {
         assertEquals(listOf(android.R.id.paste), editor.contextActions)
         assertTrue(sent.isEmpty())
         assertTrue(editor.committed.isEmpty())
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun terminalSkipsClipboardShortcutAndSendsControlCharacter() {
+        // Type-null editors (terminals) must receive real control characters: Ctrl+C is the
+        // interrupt (^C), not a copy shortcut, so no context-menu action may be attempted even
+        // when the editor would otherwise claim to handle copy.
+        val editor = FakeEditor(handledActions = setOf(android.R.id.copy))
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller =
+            controller(
+                editor,
+                sent,
+                resolve = { KeyEvent.KEYCODE_C },
+                isTypeNull = true,
+            )
+        controller.setCtrlArmed(true)
+
+        controller.sendCharWithModifiers('c')
+
+        assertTrue(editor.contextActions.isEmpty())
+        assertEquals(listOf(KeyEvent.KEYCODE_C to KeyEvent.META_CTRL_ON), sent)
         assertFalse(controller.isCtrlArmed())
     }
 

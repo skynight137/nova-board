@@ -45,6 +45,7 @@ class HotkeyController(
     private val resolveKeyCode: (Char) -> Int = {
         KeyEvent.keyCodeFromString("KEYCODE_${it.uppercaseChar()}")
     },
+    private val isTypeNullEditor: () -> Boolean = { false },
 ) {
 
     private var ctrlArmed = false
@@ -468,10 +469,12 @@ class HotkeyController(
     fun sendCharWithModifiers(char: Char) {
         val normalized = char.lowercaseChar()
         val ic = getInputConnection()
-        if (ctrlArmed && ic != null) {
+        if (ctrlArmed && ic != null && !isTypeNullEditor()) {
             // Context-menu actions (cut/copy/select-all/paste) are Ctrl-only; an armed SHIFT is
             // intentionally not forwarded to performContextMenuAction and simply stays armed
-            // (SHIFT is sticky) for the next key.
+            // (SHIFT is sticky) for the next key. Terminals (type-null editors) skip these
+            // shortcuts so Ctrl+C/V/A/X stay real control characters (^C interrupts, ^A is
+            // beginning-of-line, etc.) instead of being swallowed as clipboard actions.
             val handled =
                 when (normalized) {
                     'a' -> ic.performContextMenuAction(android.R.id.selectAll)

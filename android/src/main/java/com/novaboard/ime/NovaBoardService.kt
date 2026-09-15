@@ -104,6 +104,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             sendKeyWithMetaViaIme = { keyCode, metaState ->
                 sendDownUpKeyEvents(keyCode, metaState)
             },
+            isTypeNullEditor = { typeNullEditorActive() },
         )
     private var clipboardPanel: ClipboardPanel? = null
     private var emojiPanel: EmojiPanel? = null
