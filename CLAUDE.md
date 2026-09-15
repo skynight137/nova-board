@@ -14,6 +14,13 @@ Verification commands:
 adb devices -l                     # required before any instrumentation test
 ```
 
+**No emulator and no attached device in this environment.** `adb devices -l` lists nothing, so
+instrumentation tests, `connectedAndroidTest`, and any `adb install`/`adb shell` step cannot run
+here. There is no way to verify runtime/on-screen behaviour locally: the author-side terminal is
+the only way to reach those. Verify by static means instead — JVM unit tests, `assembleDebug`, and
+inspecting the packaged APK (`aapt2 dump badging|resources|xmltree`) to prove a resource, layout
+node, or label actually shipped. Do not claim UI works from a build succeeding.
+
 ### Pre-commit gates (always, in order)
 
 1. **Compile** — scope-matched Gradle check (`compileDebugKotlin` / `testDebugUnitTest` / `assembleDebug`) when Kotlin/resources/build inputs changed.
