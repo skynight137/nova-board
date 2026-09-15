@@ -104,7 +104,7 @@
     <string name="lock_combo">Lock combo key</string>
     <string name="lock_combo_summary">Show the LOCK button to record and replay key combinations</string>
     <string name="hotkey_order">Hotkey order</string>
-    <string name="hotkey_visibility_hint">Long-press a hotkey on the keyboard and drag it to reorder. This page only shows or hides keys.</string>
+    <string name="hotkey_visibility_hint">Drag a key in the row below to reorder it. Tick a key to show it, untick to hide it. Long-press and drag works on the keyboard too.</string>
     <string name="macro_saved">Macro saved</string>
     <string name="macro_deleted">Macro deleted</string>
     <string name="image_clipboard_history">Save image clipboard history</string>

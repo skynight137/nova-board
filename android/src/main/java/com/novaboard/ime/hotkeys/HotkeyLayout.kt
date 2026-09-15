@@ -58,8 +58,9 @@ object HotkeyLayoutStore {
     /**
      * Returns the shown hotkeys in display order. [raw] is a comma-separated token list of the
      * *shown* hotkeys; hidden ones are simply absent. An empty/corrupt value returns the
-     * fresh-install set ([StandardHotkey.DEFAULT_SHOWN]), which omits the opt-in terminal control
-     * keys.
+     * fresh-install set ([StandardHotkey.DEFAULT_SHOWN]), which includes the one-tap control keys.
+     * A stored value is returned verbatim, so hotkeys added by a later version stay hidden until
+     * the user ticks them on the Hotkey order page.
      */
     fun parseOrder(raw: String?): List<StandardHotkey> {
         if (raw.isNullOrBlank()) return StandardHotkey.DEFAULT_SHOWN

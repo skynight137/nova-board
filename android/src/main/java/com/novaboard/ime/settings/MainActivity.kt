@@ -19,6 +19,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -235,6 +236,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnEnable, R.drawable.ic_keyboard)
         setSettingsRowIcon(R.id.btnSwitch, R.drawable.ic_keyboard)
         setSettingsRowIcon(R.id.btnLayoutSettings, R.drawable.ic_keyboard)
+        setSettingsRowIcon(R.id.btnHotkeyOrder, R.drawable.ic_hotkeys)
         setSettingsRowIcon(R.id.btnTypingSettings, R.drawable.ic_typing)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
@@ -468,8 +470,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Hide/show each standard hotkey. Reordering happens directly on the keyboard's hotkey row by
-     * long-pressing a key and dragging it; this page only controls visibility.
+     * Hide/show each standard hotkey, and reorder them by dragging. The draggable row at the top is
+     * the live keyboard hotkey row rendered by the same [HotkeyController] the keyboard uses, so
+     * the visuals, drag semantics, and persisted order are identical to long-pressing a key on the
+     * keyboard itself. Checkboxes below only control visibility.
      */
     private fun showHotkeyOrderPage() {
         val scroll =
@@ -489,6 +493,53 @@ class MainActivity : AppCompatActivity() {
                 setPadding(0, 0, 0, dp(12))
             }
         )
+
+        // Live, drag-reorderable copy of the keyboard's hotkey row. Display-only controller (no
+        // input connection), so a stray tap in settings can never reach the editor.
+        val row =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(4), 0, dp(4), 0)
+            }
+        val rowScroller =
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(
+                    row,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                    ),
+                )
+            }
+        val controller =
+            HotkeyController(
+                getInputConnection = { null },
+                sendKeyViaIme = {},
+                sendKeyWithMetaViaIme = { _, _ -> },
+            )
+        fun rebuildRow() {
+            controller.build(
+                this,
+                row,
+                order = HotkeyLayoutStore.getOrder(this),
+                onAction = {},
+                includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
+                draggable = true,
+                onStandardOrderChanged = { newOrder ->
+                    HotkeyLayoutStore.setOrder(this, newOrder)
+                },
+            )
+        }
+        rebuildRow()
+        content.addView(
+            rowScroller,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(52),
+            ),
+        )
+
         for (hk in StandardHotkey.DEFAULT_ORDER) {
             content.addView(
                 CheckBox(this).apply {
@@ -503,6 +554,8 @@ class MainActivity : AppCompatActivity() {
                             order.remove(hk)
                         }
                         HotkeyLayoutStore.setOrder(this@MainActivity, order)
+                        // Keep the draggable row in step with the visibility change.
+                        rebuildRow()
                     }
                 }
             )
