@@ -164,6 +164,17 @@ class PanelSearchKeyboard(
             }
             HotkeyAction.PGUP -> searchField.setSelection(0)
             HotkeyAction.PGDN -> searchField.setSelection(searchField.text?.length ?: 0)
+            else -> {
+                // One-tap control key inside a panel search field: there is no terminal here, so
+                // the
+                // Ctrl chord means the field's own clipboard action (^C copy, ^A select all, ...).
+                // Unmapped ones (^Z suspend, ^V paste-as-control) have no field equivalent.
+                action.controlChar
+                    ?.let { resolveCtrlShortcut(it) }
+                    ?.let {
+                        searchField.onTextContextMenuItem(it)
+                    }
+            }
         }
     }
 

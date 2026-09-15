@@ -14,8 +14,11 @@ import com.novaboard.ime.R
 /**
  * A hotkey row action dispatched to whatever surface owns the row. The main keyboard sends these
  * through the input connection; panel search keyboards apply them to the local search field.
+ *
+ * [controlChar] is set for the one-tap control-character keys (^C/^Z/^A/^X/^V): they always send a
+ * raw Ctrl chord and are the tap-once equivalent of arming CTRL in Terminal mode.
  */
-enum class HotkeyAction {
+enum class HotkeyAction(val controlChar: Char? = null) {
     ESC,
     TAB,
     DEL,
@@ -24,6 +27,11 @@ enum class HotkeyAction {
     F5,
     PGUP,
     PGDN,
+    CTRL_C('c'),
+    CTRL_Z('z'),
+    CTRL_A('a'),
+    CTRL_X('x'),
+    CTRL_V('v'),
 }
 
 /**
@@ -211,22 +219,9 @@ class HotkeyController(
         row.removeAllViews()
         builtOrder = order
         for (hk in order) {
-            when (hk) {
-                StandardHotkey.ESC ->
-                    addDraggableKey(
-                        row,
-                        hotkeyButton(context, "ESC") { onAction(HotkeyAction.ESC) },
-                        hk,
-                        draggable,
-                    )
-                StandardHotkey.TAB ->
-                    addDraggableKey(
-                        row,
-                        hotkeyButton(context, "TAB") { onAction(HotkeyAction.TAB) },
-                        hk,
-                        draggable,
-                    )
-                StandardHotkey.CTRL -> {
+            val action = hk.action
+            when {
+                hk == StandardHotkey.CTRL -> {
                     val ctrl =
                         toggleButton(context, "CTRL", { ctrlArmed }, { recording }) {
                             setCtrlArmed(!ctrlArmed)
@@ -234,7 +229,7 @@ class HotkeyController(
                     ctrlView = ctrl
                     addDraggableKey(row, ctrl, hk, draggable)
                 }
-                StandardHotkey.ALT -> {
+                hk == StandardHotkey.ALT -> {
                     val alt =
                         toggleButton(context, "ALT", { altArmed }, { recording }) {
                             setAltArmed(!altArmed)
@@ -242,7 +237,7 @@ class HotkeyController(
                     altView = alt
                     addDraggableKey(row, alt, hk, draggable)
                 }
-                StandardHotkey.SHIFT -> {
+                hk == StandardHotkey.SHIFT -> {
                     val shift =
                         toggleButton(context, "SHIFT", { shiftArmed }, { recording }) {
                             setShiftArmed(!shiftArmed)
@@ -250,45 +245,10 @@ class HotkeyController(
                     shiftView = shift
                     addDraggableKey(row, shift, hk, draggable)
                 }
-                StandardHotkey.DEL ->
+                action != null ->
                     addDraggableKey(
                         row,
-                        hotkeyButton(context, "DEL") { onAction(HotkeyAction.DEL) },
-                        hk,
-                        draggable,
-                    )
-                StandardHotkey.HOME ->
-                    addDraggableKey(
-                        row,
-                        hotkeyButton(context, "HOME") { onAction(HotkeyAction.HOME) },
-                        hk,
-                        draggable,
-                    )
-                StandardHotkey.END ->
-                    addDraggableKey(
-                        row,
-                        hotkeyButton(context, "END") { onAction(HotkeyAction.END) },
-                        hk,
-                        draggable,
-                    )
-                StandardHotkey.F5 ->
-                    addDraggableKey(
-                        row,
-                        hotkeyButton(context, "F5") { onAction(HotkeyAction.F5) },
-                        hk,
-                        draggable,
-                    )
-                StandardHotkey.PGUP ->
-                    addDraggableKey(
-                        row,
-                        hotkeyButton(context, "PGUP") { onAction(HotkeyAction.PGUP) },
-                        hk,
-                        draggable,
-                    )
-                StandardHotkey.PGDN ->
-                    addDraggableKey(
-                        row,
-                        hotkeyButton(context, "PGDN") { onAction(HotkeyAction.PGDN) },
+                        hotkeyButton(context, hk.label) { onAction(action) },
                         hk,
                         draggable,
                     )
@@ -450,6 +410,17 @@ class HotkeyController(
     }
 
     fun dispatch(action: HotkeyAction) {
+        val control = action.controlChar
+        if (control != null) {
+            // One-tap control key (^C/^Z/^A/^X/^V). Sends a raw Ctrl chord unconditionally — this
+            // is
+            // what makes them work in every terminal: no reliance on type-null auto-detection and
+            // no
+            // need to arm CTRL in Terminal mode. Goes through the IME-flagged channel because
+            // terminal emulators (Termux) ignore unflagged IME-sent keys.
+            sendControlChord(control)
+            return
+        }
         when (action) {
             HotkeyAction.ESC -> sendKeyWithMeta(KeyEvent.KEYCODE_ESCAPE)
             HotkeyAction.TAB -> sendTab()
@@ -459,7 +430,19 @@ class HotkeyController(
             HotkeyAction.F5 -> sendKeyWithMeta(KeyEvent.KEYCODE_F5)
             HotkeyAction.PGUP -> sendNavKey(KeyEvent.KEYCODE_PAGE_UP)
             HotkeyAction.PGDN -> sendNavKey(KeyEvent.KEYCODE_PAGE_DOWN)
+            else -> Unit
         }
+    }
+
+    /**
+     * Sends [char] as a Ctrl chord without consulting editor capabilities — the caller has asked
+     * for a literal control character (^C is SIGINT, ^Z suspends, ^A is line-start, ^X/^V are the
+     * shell's readline cut/paste) rather than the clipboard action a Ctrl+letter normally means.
+     */
+    fun sendControlChord(char: Char) {
+        val keyCode = resolveKeyCode(char)
+        if (keyCode == KeyEvent.KEYCODE_UNKNOWN) return
+        sendKeyWithMetaViaIme(keyCode, KeyEvent.META_CTRL_ON)
     }
 
     /**

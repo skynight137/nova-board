@@ -113,6 +113,52 @@ class HotkeyControllerTest {
     }
 
     @Test
+    fun oneTapControlKeySendsRawChordEvenWhenEditorHandlesCopy() {
+        // The whole point of the ^C button: one tap, no CTRL arming, and a real control character
+        // even in an editor that would happily claim Ctrl+C as "copy" (a browser, a web terminal
+        // that reports a normal input type). If this ever routes through performContextMenuAction,
+        // ^C stops interrupting.
+        val editor = FakeEditor(handledActions = setOf(android.R.id.copy))
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller =
+            controller(editor, sent, resolve = { KeyEvent.KEYCODE_C }, isTerminal = false)
+
+        controller.dispatch(HotkeyAction.CTRL_C)
+
+        assertTrue(editor.contextActions.isEmpty())
+        assertEquals(listOf(KeyEvent.KEYCODE_C to KeyEvent.META_CTRL_ON), sent)
+    }
+
+    @Test
+    fun oneTapControlKeyDoesNotDisturbArmedModifiers() {
+        // Tapping ^C is self-contained: it must not silently consume an armed CTRL the user set up
+        // for a different chord.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent, resolve = { KeyEvent.KEYCODE_C })
+        controller.setCtrlArmed(true)
+
+        controller.dispatch(HotkeyAction.CTRL_C)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_C to KeyEvent.META_CTRL_ON), sent)
+        assertTrue(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun unmappableControlKeySendsNothing() {
+        // A device whose key-character map has no letter must not emit a bogus KEYCODE_UNKNOWN
+        // chord.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent, resolve = { KeyEvent.KEYCODE_UNKNOWN })
+
+        controller.dispatch(HotkeyAction.CTRL_Z)
+
+        assertTrue(sent.isEmpty())
+        assertTrue(editor.committed.isEmpty())
+    }
+
+    @Test
     fun altChordCarriesAltMeta() {
         val editor = FakeEditor()
         val sent = mutableListOf<Pair<Int, Int>>()

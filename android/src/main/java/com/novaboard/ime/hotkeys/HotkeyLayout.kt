@@ -13,22 +13,39 @@ enum class StandardHotkey(
     val token: String,
     val label: String,
     val isModifier: Boolean,
+    /** One-tap control-character action, or null for keys whose behaviour is fixed by the row. */
+    val action: HotkeyAction? = null,
 ) {
-    ESC("esc", "ESC", false),
-    TAB("tab", "TAB", false),
+    ESC("esc", "ESC", false, HotkeyAction.ESC),
+    TAB("tab", "TAB", false, HotkeyAction.TAB),
     CTRL("ctrl", "CTRL", true),
     ALT("alt", "ALT", true),
     SHIFT("shift", "SHIFT", true),
-    DEL("del", "DEL", false),
-    HOME("home", "HOME", false),
-    END("end", "END", false),
-    F5("f5", "F5", false),
-    PGUP("pgup", "PGUP", false),
-    PGDN("pgdn", "PGDN", false);
+    DEL("del", "DEL", false, HotkeyAction.DEL),
+    HOME("home", "HOME", false, HotkeyAction.HOME),
+    END("end", "END", false, HotkeyAction.END),
+    F5("f5", "F5", false, HotkeyAction.F5),
+    PGUP("pgup", "PGUP", false, HotkeyAction.PGUP),
+    PGDN("pgdn", "PGDN", false, HotkeyAction.PGDN),
+    CTRL_C("ctrl_c", "^C", false, HotkeyAction.CTRL_C),
+    CTRL_Z("ctrl_z", "^Z", false, HotkeyAction.CTRL_Z),
+    CTRL_A("ctrl_a", "^A", false, HotkeyAction.CTRL_A),
+    CTRL_X("ctrl_x", "^X", false, HotkeyAction.CTRL_X),
+    CTRL_V("ctrl_v", "^V", false, HotkeyAction.CTRL_V);
 
     companion object {
-        /** Master list and the default display order. */
+        /**
+         * Master list and the default display order. The ^C/^Z/^A/^X/^V keys are deliberately last:
+         * they are opt-in (see [DEFAULT_SHOWN]), so a fresh install's row keeps its current length.
+         */
         val DEFAULT_ORDER: List<StandardHotkey> = entries.toList()
+
+        /**
+         * Keys shown on a fresh install. The one-tap control keys are excluded because they are
+         * only useful in terminals; they crowd the row for everyone else until enabled in Hotkey
+         * Order.
+         */
+        val DEFAULT_SHOWN: List<StandardHotkey> = entries.filterNot { it.token.startsWith("ctrl_") }
 
         fun fromToken(token: String): StandardHotkey? = entries.firstOrNull { it.token == token }
     }
@@ -38,11 +55,12 @@ enum class StandardHotkey(
 object HotkeyLayoutStore {
     /**
      * Returns the shown hotkeys in display order. [raw] is a comma-separated token list of the
-     * *shown* hotkeys; hidden ones are simply absent. An empty/corrupt value returns every standard
-     * hotkey (all shown), mirroring a fresh install.
+     * *shown* hotkeys; hidden ones are simply absent. An empty/corrupt value returns the
+     * fresh-install set ([StandardHotkey.DEFAULT_SHOWN]), which omits the opt-in terminal control
+     * keys.
      */
     fun parseOrder(raw: String?): List<StandardHotkey> {
-        if (raw.isNullOrBlank()) return StandardHotkey.DEFAULT_ORDER
+        if (raw.isNullOrBlank()) return StandardHotkey.DEFAULT_SHOWN
         val tokens = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         return tokens.mapNotNull { StandardHotkey.fromToken(it) }
     }

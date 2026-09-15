@@ -377,6 +377,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun describeMacroStep(step: MacroStep): String {
+        // A one-tap control key is inherently Ctrl, and its meta is irrelevant to replay, so show
+        // it
+        // as the single "^c" glyph rather than "Ctrl+Ctr_c".
+        step.action.controlChar?.let {
+            return "^${it.uppercaseChar()}"
+        }
         val prefix = buildString {
             if (step.meta and KeyEvent.META_CTRL_ON != 0) append("Ctrl+")
             if (step.meta and KeyEvent.META_ALT_ON != 0) append("Alt+")

@@ -12,10 +12,40 @@ class HotkeyLayoutStoreTest {
     }
 
     @Test
-    fun blankPrefReturnsDefaultOrder() {
-        assertEquals(StandardHotkey.DEFAULT_ORDER, HotkeyLayoutStore.parseOrder(null))
-        assertEquals(StandardHotkey.DEFAULT_ORDER, HotkeyLayoutStore.parseOrder("   "))
+    fun blankPrefReturnsFreshInstallSet() {
+        // A fresh install shows the default set, which excludes the opt-in terminal control keys.
+        assertEquals(StandardHotkey.DEFAULT_SHOWN, HotkeyLayoutStore.parseOrder(null))
+        assertEquals(StandardHotkey.DEFAULT_SHOWN, HotkeyLayoutStore.parseOrder("   "))
+        assertFalse(StandardHotkey.DEFAULT_SHOWN.contains(StandardHotkey.CTRL_C))
     }
+
+    @Test
+    fun defaultOrderListsControlKeysAfterTheClassicOnes() {
+        // Order matters: DEFAULT_ORDER drives the Hotkey Order page, so the opt-in ^C/^Z/... keys
+        // sort
+        // after everything a user already knows.
+        assertEquals(StandardHotkey.DEFAULT_ORDER, StandardHotkey.DEFAULT_SHOWN + controlKeys())
+        assertTrue(StandardHotkey.DEFAULT_ORDER.containsAll(StandardHotkey.entries))
+    }
+
+    @Test
+    fun controlKeysRoundTripThroughStorage() {
+        val order = StandardHotkey.DEFAULT_SHOWN + StandardHotkey.CTRL_C + StandardHotkey.CTRL_Z
+        assertEquals(order, HotkeyLayoutStore.parseOrder(HotkeyLayoutStore.serializeOrder(order)))
+    }
+
+    @Test
+    fun controlKeysMapToTheirLetters() {
+        assertEquals('c', HotkeyAction.CTRL_C.controlChar)
+        assertEquals('z', HotkeyAction.CTRL_Z.controlChar)
+        assertEquals('a', HotkeyAction.CTRL_A.controlChar)
+        assertEquals('x', HotkeyAction.CTRL_X.controlChar)
+        assertEquals('v', HotkeyAction.CTRL_V.controlChar)
+        // Classic keys carry no control char, so they keep their existing dispatch behaviour.
+        assertEquals(null, HotkeyAction.ESC.controlChar)
+    }
+
+    private fun controlKeys() = StandardHotkey.entries.filter { it.token.startsWith("ctrl_") }
 
     @Test
     fun parsesShownTokensInOrderAndOmitsHidden() {
