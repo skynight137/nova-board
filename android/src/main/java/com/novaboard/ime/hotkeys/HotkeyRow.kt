@@ -16,7 +16,7 @@ import com.novaboard.ime.R
  * through the input connection; panel search keyboards apply them to the local search field.
  *
  * [controlChar] is set for the one-tap control-character keys (^C/^Z/^A/^X/^V): they always send a
- * raw Ctrl chord and are the tap-once equivalent of arming CTRL in Terminal mode.
+ * raw Ctrl chord, unconditionally, with no modifier arming required.
  */
 enum class HotkeyAction(val controlChar: Char? = null) {
     ESC,
@@ -413,11 +413,9 @@ class HotkeyController(
         val control = action.controlChar
         if (control != null) {
             // One-tap control key (^C/^Z/^A/^X/^V). Sends a raw Ctrl chord unconditionally — this
-            // is
-            // what makes them work in every terminal: no reliance on type-null auto-detection and
-            // no
-            // need to arm CTRL in Terminal mode. Goes through the IME-flagged channel because
-            // terminal emulators (Termux) ignore unflagged IME-sent keys.
+            // is what makes them work in every terminal: no reliance on type-null auto-detection
+            // and no modifier arming. Goes through the IME-flagged channel because terminal
+            // emulators (Termux) ignore unflagged IME-sent keys.
             sendControlChord(control)
             return
         }
@@ -455,10 +453,10 @@ class HotkeyController(
         if (ctrlArmed && ic != null && !isTerminalEditor()) {
             // Context-menu actions (cut/copy/select-all/paste) are Ctrl-only; an armed SHIFT is
             // intentionally not forwarded to performContextMenuAction and simply stays armed
-            // (SHIFT is sticky) for the next key. Terminals (auto-detected type-null editors or
-            // forced Terminal mode) skip these shortcuts so Ctrl+C/V/A/X stay real control
-            // characters (^C interrupts, ^A is beginning-of-line, etc.) instead of being
-            // swallowed as clipboard actions.
+            // (SHIFT is sticky) for the next key. Auto-detected terminal editors skip these
+            // shortcuts so Ctrl+C/V/A/X stay real control characters (^C interrupts, ^A is
+            // beginning-of-line, etc.) instead of being swallowed as clipboard actions. A web
+            // terminal that hides its nature is covered by the one-tap ^C/^A/^X/^V keys instead.
             val handled =
                 when (normalized) {
                     'a' -> ic.performContextMenuAction(android.R.id.selectAll)

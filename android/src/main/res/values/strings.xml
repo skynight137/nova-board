@@ -111,8 +111,6 @@
     <string name="cursor_control">Cursor control</string>
     <string name="quick_delete">Quick delete</string>
     <string name="gesture_typing">Gesture typing</string>
-    <string name="terminal_mode">Terminal mode</string>
-    <string name="terminal_mode_summary">Send real Ctrl+C/V/A/X control characters (Ctrl+C interrupts, Ctrl+A goes to line start) instead of clipboard shortcuts. Use for terminals that hide their nature, such as web terminals</string>
     <string name="clear_typing_data">Clear typing data</string>
     <string name="typing_data_cleared">Typing data cleared</string>
     <string name="dedicated_emoji_key">Emoji button</string>

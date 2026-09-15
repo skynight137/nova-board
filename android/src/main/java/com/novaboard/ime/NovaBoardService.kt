@@ -104,7 +104,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             sendKeyWithMetaViaIme = { keyCode, metaState ->
                 sendDownUpKeyEvents(keyCode, metaState)
             },
-            isTerminalEditor = { typeNullEditorActive() || terminalModeEnabled() },
+            isTerminalEditor = { typeNullEditorActive() },
         )
     private var clipboardPanel: ClipboardPanel? = null
     private var emojiPanel: EmojiPanel? = null
@@ -1045,10 +1045,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun typeNullEditorActive(): Boolean =
         currentInputEditorInfo?.let { isTypeNullEditorInputType(it.inputType) } == true
-
-    /** Manual Terminal-mode override for terminals (e.g. web terminals) that hide their nature. */
-    private fun terminalModeEnabled(): Boolean =
-        KeyboardPreferences.getBoolean(this, AppConfig.TERMINAL_MODE)
 
     /**
      * [sendDownUpKeyEvents] variant carrying a modifier metaState for Ctrl/Alt chords. Uses the

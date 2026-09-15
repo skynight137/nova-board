@@ -36,16 +36,18 @@ enum class StandardHotkey(
     companion object {
         /**
          * Master list and the default display order. The ^C/^Z/^A/^X/^V keys are deliberately last:
-         * they are opt-in (see [DEFAULT_SHOWN]), so a fresh install's row keeps its current length.
+         * they matter to terminal users, everyone else reaches them without scrolling past the
+         * familiar keys, and any user can drag them forward in the Hotkey Order page.
          */
         val DEFAULT_ORDER: List<StandardHotkey> = entries.toList()
 
         /**
-         * Keys shown on a fresh install. The one-tap control keys are excluded because they are
-         * only useful in terminals; they crowd the row for everyone else until enabled in Hotkey
-         * Order.
+         * The fresh-install row shows every standard hotkey, including the one-tap control keys:
+         * they are the replacement for the removed Terminal-mode setting, so a user who needs ^C in
+         * a web terminal must not have to discover a preference before it works. The row scrolls
+         * horizontally, so the extra keys cost no layout height.
          */
-        val DEFAULT_SHOWN: List<StandardHotkey> = entries.filterNot { it.token.startsWith("ctrl_") }
+        val DEFAULT_SHOWN: List<StandardHotkey> = DEFAULT_ORDER
 
         fun fromToken(token: String): StandardHotkey? = entries.firstOrNull { it.token == token }
     }

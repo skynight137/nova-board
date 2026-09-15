@@ -170,11 +170,6 @@ class MainActivity : AppCompatActivity() {
                         R.string.gesture_typing_summary,
                         AppConfig.GESTURE_TYPING,
                     ),
-                    PreferenceSpec(
-                        R.string.terminal_mode,
-                        R.string.terminal_mode_summary,
-                        AppConfig.TERMINAL_MODE,
-                    ),
                 ),
             )
         }

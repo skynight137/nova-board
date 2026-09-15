@@ -42,15 +42,15 @@ sealed interface QuickDeleteResult {
 
     /**
      * No word could be measured (unobservable buffer), so a single standard word-backspace chord
-     * (Ctrl+W) was sent — the word-rubout terminals and line editors understand natively. Only
-     * ever sent to type-null editors: browsers and normal apps bind Ctrl+W to close-tab.
+     * (Ctrl+W) was sent — the word-rubout terminals and line editors understand natively. Only ever
+     * sent to type-null editors: browsers and normal apps bind Ctrl+W to close-tab.
      */
     data object WordBackspace : QuickDeleteResult
 
     /**
-     * Nothing observable in a normal editor: the delete is a no-op. No key chord is sent,
-     * because browsers bind Ctrl+W to close-tab — ticking it on an empty webview field would
-     * close the user's tab on every repeat press.
+     * Nothing observable in a normal editor: the delete is a no-op. No key chord is sent, because
+     * browsers bind Ctrl+W to close-tab — ticking it on an empty webview field would close the
+     * user's tab on every repeat press.
      */
     data object Idle : QuickDeleteResult
 }
@@ -59,10 +59,10 @@ sealed interface QuickDeleteResult {
  * Routes Deletion Paths either through InputConnection text mutation or, when we cannot prove we
  * own the text before the cursor, as raw KEYCODE_DEL key events.
  *
- * [typeNull] gates the Ctrl+W fallback and stays strictly type-null (never the manual Terminal
- * mode preference): browsers bind Ctrl+W to close-tab, so a web terminal wrongly classified as
- * a terminal would close the user's tab on every quick-delete press. Terminal mode therefore
- * only widens the Ctrl+letter chord path, where the worst case is a harmless unhandled chord.
+ * [typeNull] gates the Ctrl+W fallback and stays strictly type-null: browsers bind Ctrl+W to
+ * close-tab, so a web terminal wrongly classified as a terminal would close the user's tab on every
+ * quick-delete press. Widening the Ctrl+letter chord path is left to the explicit one-tap
+ * ^C/^A/^X/^V keys, where the worst case is a harmless unhandled chord.
  *
  * The IME cannot tell whose text sits before the cursor, so it must not assume a surrounding-text
  * delete will be honored for committed text. The only channel every host editor honors for

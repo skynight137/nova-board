@@ -13,24 +13,25 @@ class HotkeyLayoutStoreTest {
 
     @Test
     fun blankPrefReturnsFreshInstallSet() {
-        // A fresh install shows the default set, which excludes the opt-in terminal control keys.
+        // A fresh install shows every standard hotkey, including the one-tap control keys: they are
+        // the replacement for the removed Terminal-mode setting, so ^C must work without setup.
         assertEquals(StandardHotkey.DEFAULT_SHOWN, HotkeyLayoutStore.parseOrder(null))
         assertEquals(StandardHotkey.DEFAULT_SHOWN, HotkeyLayoutStore.parseOrder("   "))
-        assertFalse(StandardHotkey.DEFAULT_SHOWN.contains(StandardHotkey.CTRL_C))
+        assertTrue(StandardHotkey.DEFAULT_SHOWN.contains(StandardHotkey.CTRL_C))
     }
 
     @Test
     fun defaultOrderListsControlKeysAfterTheClassicOnes() {
-        // Order matters: DEFAULT_ORDER drives the Hotkey Order page, so the opt-in ^C/^Z/... keys
-        // sort
+        // Order matters: DEFAULT_ORDER drives the Hotkey Order page, so the ^C/^Z/... keys sort
         // after everything a user already knows.
-        assertEquals(StandardHotkey.DEFAULT_ORDER, StandardHotkey.DEFAULT_SHOWN + controlKeys())
         assertTrue(StandardHotkey.DEFAULT_ORDER.containsAll(StandardHotkey.entries))
+        assertEquals(controlKeys(), StandardHotkey.DEFAULT_ORDER.takeLast(controlKeys().size))
+        assertEquals(StandardHotkey.DEFAULT_ORDER, StandardHotkey.DEFAULT_SHOWN)
     }
 
     @Test
     fun controlKeysRoundTripThroughStorage() {
-        val order = StandardHotkey.DEFAULT_SHOWN + StandardHotkey.CTRL_C + StandardHotkey.CTRL_Z
+        val order = StandardHotkey.DEFAULT_SHOWN
         assertEquals(order, HotkeyLayoutStore.parseOrder(HotkeyLayoutStore.serializeOrder(order)))
     }
 
