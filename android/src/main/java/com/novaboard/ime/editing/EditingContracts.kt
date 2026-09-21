@@ -14,8 +14,8 @@ private fun isWordSeparator(c: Char): Boolean = c != '\'' && !c.isLetterOrDigit(
  *
  * Words are split on every non-alphanumeric character (whitespace and all symbols, e.g. `.`, `:`,
  * `/`, `,`) except the apostrophe, which stays word-internal (`don't` is one word), so
- * `https://some.com/path` is removed segment by segment (`path`, `com`, `https:`) and `foo,bar`
- * is removed as `bar` then `foo,`.
+ * `https://some.com/path` is removed segment by segment (`path`, `com`, `https:`) and `foo,bar` is
+ * removed as `bar` then `foo,`.
  */
 fun quickDeleteCount(textBeforeCursor: String): Int {
     if (textBeforeCursor.isEmpty()) return 0
