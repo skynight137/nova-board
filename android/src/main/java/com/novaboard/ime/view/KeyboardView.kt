@@ -58,6 +58,18 @@ constructor(
         fun onQuickDelete(): Int
 
         /**
+         * Called when the backspace gesture ends, so the listener can drop deletions it has already
+         * queued but not yet delivered.
+         *
+         * A word delete on an editor whose buffer is only observable through surrounding text is
+         * delivered as one spaced DEL key event per character, and those events are posted on the
+         * service's own handler — the view cancelling its long-press repeat cannot reach them. A
+         * 20-character word therefore keeps deleting for ~1.6s after the finger lifts. Default is a
+         * no-op so panel keyboards reusing this listener stay unaffected.
+         */
+        fun onDeleteGestureEnded() = Unit
+
+        /**
          * Called when a slide across the letter keys completes. [trail] is the visited key sequence
          * (lowercase letters, consecutive repeats preserved). Returns true when the trail was
          * committed, so the view only consumes one-shot shift for gestures that typed. Default
@@ -508,6 +520,11 @@ constructor(
             }
             MotionEvent.ACTION_UP -> {
                 cancelPopup()
+                // Read the flags before cancelDeleteRepeat() clears deleteRepeatTriggered: the
+                // release branch below must still see that the hold already deleted, or it fires
+                // handleKeyUp -> onBackspace -> scheduleDeleteRepeat and starts a whole extra
+                // repeat chain after the finger is off.
+                val heldDelete = quickDeleteTriggered || deleteRepeatTriggered
                 cancelDeleteRepeat()
                 if (gestureActive) {
                     finishGesture()
@@ -517,7 +534,7 @@ constructor(
                         pointerHits.values
                             .filter { it.key.type != KeyType.BACKSPACE }
                             .forEach { handleKeyUp(it.key) }
-                    } else if (!quickDeleteTriggered && !deleteRepeatTriggered) {
+                    } else if (!heldDelete) {
                         pressedHit?.let { handleKeyUp(it.key) }
                     }
                     pressedHit = null
@@ -525,10 +542,15 @@ constructor(
                     primaryPointerId = MotionEvent.INVALID_POINTER_ID
                     invalidate()
                 }
+                // Drop the deletion events the service queued but has not delivered yet; the view's
+                // own cancelDeleteRepeat() only reaches its long-press repeat, so a long word would
+                // otherwise keep deleting at 10 chars/s after release.
+                listener?.onDeleteGestureEnded()
             }
             MotionEvent.ACTION_CANCEL -> {
                 cancelPopup()
                 cancelDeleteRepeat()
+                listener?.onDeleteGestureEnded()
                 resetGestureState()
                 pressedHit = null
                 pointerHits.clear()

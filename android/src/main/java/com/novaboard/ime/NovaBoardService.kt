@@ -1100,6 +1100,18 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
     }
 
+    /**
+     * Drop every DEL key event still queued by [sendKeyDeletes] without delivering it.
+     *
+     * A burst is posted one event per character at [AppConfig.QUICK_DELETE_KEY_SPACING_MS], so a
+     * long word (or a run of whitespace, up to [AppConfig.BEFORE_CURSOR_LIMIT]) keeps deleting for
+     * over a second after the user lifts their finger. The view cannot cancel these itself — its
+     * long-press repeat lives on a different handler — so it calls in on release.
+     */
+    override fun onDeleteGestureEnded() {
+        deleteKeyHandler.removeCallbacksAndMessages(null)
+    }
+
     private fun deletionController(): DeletionController? {
         val ic = currentInputConnection ?: return null
         val editor =
