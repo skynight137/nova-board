@@ -74,22 +74,8 @@ object AppConfig {
     // endregion
 
     // region Deletion
-    /**
-     * Read window for [com.novaboard.ime.editing.DeletingEditor.textBeforeCursor] — how much text
-     * before the cursor the IME may inspect when measuring a word. It is NOT a delete count: the
-     * number of characters removed is decided by the word boundary in
-     * [com.novaboard.ime.editing.quickDeleteCount].
-     *
-     * Sized so a long unbroken token (URLs, hashes, base64) is measured whole instead of being
-     * truncated mid-word, which would otherwise need several quick-delete ticks to clear.
-     *
-     * Note the worst case is bounded by this window: a window consisting entirely of separators (a
-     * whitespace run) is returned in full as the delete count, and an unverifiable buffer delivers
-     * that as one DEL key event per character at [QUICK_DELETE_KEY_SPACING_MS]. At 1000 that is a
-     * ~100s burst — stop it by lifting the finger (see KeyboardView's delete-gesture-end callback),
-     * or clamp the burst count if that is too long to leave unattended.
-     */
-    const val BEFORE_CURSOR_LIMIT = 1000
+    /** Bounded so an unobservable buffer cannot trigger an unbounded run of deletes. */
+    const val BEFORE_CURSOR_LIMIT = 125
     // endregion
 
     // region Preference keys
