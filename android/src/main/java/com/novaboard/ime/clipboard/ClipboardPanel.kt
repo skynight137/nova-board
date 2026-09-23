@@ -407,7 +407,23 @@ class ClipboardPanel(
 
     fun refresh() {
         val list = filterClipboardItems(history.getItems(), searchQuery)
+        // Keep the viewport anchored: a new copy lands at the BOTTOM of the visible order, so
+        // DiffUtil can shift or rebind rows underneath a mid-scroll user and snap them to the
+        // top. Restore the anchor row after dispatch. (notifyDataSetChanged used to do this
+        // implicitly and terribly — it rebound everything, which is what made scrolling feel like
+        // loading.)
+        val layoutManager = recycler.layoutManager as? LinearLayoutManager
+        val anchor = layoutManager?.findFirstVisibleItemPosition() ?: -1
+        val offset =
+            if (anchor >= 0) {
+                layoutManager?.findViewByPosition(anchor)?.top?.minus(recycler.paddingTop) ?: 0
+            } else {
+                0
+            }
         adapter.submit(list)
+        if (anchor >= 0 && anchor < list.size) {
+            layoutManager?.scrollToPositionWithOffset(anchor, offset)
+        }
         emptyLabel.text =
             if (searchQuery.trim().isEmpty()) {
                 context.getString(R.string.clipboard_empty)

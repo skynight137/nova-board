@@ -70,9 +70,45 @@ class MainActivity : AppCompatActivity() {
                 }
         }
 
+    /** TEMPORARY quick-delete diagnostic. Remove with every other "NovaBoardDel" reference. */
+    private fun diagBuildInfo() {
+        val lines =
+            mutableListOf(
+                "DIAG v4 built 2026-09-22 01:03 UTC | app=$packageName vc=${BuildConfig.VERSION_CODE}"
+            )
+        lines +=
+            runCatching {
+                    val m =
+                        Class.forName("com.novaboard.ime.NovaBoardService")
+                            .getDeclaredMethod("deletionController")
+                    "deletionController -> ${m.returnType.simpleName}"
+                }
+                .getOrElse { "deletionController -> MISSING (${it.javaClass.simpleName})" }
+        lines +=
+            runCatching {
+                    "currentIME=" +
+                        android.provider.Settings.Secure.getString(
+                            contentResolver,
+                            android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
+                        )
+                }
+                .getOrElse { "currentIME=? (${it.javaClass.simpleName})" }
+        lines +=
+            runCatching {
+                    "enabledIMEs=" +
+                        getSystemService(InputMethodManager::class.java)
+                            ?.enabledInputMethodList
+                            ?.joinToString(",") { it.packageName }
+                }
+                .getOrElse { "enabledIMEs=? (${it.javaClass.simpleName})" }
+        lines.forEach { AppLog.i("NovaBoardDel", it) }
+        Toast.makeText(this, lines.joinToString("\n"), Toast.LENGTH_LONG).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         AppLog.init(this)
         AppLog.i("MainActivity", "Settings screen opened")
+        diagBuildInfo()
         ThemeManager.applyStored(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -104,6 +140,7 @@ class MainActivity : AppCompatActivity() {
             imm.showInputMethodPicker()
         }
         findViewById<Button>(R.id.btnExportLog).setOnClickListener { showExportLogDialog() }
+        findViewById<Button>(R.id.btnClearLog).setOnClickListener { showClearLogDialog() }
         findViewById<Button>(R.id.btnCheckForUpdates).setOnClickListener {
             try {
                 startActivity(
@@ -196,6 +233,42 @@ class MainActivity : AppCompatActivity() {
                         AppConfig.IMAGE_CLIPBOARD_HISTORY,
                     )
                 ),
+                onContent = { content ->
+                    addChoiceRow(
+                        content,
+                        title = getString(R.string.clipboard_max_items),
+                        summary = getString(R.string.clipboard_max_items_summary),
+                        valueLabel = { idx ->
+                            val n = CLIPBOARD_SIZE_CHOICES[idx]
+                            getString(R.string.clipboard_max_items_value, n)
+                        },
+                        currentIndex = { KeyboardPreferences.getClipboardMaxItems(this) },
+                        maxIndex = CLIPBOARD_SIZE_CHOICES.lastIndex,
+                        onPick = { idx ->
+                            KeyboardPreferences.setClipboardMaxItemsIndex(this, idx)
+                        },
+                    )
+                    addChoiceRow(
+                        content,
+                        title = getString(R.string.clipboard_max_age),
+                        summary = getString(R.string.clipboard_max_age_summary),
+                        valueLabel = { idx ->
+                            val days = CLIPBOARD_AGE_CHOICES[idx]
+                            if (days == 0) getString(R.string.clipboard_max_age_forever)
+                            else
+                                resources.getQuantityString(
+                                    R.plurals.clipboard_max_age_days,
+                                    days,
+                                    days,
+                                )
+                        },
+                        currentIndex = { KeyboardPreferences.getClipboardMaxAgeDays(this) },
+                        maxIndex = CLIPBOARD_AGE_CHOICES.lastIndex,
+                        onPick = { idx ->
+                            KeyboardPreferences.setClipboardMaxAgeIndex(this, idx)
+                        },
+                    )
+                },
             )
         }
         findViewById<Button>(R.id.btnSoundSettings).setOnClickListener {
@@ -243,6 +316,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
         setSettingsRowIcon(R.id.btnIncognito, R.drawable.ic_privacy)
         setSettingsRowIcon(R.id.btnExportLog, R.drawable.ic_info)
+        setSettingsRowIcon(R.id.btnClearLog, R.drawable.ic_reset)
         setSettingsRowIcon(R.id.btnCheckForUpdates, R.drawable.ic_info)
         setSettingsRowIcon(R.id.btnThemeSettings, R.drawable.ic_theme)
         setSettingsRowIcon(R.id.btnResetSettings, R.drawable.ic_reset)
@@ -280,6 +354,27 @@ class MainActivity : AppCompatActivity() {
             )
             recreate()
         }
+    }
+
+    /**
+     * Clears the app-owned diagnostic log so an exported report only contains fresh events.
+     * Destructive, so it asks first; the result is reported in a toast either way.
+     */
+    private fun showClearLogDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.clear_app_log_confirm_title)
+            .setMessage(R.string.clear_app_log_confirm_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.clear_app_log_confirm_yes) { _, _ ->
+                val cleared = runCatching { AppLog.clearLogs() }.getOrDefault(false)
+                Toast.makeText(
+                        this,
+                        if (cleared) R.string.clear_app_log_done else R.string.clear_app_log_failed,
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+            .show()
     }
 
     private fun showExportLogDialog() {
@@ -338,7 +433,11 @@ class MainActivity : AppCompatActivity() {
         button.contentDescription = getString(R.string.incognito_summary)
     }
 
-    private fun showPreferencePage(titleRes: Int, specs: List<PreferenceSpec>) {
+    private fun showPreferencePage(
+        titleRes: Int,
+        specs: List<PreferenceSpec>,
+        onContent: ((LinearLayout) -> Unit)? = null,
+    ) {
         val content =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -466,7 +565,75 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
+        onContent?.invoke(content)
         showSettingsContentPage(titleRes, content, includePreview = true)
+    }
+
+    /**
+     * A tappable setting row whose value is chosen from a fixed list via a dialog (row budget,
+     * retention lifetime). Mirrors the switch-row layout: title + summary left, current value
+     * right; tapping cycles nothing — it opens the picker.
+     */
+    private fun addChoiceRow(
+        content: LinearLayout,
+        title: String,
+        summary: String,
+        valueLabel: (Int) -> String,
+        currentIndex: () -> Int,
+        maxIndex: Int,
+        onPick: (Int) -> Unit,
+    ) {
+        val valueView =
+            TextView(this).apply {
+                text = valueLabel(currentIndex())
+                textSize = 14f
+                setTextColor(getColor(R.color.kb_accent))
+                setPadding(dp(12), 0, 0, 0)
+            }
+        val row =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
+                isClickable = true
+                isFocusable = true
+                val labels =
+                    LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams =
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                labels.addView(
+                    TextView(this@MainActivity).apply {
+                        text = title
+                        textSize = 16f
+                        setTextColor(getColor(R.color.kb_key_text))
+                    }
+                )
+                labels.addView(
+                    TextView(this@MainActivity).apply {
+                        text = summary
+                        textSize = 12f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                    }
+                )
+                addView(labels)
+                addView(valueView)
+                setOnClickListener {
+                    val start = currentIndex()
+                    val options = Array(maxIndex + 1) { valueLabel(it) }
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(title)
+                        .setSingleChoiceItems(options, start) { dialog, which ->
+                            onPick(which)
+                            valueView.text = valueLabel(which)
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+            }
+        content.addView(row)
     }
 
     /**

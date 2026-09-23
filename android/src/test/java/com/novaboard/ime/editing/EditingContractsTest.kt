@@ -56,8 +56,6 @@ class EditingContractsTest {
         assertEquals(1, quickDeleteUnits(QuickDeleteResult.Deleted(5)))
         assertEquals(0, quickDeleteUnits(QuickDeleteResult.KeyBurst(0)))
         assertEquals(10, quickDeleteUnits(QuickDeleteResult.KeyBurst(10)))
-        // A word-backspace chord is one atomic editor command: one instant event for cadence.
-        assertEquals(1, quickDeleteUnits(QuickDeleteResult.WordBackspace))
         // A no-op (empty normal-editor field) removes nothing: zero events keeps the hold-repeat
         // from ticking forever on an empty field.
         assertEquals(0, quickDeleteUnits(QuickDeleteResult.Idle))

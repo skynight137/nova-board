@@ -101,6 +101,12 @@ object AppConfig {
     const val CLEAR_TYPING_DATA = "clear_typing_data"
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
+    /** Total non-pinned clipboard rows kept (text AND images). See ClipboardHistoryManager. */
+    const val CLIPBOARD_MAX_ITEMS = "clipboard_max_items"
+    /** Days an unpinned clip survives untouched before expiry. 0 = never expire. */
+    const val CLIPBOARD_MAX_AGE_DAYS = "clipboard_max_age_days"
+    const val DEFAULT_CLIPBOARD_MAX_ITEMS_INDEX = 2 // 40 rows — the historical cap
+    const val DEFAULT_CLIPBOARD_MAX_AGE_INDEX = 0 // 0 = keep forever (historical behavior)
     const val KEYBOARD_HEIGHT_SCALE = "keyboard_height_scale"
     const val TOOLBAR_ORDER = "toolbar_order"
     const val HOTKEY_LOCK_ENABLED = "hotkey_lock_enabled"

@@ -25,10 +25,24 @@
     <string name="clipboard_action_search_web">Search web</string>
     <string name="clipboard_action_delete">Delete</string>
     <string name="clipboard_search_web_unavailable">Search web is only available for text clips</string>
+    <string name="clipboard_max_items">Max saved clips</string>
+    <string name="clipboard_max_items_summary">Unpinned clips beyond this count are dropped, oldest first</string>
+    <string name="clipboard_max_items_value">%1$d clips</string>
+    <string name="clipboard_max_age">Keep clips for</string>
+    <string name="clipboard_max_age_summary">Unpinned clips older than this are deleted even if never pasted again</string>
+    <string name="clipboard_max_age_forever">Forever</string>
+    <plurals name="clipboard_max_age_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="cd_tools">Tools</string>
     <string name="cd_expand_tools">Expand tools</string>
     <string name="cd_collapse_tools">Collapse tools</string>
     <string name="cd_clipboard">Clipboard</string>
+    <string name="cd_draft">Draft pad</string>
+    <string name="draft_title">Draft</string>
+    <string name="draft_hint">Enter adds newlines · Send inserts all</string>
+    <string name="draft_send">Send</string>
     <string name="cd_hotkeys">Hotkeys</string>
     <string name="cd_voice">Voice typing</string>
     <string name="cd_gif">GIF</string>
@@ -72,6 +86,12 @@
     <string name="cd_pin">Pin</string>
     <string name="cd_unpin">Unpin</string>
     <string name="export_app_log">Export diagnostic report</string>
+    <string name="clear_app_log">Clear app log</string>
+    <string name="clear_app_log_confirm_title">Clear app log?</string>
+    <string name="clear_app_log_confirm_message">Deletes all recorded log entries. Exports afterwards will only contain new events. This cannot be undone.</string>
+    <string name="clear_app_log_confirm_yes">Clear</string>
+    <string name="clear_app_log_done">App log cleared</string>
+    <string name="clear_app_log_failed">Could not clear the app log</string>
     <string name="app_log_exported">Diagnostic report exported</string>
     <string name="app_log_export_failed">Unable to export diagnostic report</string>
     <string name="app_log_copy_to_clipboard">Copy to clipboard</string>

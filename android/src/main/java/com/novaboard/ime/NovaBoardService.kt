@@ -36,6 +36,7 @@ import com.novaboard.ime.clipboard.ClipboardItem
 import com.novaboard.ime.clipboard.ClipboardPanel
 import com.novaboard.ime.editing.DeletingEditor
 import com.novaboard.ime.editing.DeletionController
+import com.novaboard.ime.editing.QuickDeleteResult
 import com.novaboard.ime.editing.RepeatController
 import com.novaboard.ime.editing.RepeatToken
 import com.novaboard.ime.editing.acceptsInputSessionResult
@@ -107,6 +108,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             isTerminalEditor = { typeNullEditorActive() },
         )
     private var clipboardPanel: ClipboardPanel? = null
+    private var draftPanel: com.novaboard.ime.panel.PromptComposerPanel? = null
     private var emojiPanel: EmojiPanel? = null
     private var gifPanel: GifPanel? = null
     private var speechRecognizer: SpeechRecognizer? = null
@@ -139,6 +141,22 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
             if (key == AppConfig.INCOGNITO_MODE && ::clipboardHistory.isInitialized) {
                 clipboardHistory.setCaptureEnabled(!KeyboardPreferences.isIncognitoMode(this))
+            }
+            if (
+                (key == AppConfig.CLIPBOARD_MAX_ITEMS || key == AppConfig.CLIPBOARD_MAX_AGE_DAYS) &&
+                    ::clipboardHistory.isInitialized
+            ) {
+                // Retention budgets are read fresh on every capture/load; retrim now so a shrink
+                // in Settings takes effect without waiting for the next copy.
+                clipboardHistory.retrim()
+            }
+            if (
+                (key == AppConfig.CLIPBOARD_MAX_ITEMS || key == AppConfig.CLIPBOARD_MAX_AGE_DAYS) &&
+                    ::clipboardHistory.isInitialized
+            ) {
+                // Retention budgets are read fresh on every capture/load; retrim now so a shrink
+                // in Settings takes effect without waiting for the next copy.
+                clipboardHistory.retrim()
             }
             if (
                 (key == AppConfig.HOTKEY_ORDER || key == AppConfig.HOTKEY_LOCK_ENABLED) &&
@@ -261,7 +279,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && event?.action == KeyEvent.ACTION_DOWN) {
-            if (clipboardPanel != null || gifPanel != null || emojiPanel != null) {
+            if (
+                clipboardPanel != null ||
+                    gifPanel != null ||
+                    emojiPanel != null ||
+                    draftPanel != null
+            ) {
                 resetPanelsOnClose()
                 return true
             }
@@ -459,6 +482,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     // ---- tools row ----
 
     private fun wireToolsBar(root: View) {
+        root.findViewById<ImageButton>(R.id.btnDraft).setOnClickListener { toggleDraft() }
         root.findViewById<ImageButton>(R.id.btnClipboard).setOnClickListener {
             if (clipboardPanel != null) return@setOnClickListener
             openClipboard(root)
@@ -490,6 +514,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     /** Stable tool keys in display order; the saved preference reorders these on the bar. */
     private val TOOLBAR_ITEM_IDS =
         mapOf(
+            "draft" to R.id.btnDraft,
             "clipboard" to R.id.btnClipboard,
             "hotkeys" to R.id.btnHotkeys,
             "voice" to R.id.btnVoice,
@@ -638,12 +663,70 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     /** Dismiss every open panel so switching tools starts the next one from a clean state. */
     private fun dismissAllPanels() {
+        stashDraftBuffer()
         clipboardPanel?.dismiss()
         gifPanel?.dismiss()
         emojiPanel?.dismiss()
+        draftPanel?.dismiss()
         clipboardPanel = null
         gifPanel = null
         emojiPanel = null
+        draftPanel = null
+    }
+
+    /**
+     * The draft survives closing the composer (and opening another tool) so a half-written prompt
+     * is not lost when the user jumps to the clipboard mid-edit. Restored when the composer opens.
+     */
+    private var draftBuffer = ""
+
+    private fun stashDraftBuffer() {
+        if (draftPanel == null) return
+        draftBuffer = draftPanel?.currentText().orEmpty()
+    }
+
+    private fun toggleDraft() {
+        if (draftPanel != null) {
+            closeDraft()
+            return
+        }
+        openDraft()
+    }
+
+    private fun openDraft() {
+        dismissAllPanels()
+        resetPanelSearchField()
+        draftPanel =
+            com.novaboard.ime.panel.PromptComposerPanel(
+                ThemeManager.keyboardContext(this),
+                computePanelHeight(),
+                mainKeyboardHeightPx(),
+                hotkeysVisible = hotkeysScroller.visibility == View.VISIBLE,
+                onInsert = { text -> insertDraftText(text) },
+                onClose = { closeDraft() },
+            )
+        draftPanel?.show(overlayPanelContainer)
+        if (draftBuffer.isNotEmpty()) draftPanel?.appendDraft(draftBuffer)
+    }
+
+    private fun closeDraft() {
+        stashDraftBuffer()
+        draftPanel?.dismiss()
+        draftPanel = null
+    }
+
+    /**
+     * Insert the draft into whatever field the IME is attached to (same path as a paste), then
+     * consume the buffer and close the composer — an inserted prompt should not linger.
+     */
+    private fun insertDraftText(text: String) {
+        val ic = currentInputConnection ?: return
+        ic.commitText(text, 1)
+        resetTypingState()
+        refreshSuggestionsIfReady()
+        draftBuffer = ""
+        draftPanel?.dismiss()
+        draftPanel = null
     }
 
     /**
@@ -890,6 +973,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
             ClipType.IMAGE -> pasteClipboardImage(ic, item.imageUri)
         }
+        // Pasting counts as a touch: a clip you keep using must never age out under the retention
+        // clock while it is demonstrably alive.
+        clipboardHistory.touch(item.id)
     }
 
     private fun searchWeb(item: ClipboardItem) {
@@ -958,6 +1044,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val visible = hotkeysScroller.visibility != View.VISIBLE
         hotkeysScroller.visibility = if (visible) View.VISIBLE else View.GONE
         clipboardPanel?.setHotkeysVisible(visible)
+        draftPanel?.setHotkeysVisible(visible)
         gifPanel?.setHotkeysVisible(visible)
         emojiPanel?.setHotkeysVisible(visible)
     }
@@ -1126,6 +1213,19 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     // getSurroundingText exposes the editable context even when getTextBeforeCursor
                     // is withheld (common in webviews), so quick-delete can still find word
                     // boundaries.
+                    //
+                    // Diagnostic: Chrome's web editors were caught serving a stale EMPTY
+                    // getTextBeforeCursor right after a successful deleteSurroundingText (device
+                    // log 2026-09-22 20:36: held quick-delete froze on Idle units=0 forever).
+                    // Log both channels so a future "empty vs hidden" confusion is visible.
+                    val directProbe = runCatching { ic.getTextBeforeCursor(40, 0) }.getOrNull()
+                    AppLog.i(
+                        "NovaBoardDel",
+                        "surroundingProbe direct=" +
+                            (directProbe?.length?.toString() ?: "null") +
+                            " content=" +
+                            directProbe?.take(24),
+                    )
                     val st =
                         ic.getSurroundingText(AppConfig.SURROUNDING_TEXT_LIMIT, 0, 0) ?: return null
                     val text = st.text ?: return null
@@ -1136,10 +1236,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
         return DeletionController(
             editor,
-            typeNullEditorActive(),
             typing.currentWord.isNotEmpty(),
             ::sendKeyDeletes,
-            sendWordBackspace = { sendDownUpKeyEvents(KeyEvent.KEYCODE_W, KeyEvent.META_CTRL_ON) },
         )
     }
 
@@ -1318,6 +1416,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onBackspace() {
+        AppLog.i(
+            "NovaBoardDel",
+            "onBackspace tap owns=${typing.currentWord} sel=$selectionStart,$selectionEnd",
+        )
         if (clipboardPanel?.handleBackspace() == true) return
         if (hotkeyController.isRecording()) {
             hotkeyController.recordStep { onBackspace() }
@@ -1419,18 +1521,34 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onQuickDelete(): Int {
         val controller = deletionController() ?: return 0
-        val removedUnits = quickDeleteUnits(controller.quickDelete())
-        if (removedUnits > 0) {
+        val result = controller.quickDelete()
+        if (quickDeleteUnits(result) > 0) {
             typing.currentWord.clear()
             scheduleSuggestionsRefresh()
         }
-        return removedUnits
+        // The view paces its hold-repeat from this value: 1 means "an atomic WORD just vanished"
+        // and gets the slow, perceptible word cadence; 0 keeps the char-by-char fallback at the
+        // same ~90ms cadence as holding backspace with Quick Delete off. The controller demands
+        // AT MOST ONE DEL key event per call (no pre-computed bursts): deliver it here, re-read
+        // the buffer next tick. Nothing is queued ahead, so lifting the finger stops instantly.
+        return when (result) {
+            is QuickDeleteResult.Deleted -> 1
+            is QuickDeleteResult.KeyBurst -> {
+                if (result.events > 0) sendKeyDeletes(result.events)
+                0
+            }
+            QuickDeleteResult.Idle -> 0
+        }
     }
 
     override fun onGesture(trail: String, capitalize: Boolean): Boolean {
         // The emoji panel container does not block touches, so the main keyboard can still
         // receive slides while a panel is open; ignore them instead of typing behind the panel.
-        if (clipboardPanel != null || emojiPanel != null || gifPanel != null) return false
+        if (
+            clipboardPanel != null || emojiPanel != null || gifPanel != null || draftPanel != null
+        ) {
+            return false
+        }
         if (hotkeyController.isCtrlArmed() || hotkeyController.isAltArmed()) return false
         val ic = currentInputConnection ?: return false
         val matcher = GestureMatcher(suggestionEngine.dictionarySnapshot())

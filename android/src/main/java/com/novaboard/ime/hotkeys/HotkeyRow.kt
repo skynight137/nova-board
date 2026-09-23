@@ -3,12 +3,16 @@ package com.novaboard.ime.hotkeys
 import android.content.ClipData
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.view.DragEvent
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 
 /**
@@ -24,7 +28,21 @@ enum class HotkeyAction(val controlChar: Char? = null) {
     DEL,
     HOME,
     END,
+    INSERT,
+    // Must stay declared F1..F12 consecutively: dispatch maps them by enum range onto the
+    // equally-consecutive KEYCODE_F1..KEYCODE_F12 codes.
+    F1,
+    F2,
+    F3,
+    F4,
     F5,
+    F6,
+    F7,
+    F8,
+    F9,
+    F10,
+    F11,
+    F12,
     PGUP,
     PGDN,
     CTRL_C('c'),
@@ -46,6 +64,16 @@ enum class HotkeyAction(val controlChar: Char? = null) {
  * combination in order; each step carries the modifiers that were armed when it was recorded, then
  * everything resets. This builds multi-key chords like Ctrl+X then Ctrl+Down.
  */
+/**
+ * Hotkey actions whose effect makes sense to REPEAT while the key is held, matching what a hardware
+ * keyboard does for them: DEL eats the next character per event, PGUP/PGDN page, TAB indents again.
+ * Everything else (ESC, F5, HOME, END, the ^X chords) is a one-shot command whose repeat is at best
+ * useless (HOME again = HOME) and at worst dangerous (held ^C spam, held F5 reload storm), so
+ * holding it behaves exactly like tapping it.
+ */
+private val REPEATABLE_HOTKEYS: Set<HotkeyAction> =
+    setOf(HotkeyAction.DEL, HotkeyAction.TAB, HotkeyAction.PGUP, HotkeyAction.PGDN)
+
 class HotkeyController(
     private val getInputConnection: () -> InputConnection?,
     private val sendKeyViaIme: (Int) -> Unit,
@@ -60,6 +88,13 @@ class HotkeyController(
     private var altArmed = false
     private var shiftArmed = false
     private var recording = false
+
+    // Hold-repeat for the repeatable hotkeys (see REPEATABLE_HOTKEYS). The cursor-chevron row
+    // already repeats via NovaBoardService's touch listener; the hotkey buttons were plain
+    // click-listeners, so holding [DEL] fired once — terminal users (the ^C/^Z audience) kept
+    // asking why the delete key does not scrub like the backspace key.
+    private val repeatHandler = Handler(Looper.getMainLooper())
+    private var repeatRunnable: Runnable? = null
     private val recordedSteps = mutableListOf<RecordedStep>()
     private val recordedMacroSteps = mutableListOf<MacroStep>()
 
@@ -184,6 +219,7 @@ class HotkeyController(
     }
 
     fun disarm() {
+        stopHoldRepeat()
         recording = false
         recordedSteps.clear()
         recordedMacroSteps.clear()
@@ -248,7 +284,13 @@ class HotkeyController(
                 action != null ->
                     addDraggableKey(
                         row,
-                        hotkeyButton(context, hk.label) { onAction(action) },
+                        holdRepeatButton(
+                            context,
+                            hk.label,
+                            action,
+                            onAction,
+                            dragToken = if (draggable) hk.token else null,
+                        ),
                         hk,
                         draggable,
                     )
@@ -305,7 +347,10 @@ class HotkeyController(
         draggable: Boolean,
     ) {
         view.tag = hk
-        if (draggable) {
+        // Repeatable keys handle their own drag start from the touch listener (slide before the
+        // hold timeout); installing the long-click here too would race hold-repeat. Non-repeatable
+        // keys keep the classic long-press-drag.
+        if (draggable && hk.action !in REPEATABLE_HOTKEYS) {
             view.setOnLongClickListener { v ->
                 v.startDragAndDrop(
                     ClipData.newPlainText("hotkey", hk.token),
@@ -425,7 +470,12 @@ class HotkeyController(
             HotkeyAction.DEL -> sendKeyWithMeta(KeyEvent.KEYCODE_FORWARD_DEL)
             HotkeyAction.HOME -> sendNavKey(KeyEvent.KEYCODE_MOVE_HOME)
             HotkeyAction.END -> sendNavKey(KeyEvent.KEYCODE_MOVE_END)
-            HotkeyAction.F5 -> sendKeyWithMeta(KeyEvent.KEYCODE_F5)
+            HotkeyAction.INSERT -> sendKeyWithMeta(KeyEvent.KEYCODE_INSERT)
+            // F1..F12: both this enum's F-range and Android's KEYCODE_F1..F12 are declared
+            // consecutively (131..142), so the whole row is one offset from F5's old literal.
+            // Function keys honor armed CTRL/ALT like ESC/DEL — no shift semantics.
+            in HotkeyAction.F1..HotkeyAction.F12 ->
+                sendKeyWithMeta(KeyEvent.KEYCODE_F1 + (action.ordinal - HotkeyAction.F1.ordinal))
             HotkeyAction.PGUP -> sendNavKey(KeyEvent.KEYCODE_PAGE_UP)
             HotkeyAction.PGDN -> sendNavKey(KeyEvent.KEYCODE_PAGE_DOWN)
             else -> Unit
@@ -547,6 +597,121 @@ class HotkeyController(
 
     private fun sendTab() {
         getInputConnection()?.commitText("\t", 1)
+    }
+
+    /**
+     * A standard hotkey button. Non-repeatable actions keep the plain click behavior. Repeatable
+     * ones (see [REPEATABLE_HOTKEYS]) fire on ACTION_DOWN like the keyboard's own keys, then repeat
+     * at the cursor-repeat cadence while held: holding [DEL] in Termux scrubbs forward just like
+     * holding backspace scrubs backward.
+     *
+     * Both gestures coexist with drag-reorder via launcher-style disambiguation: slide off the key
+     * BEFORE the hold fires = start reorder drag (same as before); sit still through the hold
+     * timeout = repeat takes over. The touch listener consumes the gesture, so no synthesized click
+     * double-fires.
+     */
+    private fun holdRepeatButton(
+        context: Context,
+        label: String,
+        action: HotkeyAction,
+        onAction: (HotkeyAction) -> Unit,
+        dragToken: String?,
+    ): TextView {
+        if (action !in REPEATABLE_HOTKEYS) {
+            return hotkeyButton(context, label) { onAction(action) }
+        }
+        return TextView(context)
+            .apply { text = label }
+            .also { view ->
+                val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                var downX = 0f
+                var downY = 0f
+                var pending: Runnable? = null
+                var repeating = false
+                var dragging = false
+                view.setOnTouchListener { touched, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            touched.isPressed = true
+                            touched.performHapticFeedback(
+                                android.view.HapticFeedbackConstants.KEYBOARD_TAP,
+                                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
+                            )
+                            downX = event.x
+                            downY = event.y
+                            dragging = false
+                            repeating = false
+                            onAction(action)
+                            // A hold during LOCK recording must not spam N identical steps.
+                            if (!recording) {
+                                val start = Runnable {
+                                    pending = null
+                                    repeating = true
+                                    stopHoldRepeat()
+                                    val tick =
+                                        object : Runnable {
+                                            override fun run() {
+                                                onAction(action)
+                                                repeatHandler.postDelayed(
+                                                    this,
+                                                    AppConfig.CURSOR_REPEAT_INTERVAL_MS,
+                                                )
+                                            }
+                                        }
+                                    repeatRunnable = tick
+                                    tick.run()
+                                }
+                                pending = start
+                                repeatHandler.postDelayed(
+                                    start,
+                                    AppConfig.CURSOR_REPEAT_INITIAL_DELAY_MS,
+                                )
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            if (
+                                !repeating &&
+                                    !dragging &&
+                                    dragToken != null &&
+                                    kotlin.math.hypot(
+                                        (event.x - downX).toDouble(),
+                                        (event.y - downY).toDouble(),
+                                    ) > touchSlop
+                            ) {
+                                dragging = true
+                                pending?.let(repeatHandler::removeCallbacks)
+                                pending = null
+                                touched.isPressed = false
+                                touched.startDragAndDrop(
+                                    ClipData.newPlainText("hotkey", dragToken),
+                                    View.DragShadowBuilder(touched),
+                                    touched,
+                                    0,
+                                )
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> {
+                            touched.isPressed = false
+                            pending?.let(repeatHandler::removeCallbacks)
+                            pending = null
+                            stopHoldRepeat()
+                            repeating = false
+                            true
+                        }
+                        else -> true
+                    }
+                }
+            }
+            .also { applyHotkeyStyle(it) }
+    }
+
+    /** Cancels any in-flight hold-repeat. Safe to call from onDestroy/session resets. */
+    fun stopHoldRepeat() {
+        repeatRunnable?.let(repeatHandler::removeCallbacks)
+        repeatRunnable = null
     }
 
     private fun hotkeyButton(context: Context, label: String, onClick: () -> Unit) =

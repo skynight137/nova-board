@@ -64,6 +64,21 @@ object AppLog {
 
     fun currentLogFile(): File? = logFile?.takeIf { it.exists() }
 
+    /**
+     * Deletes the current and rotated log files and leaves a fresh file that starts with the
+     * "cleared" marker, so every later export contains only events recorded after this call.
+     * Returns true when the files could be reset.
+     */
+    @Synchronized
+    fun clearLogs(): Boolean {
+        val file = logFile ?: return false
+        runCatching { previousLogFile?.delete() }
+        val cleared = runCatching { file.delete() }.getOrDefault(false)
+        // write() re-creates the current file via appendText, so logging continues normally.
+        write("I", "AppLog", "Application log cleared by user.", null)
+        return cleared
+    }
+
     /** Writes a complete support report to a user-selected destination. */
     fun exportReport(context: Context, destination: Uri) {
         val report = buildReport(context)

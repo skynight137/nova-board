@@ -26,7 +26,45 @@ class HotkeyLayoutStoreTest {
         // after everything a user already knows.
         assertTrue(StandardHotkey.DEFAULT_ORDER.containsAll(StandardHotkey.entries))
         assertEquals(controlKeys(), StandardHotkey.DEFAULT_ORDER.takeLast(controlKeys().size))
-        assertEquals(StandardHotkey.DEFAULT_ORDER, StandardHotkey.DEFAULT_SHOWN)
+    }
+
+    @Test
+    fun newFunctionKeysShipHiddenButSelectable() {
+        // The fresh-install row stays lean: F1-F4, F6-F12 and INS exist (tickable on the Hotkey
+        // Order page, draggable into the row) but are NOT shown by default. F5 keeps its
+        // historical spot so upgraders see no change until they opt in.
+        val hidden =
+            setOf(
+                StandardHotkey.F1,
+                StandardHotkey.F2,
+                StandardHotkey.F3,
+                StandardHotkey.F4,
+                StandardHotkey.F6,
+                StandardHotkey.INS,
+            )
+        assertTrue(hidden.all { it in StandardHotkey.DEFAULT_ORDER })
+        assertTrue(hidden.none { it in StandardHotkey.DEFAULT_SHOWN })
+        assertTrue(StandardHotkey.F5 in StandardHotkey.DEFAULT_SHOWN)
+        // DEFAULT_SHOWN preserves DEFAULT_ORDER's relative order.
+        assertEquals(
+            StandardHotkey.DEFAULT_ORDER.filter { it in StandardHotkey.DEFAULT_SHOWN },
+            StandardHotkey.DEFAULT_SHOWN,
+        )
+    }
+
+    @Test
+    fun addedFunctionKeysParseAndRoundTrip() {
+        val parsed = HotkeyLayoutStore.parseOrder("f1,f12,ins,f10")
+        assertEquals(
+            listOf(
+                StandardHotkey.F1,
+                StandardHotkey.F12,
+                StandardHotkey.INS,
+                StandardHotkey.F10,
+            ),
+            parsed,
+        )
+        assertEquals("f1,f12,ins,f10", HotkeyLayoutStore.serializeOrder(parsed))
     }
 
     @Test

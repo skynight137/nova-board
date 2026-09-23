@@ -25,6 +25,7 @@ import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.model.KeyboardPage
 import com.novaboard.ime.settings.KeyboardPreferences
+import com.novaboard.ime.util.AppLog
 
 /**
  * Renders the number row, QWERTY letters and the bottom row (matches sections 3-4 of the requested
@@ -157,10 +158,9 @@ constructor(
 
     private val longPressHandler = Handler(Looper.getMainLooper())
 
-    // Per-event spacing NovaBoardService uses for foreign/terminal DEL bursts. Defined once in
-    // NovaBoardService (AppConfig.QUICK_DELETE_KEY_SPACING_MS); the repeat reschedules after the
-    // full burst
-    // so events aren't coalesced.
+    // (Historical) per-event spacing NovaBoardService once used to pre-queue foreign/terminal DEL
+    // bursts. The service now drains one DEL per repeat tick instead, so the full-burst wait below
+    // (queued > 1) is a defensive leftover and no longer taken.
     private val keyPreviewPopups = mutableMapOf<Int, PopupWindow>()
     private var lastDoubleTapTime = 0L
     private var keyPopups = true
@@ -542,10 +542,12 @@ constructor(
                     primaryPointerId = MotionEvent.INVALID_POINTER_ID
                     invalidate()
                 }
-                // Drop the deletion events the service queued but has not delivered yet; the view's
-                // own cancelDeleteRepeat() only reaches its long-press repeat, so a long word would
-                // otherwise keep deleting at 10 chars/s after release.
-                listener?.onDeleteGestureEnded()
+                // Drop the undelivered DEL demand the last quickDelete measured for this word: the
+                // service drains bursts one event per repeat tick (nothing is queued ahead), so on
+                // release deletion stops mid-word at once. Also clears any DEL still posted by a
+                // plain-tap onBackspace — same handler — which is intended here: only a hold ever
+                // reaches this line, and a tap's DEL has already run by release time.
+                if (heldDelete) listener?.onDeleteGestureEnded()
             }
             MotionEvent.ACTION_CANCEL -> {
                 cancelPopup()
@@ -567,8 +569,12 @@ constructor(
         val runnable =
             object : Runnable {
                 override fun run() {
-                    if (pressedHit?.key?.type != KeyType.BACKSPACE) return
+                    if (pressedHit?.key?.type != KeyType.BACKSPACE) {
+                        AppLog.i("NovaBoardDel", "repeat bailed: hit moved off BACKSPACE")
+                        return
+                    }
                     deleteRepeatTriggered = true
+                    AppLog.i("NovaBoardDel", "repeat tick -> onQuickDelete")
                     val queued =
                         if (quickDelete) {
                             listener?.onQuickDelete() ?: 0

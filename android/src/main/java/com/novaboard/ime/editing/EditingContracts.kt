@@ -50,7 +50,6 @@ fun quickDeleteUnits(result: QuickDeleteResult): Int =
     when (result) {
         is QuickDeleteResult.Deleted -> 1
         is QuickDeleteResult.KeyBurst -> result.events
-        QuickDeleteResult.WordBackspace -> 1
         // A no-op delete (nothing observable in a normal editor) removes nothing and counts as
         // zero events so the hold-repeat stays quiescent instead of ticking forever.
         QuickDeleteResult.Idle -> 0

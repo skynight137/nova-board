@@ -252,6 +252,43 @@ class HotkeyControllerTest {
     }
 
     @Test
+    fun functionRowMapsToSequentialKeyCodes() {
+        // The F1..F12 enum entries must land on KeyEvent.KEYCODE_F1..KEYCODE_F12 in order — the
+        // dispatch computes the code by ordinal offset from KEYCODE_F1, so one wrong declaration
+        // order silently shifts the whole row.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+
+        controller.dispatch(HotkeyAction.F1)
+        controller.dispatch(HotkeyAction.F12)
+        controller.dispatch(HotkeyAction.INSERT)
+
+        assertEquals(
+            listOf(
+                KeyEvent.KEYCODE_F1 to 0,
+                KeyEvent.KEYCODE_F12 to 0,
+                KeyEvent.KEYCODE_INSERT to 0,
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun armedCtrlAppliesToFunctionKeys() {
+        // Ctrl+F5 must reach the editor as a real chord (browsers: hard reload).
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+
+        controller.dispatch(HotkeyAction.F5)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_F5 to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
     fun nonNavigationHotkeysIgnoreArmedShift() {
         val editor = FakeEditor()
         val sent = mutableListOf<Pair<Int, Int>>()
