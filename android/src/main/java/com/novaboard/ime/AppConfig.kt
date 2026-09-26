@@ -8,20 +8,52 @@ package com.novaboard.ime
 object AppConfig {
     // region Quick delete
     /** Spacing used when delivering a burst of DEL key events to foreign/terminal editors. */
-    const val QUICK_DELETE_KEY_SPACING_MS = 80L
+    const val QUICK_DELETE_KEY_SPACING_MS = 100L
 
     /**
      * Repeat cadence for held quick-delete, matched to the long-press trigger so word deletion
      * stays controllable.
      */
-    const val QUICK_DELETE_REPEAT_MS = 450L
+    const val QUICK_DELETE_REPEAT_MS = 350L
     // endregion
 
     // region Cursor / gesture
-    const val SURROUNDING_TEXT_LIMIT = 128
+    const val SURROUNDING_TEXT_LIMIT = 125
     const val CURSOR_REPEAT_INITIAL_DELAY_MS = 350L
-    const val CURSOR_REPEAT_INTERVAL_MS = 70L
-    const val SUGGESTION_REFRESH_DELAY_MS = 40L
+    const val CURSOR_REPEAT_INTERVAL_MS = 75L
+    const val SUGGESTION_REFRESH_DELAY_MS = 50L
+    // endregion
+
+    // region Word boundaries
+    /**
+     * Punctuation that ends the in-flight word: committing one promotes the tracked word so
+     * suggestions restart from a clean word. `.` is listed defensively — it is committed by the
+     * dedicated period key path, not this set.
+     */
+    val WORD_BOUNDARY_CHARS = setOf('.', '!', '?')
+    // endregion
+
+    // region Gesture typing
+    /** Minimum pointer travel (dp) before a letter-key press is treated as a gesture. */
+    const val GESTURE_MIN_TRAVEL_DP = 20
+
+    /**
+     * Minimum distinct keys in a trail before it is committed as a word gesture. Two-key slides are
+     * too easily produced by a drifting tap, so they fall back to tapping the first key.
+     */
+    const val GESTURE_MIN_TRAIL_KEYS = 3
+
+    /** Maximum gesture word candidates considered when committing a trail. */
+    const val GESTURE_MAX_RESULTS = 3
+
+    /** Score bonus when the matched word ends on the trail's final key. */
+    const val GESTURE_ENDPOINT_BONUS = 40
+
+    /** Score bonus when the word's key path exactly matches the collapsed trail. */
+    const val GESTURE_EXACT_PATH_BONUS = 25
+
+    /** Score penalty per extra key crossed between matched letters. */
+    const val GESTURE_SKIP_PENALTY = 8
     // endregion
 
     // region GIF
@@ -42,31 +74,26 @@ object AppConfig {
     // endregion
 
     // region Deletion
-    /**
-     * Key-event burst size for quick delete in a Type-Null Editor where the text before the cursor
-     * cannot be observed.
-     */
-    const val KEY_EVENT_QUICK_DELETE_BURST = 10
-
     /** Bounded so an unobservable buffer cannot trigger an unbounded run of deletes. */
-    const val BEFORE_CURSOR_LIMIT = 128
+    const val BEFORE_CURSOR_LIMIT = 125
     // endregion
 
     // region Preference keys
     /** Per-row height of the main keyboard, in dp (mirrored by every panel search keyboard). */
-    const val KEY_ROW_HEIGHT_DP = 58
+    const val KEY_ROW_HEIGHT_DP = 50
 
     /** Height of the hotkeys bar shown above a panel search keyboard, in dp. */
-    const val HOTKEYS_HEIGHT_DP = 52
+    const val HOTKEYS_HEIGHT_DP = 50
 
     /** Height of the clipboard item-detail action bar, in dp. */
-    const val PANEL_ACTION_BAR_HEIGHT_DP = 56
+    const val PANEL_ACTION_BAR_HEIGHT_DP = 50
 
     const val SHOW_NUMBER_ROW = "show_number_row"
     const val SHOW_ARROW_KEYS = "show_arrow_keys"
     const val KEY_POPUPS = "key_popups"
     const val CURSOR_CONTROL = "cursor_control"
     const val QUICK_DELETE = "quick_delete"
+    const val GESTURE_TYPING = "gesture_typing"
     const val DEDICATED_EMOJI_KEY = "dedicated_emoji_key"
     const val SOUND_ON_KEYPRESS = "sound_on_keypress"
     const val VIBRATION_ON_KEYPRESS = "vibration_on_keypress"
@@ -74,8 +101,17 @@ object AppConfig {
     const val CLEAR_TYPING_DATA = "clear_typing_data"
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
+    /** Total non-pinned clipboard rows kept (text AND images). See ClipboardHistoryManager. */
+    const val CLIPBOARD_MAX_ITEMS = "clipboard_max_items"
+    /** Days an unpinned clip survives untouched before expiry. 0 = never expire. */
+    const val CLIPBOARD_MAX_AGE_DAYS = "clipboard_max_age_days"
+    const val DEFAULT_CLIPBOARD_MAX_ITEMS_INDEX = 2 // 40 rows — the historical cap
+    const val DEFAULT_CLIPBOARD_MAX_AGE_INDEX = 0 // 0 = keep forever (historical behavior)
     const val KEYBOARD_HEIGHT_SCALE = "keyboard_height_scale"
     const val TOOLBAR_ORDER = "toolbar_order"
+    const val HOTKEY_LOCK_ENABLED = "hotkey_lock_enabled"
+    const val HOTKEY_ORDER = "hotkey_order"
+    const val HOTKEY_MACROS = "hotkey_macros"
     const val DEFAULT_IMAGE_CLIPBOARD_HISTORY = false
     const val DEFAULT_KEYBOARD_HEIGHT_SCALE = 100
     // endregion

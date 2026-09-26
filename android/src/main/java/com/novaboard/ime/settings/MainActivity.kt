@@ -17,8 +17,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.FrameLayout
-import android.widget.GridLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -33,8 +34,10 @@ import com.novaboard.ime.AppConfig
 import com.novaboard.ime.BuildConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
-import com.novaboard.ime.emoji.EmojiPanel
-import com.novaboard.ime.model.Key
+import com.novaboard.ime.hotkeys.HotkeyController
+import com.novaboard.ime.hotkeys.HotkeyLayoutStore
+import com.novaboard.ime.hotkeys.HotkeyMacroStore
+import com.novaboard.ime.hotkeys.StandardHotkey
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.theme.ThemeMode
 import com.novaboard.ime.util.AppLog
@@ -67,9 +70,45 @@ class MainActivity : AppCompatActivity() {
                 }
         }
 
+    /** TEMPORARY quick-delete diagnostic. Remove with every other "NovaBoardDel" reference. */
+    private fun diagBuildInfo() {
+        val lines =
+            mutableListOf(
+                "DIAG v4 built 2026-09-22 01:03 UTC | app=$packageName vc=${BuildConfig.VERSION_CODE}"
+            )
+        lines +=
+            runCatching {
+                    val m =
+                        Class.forName("com.novaboard.ime.NovaBoardService")
+                            .getDeclaredMethod("deletionController")
+                    "deletionController -> ${m.returnType.simpleName}"
+                }
+                .getOrElse { "deletionController -> MISSING (${it.javaClass.simpleName})" }
+        lines +=
+            runCatching {
+                    "currentIME=" +
+                        android.provider.Settings.Secure.getString(
+                            contentResolver,
+                            android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
+                        )
+                }
+                .getOrElse { "currentIME=? (${it.javaClass.simpleName})" }
+        lines +=
+            runCatching {
+                    "enabledIMEs=" +
+                        getSystemService(InputMethodManager::class.java)
+                            ?.enabledInputMethodList
+                            ?.joinToString(",") { it.packageName }
+                }
+                .getOrElse { "enabledIMEs=? (${it.javaClass.simpleName})" }
+        lines.forEach { AppLog.i("NovaBoardDel", it) }
+        Toast.makeText(this, lines.joinToString("\n"), Toast.LENGTH_LONG).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         AppLog.init(this)
         AppLog.i("MainActivity", "Settings screen opened")
+        diagBuildInfo()
         ThemeManager.applyStored(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -101,6 +140,7 @@ class MainActivity : AppCompatActivity() {
             imm.showInputMethodPicker()
         }
         findViewById<Button>(R.id.btnExportLog).setOnClickListener { showExportLogDialog() }
+        findViewById<Button>(R.id.btnClearLog).setOnClickListener { showClearLogDialog() }
         findViewById<Button>(R.id.btnCheckForUpdates).setOnClickListener {
             try {
                 startActivity(
@@ -135,8 +175,16 @@ class MainActivity : AppCompatActivity() {
                         R.string.key_popups_summary,
                         AppConfig.KEY_POPUPS,
                     ),
+                    PreferenceSpec(
+                        R.string.lock_combo,
+                        R.string.lock_combo_summary,
+                        AppConfig.HOTKEY_LOCK_ENABLED,
+                    ),
                 ),
             )
+        }
+        findViewById<Button>(R.id.btnHotkeyOrder).setOnClickListener {
+            showHotkeyOrderPage()
         }
         findViewById<ImageButton>(R.id.btnLayoutPreview).setOnClickListener {
             showLayoutPreview()
@@ -154,6 +202,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.quick_delete,
                         R.string.quick_delete_summary,
                         AppConfig.QUICK_DELETE,
+                    ),
+                    PreferenceSpec(
+                        R.string.gesture_typing,
+                        R.string.gesture_typing_summary,
+                        AppConfig.GESTURE_TYPING,
                     ),
                 ),
             )
@@ -180,6 +233,42 @@ class MainActivity : AppCompatActivity() {
                         AppConfig.IMAGE_CLIPBOARD_HISTORY,
                     )
                 ),
+                onContent = { content ->
+                    addChoiceRow(
+                        content,
+                        title = getString(R.string.clipboard_max_items),
+                        summary = getString(R.string.clipboard_max_items_summary),
+                        valueLabel = { idx ->
+                            val n = CLIPBOARD_SIZE_CHOICES[idx]
+                            getString(R.string.clipboard_max_items_value, n)
+                        },
+                        currentIndex = { KeyboardPreferences.getClipboardMaxItems(this) },
+                        maxIndex = CLIPBOARD_SIZE_CHOICES.lastIndex,
+                        onPick = { idx ->
+                            KeyboardPreferences.setClipboardMaxItemsIndex(this, idx)
+                        },
+                    )
+                    addChoiceRow(
+                        content,
+                        title = getString(R.string.clipboard_max_age),
+                        summary = getString(R.string.clipboard_max_age_summary),
+                        valueLabel = { idx ->
+                            val days = CLIPBOARD_AGE_CHOICES[idx]
+                            if (days == 0) getString(R.string.clipboard_max_age_forever)
+                            else
+                                resources.getQuantityString(
+                                    R.plurals.clipboard_max_age_days,
+                                    days,
+                                    days,
+                                )
+                        },
+                        currentIndex = { KeyboardPreferences.getClipboardMaxAgeDays(this) },
+                        maxIndex = CLIPBOARD_AGE_CHOICES.lastIndex,
+                        onPick = { idx ->
+                            KeyboardPreferences.setClipboardMaxAgeIndex(this, idx)
+                        },
+                    )
+                },
             )
         }
         findViewById<Button>(R.id.btnSoundSettings).setOnClickListener {
@@ -220,12 +309,14 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnEnable, R.drawable.ic_keyboard)
         setSettingsRowIcon(R.id.btnSwitch, R.drawable.ic_keyboard)
         setSettingsRowIcon(R.id.btnLayoutSettings, R.drawable.ic_keyboard)
+        setSettingsRowIcon(R.id.btnHotkeyOrder, R.drawable.ic_hotkeys)
         setSettingsRowIcon(R.id.btnTypingSettings, R.drawable.ic_typing)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
         setSettingsRowIcon(R.id.btnIncognito, R.drawable.ic_privacy)
         setSettingsRowIcon(R.id.btnExportLog, R.drawable.ic_info)
+        setSettingsRowIcon(R.id.btnClearLog, R.drawable.ic_reset)
         setSettingsRowIcon(R.id.btnCheckForUpdates, R.drawable.ic_info)
         setSettingsRowIcon(R.id.btnThemeSettings, R.drawable.ic_theme)
         setSettingsRowIcon(R.id.btnResetSettings, R.drawable.ic_reset)
@@ -263,6 +354,27 @@ class MainActivity : AppCompatActivity() {
             )
             recreate()
         }
+    }
+
+    /**
+     * Clears the app-owned diagnostic log so an exported report only contains fresh events.
+     * Destructive, so it asks first; the result is reported in a toast either way.
+     */
+    private fun showClearLogDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.clear_app_log_confirm_title)
+            .setMessage(R.string.clear_app_log_confirm_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.clear_app_log_confirm_yes) { _, _ ->
+                val cleared = runCatching { AppLog.clearLogs() }.getOrDefault(false)
+                Toast.makeText(
+                        this,
+                        if (cleared) R.string.clear_app_log_done else R.string.clear_app_log_failed,
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+            .show()
     }
 
     private fun showExportLogDialog() {
@@ -321,7 +433,11 @@ class MainActivity : AppCompatActivity() {
         button.contentDescription = getString(R.string.incognito_summary)
     }
 
-    private fun showPreferencePage(titleRes: Int, specs: List<PreferenceSpec>) {
+    private fun showPreferencePage(
+        titleRes: Int,
+        specs: List<PreferenceSpec>,
+        onContent: ((LinearLayout) -> Unit)? = null,
+    ) {
         val content =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -449,7 +565,169 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
+        onContent?.invoke(content)
         showSettingsContentPage(titleRes, content, includePreview = true)
+    }
+
+    /**
+     * A tappable setting row whose value is chosen from a fixed list via a dialog (row budget,
+     * retention lifetime). Mirrors the switch-row layout: title + summary left, current value
+     * right; tapping cycles nothing — it opens the picker.
+     */
+    private fun addChoiceRow(
+        content: LinearLayout,
+        title: String,
+        summary: String,
+        valueLabel: (Int) -> String,
+        currentIndex: () -> Int,
+        maxIndex: Int,
+        onPick: (Int) -> Unit,
+    ) {
+        val valueView =
+            TextView(this).apply {
+                text = valueLabel(currentIndex())
+                textSize = 14f
+                setTextColor(getColor(R.color.kb_accent))
+                setPadding(dp(12), 0, 0, 0)
+            }
+        val row =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
+                isClickable = true
+                isFocusable = true
+                val labels =
+                    LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams =
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                labels.addView(
+                    TextView(this@MainActivity).apply {
+                        text = title
+                        textSize = 16f
+                        setTextColor(getColor(R.color.kb_key_text))
+                    }
+                )
+                labels.addView(
+                    TextView(this@MainActivity).apply {
+                        text = summary
+                        textSize = 12f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                    }
+                )
+                addView(labels)
+                addView(valueView)
+                setOnClickListener {
+                    val start = currentIndex()
+                    val options = Array(maxIndex + 1) { valueLabel(it) }
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(title)
+                        .setSingleChoiceItems(options, start) { dialog, which ->
+                            onPick(which)
+                            valueView.text = valueLabel(which)
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+            }
+        content.addView(row)
+    }
+
+    /**
+     * Hide/show each standard hotkey, and reorder them by dragging. The draggable row at the top is
+     * the live keyboard hotkey row rendered by the same [HotkeyController] the keyboard uses, so
+     * the visuals, drag semantics, and persisted order are identical to long-pressing a key on the
+     * keyboard itself. Checkboxes below only control visibility.
+     */
+    private fun showHotkeyOrderPage() {
+        val scroll =
+            ScrollView(this).apply {
+                setPadding(dp(16), dp(8), dp(16), dp(24))
+            }
+        val content =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+        scroll.addView(content)
+        content.addView(
+            TextView(this).apply {
+                text = getString(R.string.hotkey_visibility_hint)
+                textSize = 13f
+                setTextColor(getColor(R.color.kb_toolbar_icon))
+                setPadding(0, 0, 0, dp(12))
+            }
+        )
+
+        // Live, drag-reorderable copy of the keyboard's hotkey row. Display-only controller (no
+        // input connection), so a stray tap in settings can never reach the editor.
+        val row =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(4), 0, dp(4), 0)
+            }
+        val rowScroller =
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(
+                    row,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                    ),
+                )
+            }
+        val controller =
+            HotkeyController(
+                getInputConnection = { null },
+                sendKeyViaIme = {},
+                sendKeyWithMetaViaIme = { _, _ -> },
+            )
+        fun rebuildRow() {
+            controller.build(
+                this,
+                row,
+                order = HotkeyLayoutStore.getOrder(this),
+                onAction = {},
+                includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
+                draggable = true,
+                onStandardOrderChanged = { newOrder ->
+                    HotkeyLayoutStore.setOrder(this, newOrder)
+                },
+            )
+        }
+        rebuildRow()
+        content.addView(
+            rowScroller,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(52),
+            ),
+        )
+
+        for (hk in StandardHotkey.DEFAULT_ORDER) {
+            content.addView(
+                CheckBox(this).apply {
+                    isChecked = HotkeyLayoutStore.getOrder(this@MainActivity).contains(hk)
+                    text = hk.label
+                    setTextColor(getColor(R.color.kb_key_text))
+                    setOnCheckedChangeListener { _, checked ->
+                        val order = HotkeyLayoutStore.getOrder(this@MainActivity).toMutableList()
+                        if (checked && !order.contains(hk)) {
+                            order.add(hk)
+                        } else if (!checked) {
+                            order.remove(hk)
+                        }
+                        HotkeyLayoutStore.setOrder(this@MainActivity, order)
+                        // Keep the draggable row in step with the visibility change.
+                        rebuildRow()
+                    }
+                }
+            )
+        }
+        showSettingsContentPage(R.string.hotkey_order, scroll, includePreview = false)
     }
 
     private fun showChoicePage(
@@ -580,9 +858,15 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    /**
+     * Display-only preview of the configured keyboard: renders the saved hotkey order, LOCK and
+     * macro buttons, number/arrow rows, and height exactly as the live keyboard would appear. It is
+     * deliberately non-interactive apart from the height slider, which resizes the preview live.
+     */
     private fun showLayoutPreview() {
         val preview = LayoutInflater.from(this).inflate(R.layout.keyboard_container, null)
         val keyboard = preview.findViewById<KeyboardView>(R.id.keyboardView)
+        keyboard.gestureTypingAllowed = false
         keyboard.applyPreferences()
         keyboard.setPage(
             if (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_NUMBER_ROW)) {
@@ -597,7 +881,24 @@ class MainActivity : AppCompatActivity() {
             } else {
                 View.GONE
             }
-        wirePreview(preview, keyboard)
+        preview.findViewById<View>(R.id.toolsBar).visibility = View.VISIBLE
+
+        // Render the configured hotkey row with a display-only controller so the preview shows the
+        // exact buttons (order, hidden keys, LOCK, saved macros) the live keyboard will show.
+        HotkeyController(
+                getInputConnection = { null },
+                sendKeyViaIme = {},
+                sendKeyWithMetaViaIme = { _, _ -> },
+            )
+            .build(
+                this,
+                preview.findViewById(R.id.hotkeysRow),
+                order = HotkeyLayoutStore.getOrder(this),
+                onAction = {},
+                includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
+                macros = HotkeyMacroStore.getMacros(this),
+            )
+        preview.findViewById<View>(R.id.hotkeysScroller).visibility = View.VISIBLE
 
         val content =
             LinearLayout(this).apply {
@@ -667,188 +968,6 @@ class MainActivity : AppCompatActivity() {
             includePreview = false,
             contentMatchParent = true,
         )
-    }
-
-    private fun wirePreview(root: View, keyboard: KeyboardView) {
-        val toolsBar = root.findViewById<View>(R.id.toolsBar)
-        val toggle = root.findViewById<ImageButton>(R.id.btnToggleStripFromSuggestions)
-        toggle.setOnClickListener {
-            val expanded = toolsBar.visibility != View.VISIBLE
-            toolsBar.visibility = if (expanded) View.VISIBLE else View.GONE
-            toggle.setImageResource(
-                if (expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_up
-            )
-            toggle.contentDescription =
-                getString(if (expanded) R.string.cd_collapse_tools else R.string.cd_expand_tools)
-        }
-        root.findViewById<ImageButton>(R.id.btnMore).setOnClickListener {
-            showPreviewTools(root)
-        }
-        root.findViewById<ImageButton>(R.id.btnClipboard).setOnClickListener {
-            showPreviewPanel(root, R.string.preview_clipboard, "No clipboard items yet")
-        }
-        root.findViewById<ImageButton>(R.id.btnVoice).setOnClickListener {
-            Toast.makeText(this, R.string.preview_voice_ready, Toast.LENGTH_SHORT).show()
-        }
-        root.findViewById<ImageButton>(R.id.btnHotkeys).setOnClickListener {
-            root.findViewById<View>(R.id.hotkeysScroller).visibility = View.VISIBLE
-            root.findViewById<View>(R.id.cursorRow).visibility = View.GONE
-        }
-        keyboard.listener =
-            object : KeyboardView.OnKeyListener {
-                override fun onKey(key: Key, outputChar: String) = Unit
-
-                override fun onBackspace() = Unit
-
-                override fun onEnter() = Unit
-
-                override fun onShiftToggled(shiftOn: Boolean, capsLock: Boolean) = Unit
-
-                override fun onSwitchToSymbols() = Unit
-
-                override fun onSwitchToLetters() = Unit
-
-                override fun onCursorMove(direction: Int) = Unit
-
-                override fun onQuickDelete(): Int = 0
-
-                override fun onEmoji() {
-                    val container = root.findViewById<FrameLayout>(R.id.emojiPanelContainer)
-                    val previewContext = this@MainActivity
-                    val field =
-                        android.widget.EditText(previewContext).apply {
-                            isFocusable = false
-                            visibility = View.GONE
-                        }
-                    val close =
-                        android.widget.ImageButton(previewContext).apply { visibility = View.GONE }
-                    val controller = com.novaboard.ime.panel.PanelSearchController(field, close)
-                    EmojiPanel(
-                            previewContext,
-                            controller,
-                            0,
-                            onPick = {},
-                            onClose = {},
-                        )
-                        .show(container)
-                }
-            }
-    }
-
-    private fun showPreviewTools(root: View) {
-        val overlay = root.findViewById<FrameLayout>(R.id.overlayPanelContainer)
-        overlay.removeAllViews()
-        val panel =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(getColor(R.color.kb_background))
-                setPadding(dp(12), dp(8), dp(12), dp(12))
-            }
-        val header =
-            LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-            }
-        header.addView(
-            TextView(this).apply {
-                text = getString(R.string.preview_tools)
-                textSize = 18f
-                setTextColor(getColor(R.color.kb_key_text))
-                layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f)
-            }
-        )
-        header.addView(
-            ImageButton(this).apply {
-                setImageResource(R.drawable.ic_arrow_back)
-                contentDescription = getString(R.string.preview_close_panel)
-                setBackgroundColor(Color.TRANSPARENT)
-                setColorFilter(getColor(R.color.kb_toolbar_icon))
-                minimumWidth = dp(48)
-                minimumHeight = dp(48)
-                setOnClickListener { overlay.visibility = View.GONE }
-            },
-            LinearLayout.LayoutParams(dp(48), dp(56)),
-        )
-        panel.addView(header)
-        val grid = GridLayout(this).apply { columnCount = 3 }
-        listOf(
-                R.string.cd_clipboard to R.drawable.ic_clipboard,
-                R.string.cd_hotkeys to R.drawable.ic_hotkeys,
-                R.string.cd_voice to R.drawable.ic_mic,
-                R.string.cd_emoji to R.drawable.ic_keyboard,
-                R.string.tool_resize to R.drawable.ic_more,
-            )
-            .forEach { (labelRes, iconRes) ->
-                val cell =
-                    ImageButton(this).apply {
-                        setImageResource(iconRes)
-                        contentDescription = getString(labelRes)
-                        setBackgroundColor(Color.TRANSPARENT)
-                        setColorFilter(getColor(R.color.kb_toolbar_icon))
-                        setOnClickListener {
-                            overlay.visibility = View.GONE
-                            when (labelRes) {
-                                R.string.cd_emoji ->
-                                    root
-                                        .findViewById<KeyboardView>(R.id.keyboardView)
-                                        .listener
-                                        ?.onEmoji()
-                                R.string.cd_clipboard ->
-                                    showPreviewPanel(
-                                        root,
-                                        R.string.preview_clipboard,
-                                        "No clipboard items yet",
-                                    )
-                            }
-                        }
-                    }
-                grid.addView(
-                    cell,
-                    GridLayout.LayoutParams().apply {
-                        width = 0
-                        height = dp(64)
-                        columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                    },
-                )
-            }
-        panel.addView(grid)
-        overlay.addView(panel)
-        overlay.visibility = View.VISIBLE
-    }
-
-    private fun showPreviewPanel(root: View, titleRes: Int, message: String) {
-        val overlay = root.findViewById<FrameLayout>(R.id.overlayPanelContainer)
-        overlay.removeAllViews()
-        val panel =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(getColor(R.color.kb_background))
-                setPadding(dp(16), dp(8), dp(16), dp(16))
-            }
-        panel.addView(
-            TextView(this).apply {
-                text = getString(titleRes)
-                textSize = 18f
-                setTextColor(getColor(R.color.kb_key_text))
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, 0, dp(12))
-            }
-        )
-        panel.addView(
-            TextView(this).apply {
-                text = message
-                textSize = 16f
-                setTextColor(getColor(R.color.kb_toolbar_icon))
-                setPadding(0, dp(16), 0, dp(16))
-            }
-        )
-        panel.addView(
-            Button(this).apply {
-                text = getString(R.string.preview_close_panel)
-                setOnClickListener { overlay.visibility = View.GONE }
-            }
-        )
-        overlay.addView(panel)
-        overlay.visibility = View.VISIBLE
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

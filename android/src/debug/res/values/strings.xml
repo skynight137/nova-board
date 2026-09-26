@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds install beside a release (com.novaboard.ime vs .debug). A distinct label
+     prevents mistaking one for the other when both show "NovaBoard" in the launcher/IME picker. -->
+<resources>
+    <string name="app_name">NovaBoard dev</string>
+    <string name="settings_title">NovaBoard dev settings</string>
+</resources>

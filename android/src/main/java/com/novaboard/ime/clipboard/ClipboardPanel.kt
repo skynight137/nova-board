@@ -311,7 +311,7 @@ class ClipboardPanel(
             KeyType.SPACE -> {
                 val ch = outputChar.firstOrNull() ?: return true
                 if (searchKeyboardHost.handleModifiedChar(ch)) return true
-                searchField.append(outputChar)
+                insertAtCursor(outputChar)
             }
             KeyType.BACKSPACE -> {
                 val start = searchField.selectionStart
@@ -328,6 +328,18 @@ class ClipboardPanel(
     }
 
     fun handleBackspace(): Boolean = handleKey(Key(KeyType.BACKSPACE, ""), "")
+
+    /** Replaces the selection with [text] at the caret (append would always go to END). */
+    private fun insertAtCursor(text: String) {
+        val editable = searchField.text ?: return
+        val start = searchField.selectionStart.coerceAtLeast(0)
+        val end = searchField.selectionEnd.coerceAtLeast(0)
+        if (start != end) {
+            editable.delete(minOf(start, end), maxOf(start, end))
+        }
+        val at = searchField.selectionStart.coerceIn(0, editable.length)
+        editable.insert(at, text)
+    }
 
     /** Mirror the main keyboard's hotkeys visibility onto the panel search keyboard. */
     fun setHotkeysVisible(visible: Boolean) {
@@ -407,7 +419,23 @@ class ClipboardPanel(
 
     fun refresh() {
         val list = filterClipboardItems(history.getItems(), searchQuery)
+        // Keep the viewport anchored: a new copy lands at the BOTTOM of the visible order, so
+        // DiffUtil can shift or rebind rows underneath a mid-scroll user and snap them to the
+        // top. Restore the anchor row after dispatch. (notifyDataSetChanged used to do this
+        // implicitly and terribly — it rebound everything, which is what made scrolling feel like
+        // loading.)
+        val layoutManager = recycler.layoutManager as? LinearLayoutManager
+        val anchor = layoutManager?.findFirstVisibleItemPosition() ?: -1
+        val offset =
+            if (anchor >= 0) {
+                layoutManager?.findViewByPosition(anchor)?.top?.minus(recycler.paddingTop) ?: 0
+            } else {
+                0
+            }
         adapter.submit(list)
+        if (anchor >= 0 && anchor < list.size) {
+            layoutManager?.scrollToPositionWithOffset(anchor, offset)
+        }
         emptyLabel.text =
             if (searchQuery.trim().isEmpty()) {
                 context.getString(R.string.clipboard_empty)

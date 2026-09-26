@@ -1,34 +1,21 @@
 package com.novaboard.ime.editing
 
-/** A word boundary for deletion: whitespace or a URL-style path separator (`/`). */
-private fun isWordSeparator(c: Char): Boolean = c.isWhitespace() || c == '/'
-
 /**
- * Returns the number of UTF-16 code units needed to remove the previous word and any whitespace
- * immediately before the cursor.
+ * A word boundary for deletion: any non-alphanumeric character (whitespace or symbol), with one
+ * exception — the apostrophe stays inside the word, so `don't` and `it's` delete as a single word
+ * like a standard editor does.
  */
-fun previousWordDeletionCount(textBeforeCursor: String): Int {
-    if (textBeforeCursor.isEmpty()) return 0
-
-    var wordEnd = textBeforeCursor.length
-    while (wordEnd > 0 && isWordSeparator(textBeforeCursor[wordEnd - 1])) {
-        wordEnd--
-    }
-
-    var wordStart = wordEnd
-    while (wordStart > 0 && !isWordSeparator(textBeforeCursor[wordStart - 1])) {
-        wordStart--
-    }
-    return textBeforeCursor.length - wordStart
-}
+private fun isWordSeparator(c: Char): Boolean = c != '\'' && !c.isLetterOrDigit()
 
 /**
- * Like [previousWordDeletionCount], but when the cursor sits right after a separator it also counts
+ * Removes the word before the cursor; when the cursor sits right after a separator it also counts
  * the separator run and the word before it. Used for quick-delete, where deleting a trailing
  * separator without the preceding word would otherwise stall at every word boundary.
  *
- * Words are split on whitespace and on `/`, so a URL such as `https://some.com/path/path` is
- * removed segment by segment (`path`, `path/`, `some.com`, `https://`) rather than all at once.
+ * Words are split on every non-alphanumeric character (whitespace and all symbols, e.g. `.`, `:`,
+ * `/`, `,`) except the apostrophe, which stays word-internal (`don't` is one word), so
+ * `https://some.com/path` is removed segment by segment (`path`, `com`, `https:`) and `foo,bar` is
+ * removed as `bar` then `foo,`.
  */
 fun quickDeleteCount(textBeforeCursor: String): Int {
     if (textBeforeCursor.isEmpty()) return 0
@@ -63,4 +50,7 @@ fun quickDeleteUnits(result: QuickDeleteResult): Int =
     when (result) {
         is QuickDeleteResult.Deleted -> 1
         is QuickDeleteResult.KeyBurst -> result.events
+        // A no-op delete (nothing observable in a normal editor) removes nothing and counts as
+        // zero events so the hold-repeat stays quiescent instead of ticking forever.
+        QuickDeleteResult.Idle -> 0
     }

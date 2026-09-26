@@ -46,12 +46,14 @@ class HotkeyControllerTest {
         editor: FakeEditor,
         sentKeys: MutableList<Pair<Int, Int>>,
         resolve: (Char) -> Int = { KeyEvent.KEYCODE_V },
+        isTerminal: Boolean = false,
     ) =
         HotkeyController(
             getInputConnection = { editor.connection },
             sendKeyViaIme = { sentKeys.add(it to 0) },
             sendKeyWithMetaViaIme = { keyCode, metaState -> sentKeys.add(keyCode to metaState) },
             resolveKeyCode = resolve,
+            isTerminalEditor = { isTerminal },
         )
 
     @Test
@@ -85,6 +87,75 @@ class HotkeyControllerTest {
         assertTrue(sent.isEmpty())
         assertTrue(editor.committed.isEmpty())
         assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun terminalSkipsClipboardShortcutAndSendsControlCharacter() {
+        // Terminals (auto-detected type-null editors) must receive real control characters:
+        // Ctrl+C is the interrupt (^C), not a copy shortcut, so no context-menu action may be
+        // attempted even when the editor would otherwise claim to handle copy.
+        val editor = FakeEditor(handledActions = setOf(android.R.id.copy))
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller =
+            controller(
+                editor,
+                sent,
+                resolve = { KeyEvent.KEYCODE_C },
+                isTerminal = true,
+            )
+        controller.setCtrlArmed(true)
+
+        controller.sendCharWithModifiers('c')
+
+        assertTrue(editor.contextActions.isEmpty())
+        assertEquals(listOf(KeyEvent.KEYCODE_C to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun oneTapControlKeySendsRawChordEvenWhenEditorHandlesCopy() {
+        // The whole point of the ^C button: one tap, no CTRL arming, and a real control character
+        // even in an editor that would happily claim Ctrl+C as "copy" (a browser, a web terminal
+        // that reports a normal input type). If this ever routes through performContextMenuAction,
+        // ^C stops interrupting.
+        val editor = FakeEditor(handledActions = setOf(android.R.id.copy))
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller =
+            controller(editor, sent, resolve = { KeyEvent.KEYCODE_C }, isTerminal = false)
+
+        controller.dispatch(HotkeyAction.CTRL_C)
+
+        assertTrue(editor.contextActions.isEmpty())
+        assertEquals(listOf(KeyEvent.KEYCODE_C to KeyEvent.META_CTRL_ON), sent)
+    }
+
+    @Test
+    fun oneTapControlKeyDoesNotDisturbArmedModifiers() {
+        // Tapping ^C is self-contained: it must not silently consume an armed CTRL the user set up
+        // for a different chord.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent, resolve = { KeyEvent.KEYCODE_C })
+        controller.setCtrlArmed(true)
+
+        controller.dispatch(HotkeyAction.CTRL_C)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_C to KeyEvent.META_CTRL_ON), sent)
+        assertTrue(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun unmappableControlKeySendsNothing() {
+        // A device whose key-character map has no letter must not emit a bogus KEYCODE_UNKNOWN
+        // chord.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent, resolve = { KeyEvent.KEYCODE_UNKNOWN })
+
+        controller.dispatch(HotkeyAction.CTRL_Z)
+
+        assertTrue(sent.isEmpty())
+        assertTrue(editor.committed.isEmpty())
     }
 
     @Test
@@ -130,5 +201,251 @@ class HotkeyControllerTest {
         assertTrue(sent.isEmpty())
         assertEquals(listOf("z"), editor.committed)
         assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun shiftArmedHomeSendsShiftMetaForSelection() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setShiftArmed(true)
+
+        controller.dispatch(HotkeyAction.HOME)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_MOVE_HOME to KeyEvent.META_SHIFT_ON), sent)
+        assertTrue(controller.isShiftArmed())
+    }
+
+    @Test
+    fun shiftStaysArmedAcrossNavigationKeysSoSelectionExtends() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setShiftArmed(true)
+
+        controller.dispatch(HotkeyAction.HOME)
+        controller.dispatch(HotkeyAction.END)
+        controller.dispatch(HotkeyAction.PGUP)
+        controller.dispatch(HotkeyAction.PGDN)
+
+        assertEquals(
+            listOf(
+                KeyEvent.KEYCODE_MOVE_HOME to KeyEvent.META_SHIFT_ON,
+                KeyEvent.KEYCODE_MOVE_END to KeyEvent.META_SHIFT_ON,
+                KeyEvent.KEYCODE_PAGE_UP to KeyEvent.META_SHIFT_ON,
+                KeyEvent.KEYCODE_PAGE_DOWN to KeyEvent.META_SHIFT_ON,
+            ),
+            sent,
+        )
+        assertTrue(controller.isShiftArmed())
+    }
+
+    @Test
+    fun navigationKeysSendNoMetaWhenShiftIsNotArmed() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+
+        controller.dispatch(HotkeyAction.END)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_MOVE_END to 0), sent)
+    }
+
+    @Test
+    fun functionRowMapsToSequentialKeyCodes() {
+        // The F1..F12 enum entries must land on KeyEvent.KEYCODE_F1..KEYCODE_F12 in order — the
+        // dispatch computes the code by ordinal offset from KEYCODE_F1, so one wrong declaration
+        // order silently shifts the whole row.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+
+        controller.dispatch(HotkeyAction.F1)
+        controller.dispatch(HotkeyAction.F12)
+        controller.dispatch(HotkeyAction.INSERT)
+
+        assertEquals(
+            listOf(
+                KeyEvent.KEYCODE_F1 to 0,
+                KeyEvent.KEYCODE_F12 to 0,
+                KeyEvent.KEYCODE_INSERT to 0,
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun armedCtrlAppliesToFunctionKeys() {
+        // Ctrl+F5 must reach the editor as a real chord (browsers: hard reload).
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+
+        controller.dispatch(HotkeyAction.F5)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_F5 to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun nonNavigationHotkeysIgnoreArmedShift() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setShiftArmed(true)
+
+        controller.dispatch(HotkeyAction.ESC)
+        controller.dispatch(HotkeyAction.DEL)
+
+        assertEquals(
+            listOf(KeyEvent.KEYCODE_ESCAPE to 0, KeyEvent.KEYCODE_FORWARD_DEL to 0),
+            sent,
+        )
+        assertTrue(controller.isShiftArmed())
+    }
+
+    @Test
+    fun disarmClearsShift() {
+        val editor = FakeEditor()
+        val controller = controller(editor, mutableListOf())
+        controller.setShiftArmed(true)
+
+        controller.disarm()
+
+        assertFalse(controller.isShiftArmed())
+    }
+
+    @Test
+    fun ctrlArmedArrowSendsCtrlMetaAndConsumesModifier() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+
+        controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun altArmedArrowSendsAltMetaAndConsumesModifier() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setAltArmed(true)
+
+        controller.sendNavKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_RIGHT to KeyEvent.META_ALT_ON), sent)
+        assertFalse(controller.isAltArmed())
+    }
+
+    @Test
+    fun combinedCtrlShiftChordSendsBothMetaAndOnlyConsumesCtrl() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+        controller.setShiftArmed(true)
+
+        controller.sendNavKey(KeyEvent.KEYCODE_DPAD_LEFT)
+
+        assertEquals(
+            listOf(KeyEvent.KEYCODE_DPAD_LEFT to (KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)),
+            sent,
+        )
+        assertFalse(controller.isCtrlArmed())
+        assertTrue(controller.isShiftArmed())
+    }
+
+    @Test
+    fun ctrlHomeThenPlainArrowSendsHomeWithMetaThenBareArrow() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+
+        controller.dispatch(HotkeyAction.HOME)
+        controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN)
+
+        assertEquals(
+            listOf(
+                KeyEvent.KEYCODE_MOVE_HOME to KeyEvent.META_CTRL_ON,
+                KeyEvent.KEYCODE_DPAD_DOWN to 0,
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun recordingCapturesKeysWithoutDispatchingUntilUnlock() {
+        // In LOCK (recording) mode each key press is captured, not sent; nothing reaches the editor
+        // until UNLOCK replays the combination.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+        controller.beginRecording()
+
+        controller.recordStep { controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+
+        assertTrue(sent.isEmpty())
+        assertTrue(controller.isRecording())
+
+        controller.endRecording()
+
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isRecording())
+    }
+
+    @Test
+    fun unlockReplaysRecordedComboWithOriginalModifiers() {
+        // The requested flow: Ctrl+X (cut) then Ctrl+ArrowDown, both recorded and fired together on
+        // UNLOCK, each step keeping the modifiers armed when it was recorded.
+        val editor = FakeEditor(handledActions = setOf(android.R.id.cut))
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller = controller(editor, sent)
+        controller.setCtrlArmed(true)
+        controller.beginRecording()
+
+        controller.recordStep { controller.sendCharWithModifiers('x') }
+        controller.recordStep { controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+
+        controller.endRecording()
+
+        assertEquals(listOf(android.R.id.cut), editor.contextActions)
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isCtrlArmed())
+        assertFalse(controller.isRecording())
+    }
+
+    @Test
+    fun unlockReleasesModifiersAfterReplay() {
+        val controller = controller(FakeEditor(), mutableListOf())
+        controller.setCtrlArmed(true)
+        controller.beginRecording()
+        controller.recordStep { controller.sendNavKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+
+        controller.endRecording()
+
+        assertFalse(controller.isCtrlArmed())
+        assertFalse(controller.isRecording())
+    }
+
+    @Test
+    fun shiftStaysArmedAfterChord() {
+        // SHIFT is sticky by design: a Ctrl chord clears Ctrl/Alt but leaves SHIFT armed so a
+        // selection keeps extending across following keys.
+        val editor = FakeEditor()
+        val controller = controller(editor, mutableListOf())
+        controller.setShiftArmed(true)
+        controller.setCtrlArmed(true)
+
+        controller.sendCharWithModifiers('c')
+
+        assertFalse(controller.isCtrlArmed())
+        assertTrue(controller.isShiftArmed())
     }
 }

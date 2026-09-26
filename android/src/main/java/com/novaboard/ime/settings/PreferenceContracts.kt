@@ -7,10 +7,12 @@ private val booleanPreferenceDefaults =
         "key_popups" to false,
         "cursor_control" to true,
         "quick_delete" to true,
+        "gesture_typing" to true,
         "dedicated_emoji_key" to true,
         "sound_on_keypress" to false,
         "vibration_on_keypress" to false,
         "image_clipboard_history" to false,
+        "hotkey_lock_enabled" to true,
     )
 
 /** Pure default lookup used by Android storage and JVM preference-contract tests. */

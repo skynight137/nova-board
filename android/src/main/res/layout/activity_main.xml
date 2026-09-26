@@ -66,6 +66,12 @@
                 android:text="@string/layout_keys" />
 
             <Button
+                android:id="@+id/btnHotkeyOrder"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/hotkey_order" />
+
+            <Button
                 android:id="@+id/btnTypingSettings"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"
@@ -109,6 +115,12 @@
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"
                 android:text="@string/export_app_log" />
+
+            <Button
+                android:id="@+id/btnClearLog"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/clear_app_log" />
 
             <Button
                 android:id="@+id/btnCheckForUpdates"

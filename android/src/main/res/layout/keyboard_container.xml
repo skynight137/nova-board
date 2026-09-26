@@ -13,7 +13,7 @@
     <TextView
         android:id="@+id/incognitoBanner"
         android:layout_width="match_parent"
-         android:layout_height="@dimen/nb_toolbar_height"
+        android:layout_height="@dimen/nb_banner_height"
         android:background="@color/kb_incognito_background"
         android:clickable="true"
         android:focusable="true"
@@ -22,7 +22,7 @@
         android:paddingEnd="12dp"
         android:text="@string/incognito_on"
         android:textColor="@color/kb_incognito_text"
-        android:textSize="13sp"
+        android:textSize="12sp"
         android:visibility="gone" />
 
     <!-- Tools row expands above the always-visible prediction row. -->
@@ -31,16 +31,25 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <!-- Scrollable: the tool buttons are fixed-width and one more than a narrow phone can
+             show (Draft added), so overflow must scroll rather than clip the last icon. -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/nb_toolbar_height"
+            android:scrollbars="none">
+
         <LinearLayout
             android:id="@+id/toolsBar"
-            android:layout_width="match_parent"
-             android:layout_height="@dimen/nb_toolbar_height"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
             android:visibility="gone">
 
+            <ImageButton android:id="@+id/btnDraft" style="@style/NovaBoardToolIcon"
+                android:src="@drawable/ic_draft" android:contentDescription="@string/cd_draft" />
             <ImageButton android:id="@+id/btnClipboard" style="@style/NovaBoardToolIcon"
                 android:src="@drawable/ic_clipboard" android:contentDescription="@string/cd_clipboard" />
             <ImageButton android:id="@+id/btnHotkeys" style="@style/NovaBoardToolIcon"
@@ -52,11 +61,8 @@
             <ImageButton android:id="@+id/btnEmoji" style="@style/NovaBoardToolIcon"
                 android:src="@drawable/ic_emoji" android:contentDescription="@string/cd_emoji" />
 
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
         </LinearLayout>
+        </HorizontalScrollView>
 
         <LinearLayout
             android:id="@+id/suggestionBar"

@@ -46,7 +46,6 @@ NovaBoard/
 ├── .github/
 ├── docs/
 ├── gradle/libs.versions.toml
-├── scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
 ├── package.json
@@ -129,7 +128,6 @@ For development:
 ## Build and run
 
 ```bash
-source "$HOME/env.sh"
 ./gradlew :android:assembleDebug
 ```
 
@@ -146,7 +144,6 @@ The debug application ID is `com.novaboard.ime.debug`.
 For source-only changes:
 
 ```bash
-source "$HOME/env.sh"
 ./gradlew :android:testDebugUnitTest
 ```
 

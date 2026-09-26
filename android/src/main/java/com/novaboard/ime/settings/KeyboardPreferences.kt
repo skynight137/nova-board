@@ -3,6 +3,12 @@ package com.novaboard.ime.settings
 import android.content.Context
 import com.novaboard.ime.AppConfig
 
+/** User-selectable row budgets (index = stored value). Default index 2 = 40 (historical cap). */
+val CLIPBOARD_SIZE_CHOICES = listOf(10, 20, 40, 60, 80, 100)
+
+/** User-selectable lifetimes in days; 0 = keep forever. Index = stored value. */
+val CLIPBOARD_AGE_CHOICES = listOf(0, 1, 3, 7, 30, 90)
+
 object KeyboardPreferences {
     private const val PREFS = "novaboard_prefs"
 
@@ -10,6 +16,44 @@ object KeyboardPreferences {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(key, defaultBooleanPreference(key) ?: false)
+
+    /**
+     * Unpinned clipboard row budget; stored as index into the ladder in [CLIPBOARD_SIZE_CHOICES].
+     */
+    fun getClipboardMaxItems(context: Context): Int =
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(AppConfig.CLIPBOARD_MAX_ITEMS, AppConfig.DEFAULT_CLIPBOARD_MAX_ITEMS_INDEX)
+            .coerceIn(0, CLIPBOARD_SIZE_CHOICES.lastIndex)
+
+    fun setClipboardMaxItemsIndex(context: Context, index: Int) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(
+                AppConfig.CLIPBOARD_MAX_ITEMS,
+                index.coerceIn(0, CLIPBOARD_SIZE_CHOICES.lastIndex),
+            )
+            .apply()
+    }
+
+    /** Days an unpinned clip survives untouched; stored as index into [CLIPBOARD_AGE_CHOICES]. */
+    fun getClipboardMaxAgeDays(context: Context): Int =
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(AppConfig.CLIPBOARD_MAX_AGE_DAYS, AppConfig.DEFAULT_CLIPBOARD_MAX_AGE_INDEX)
+            .coerceIn(0, CLIPBOARD_AGE_CHOICES.lastIndex)
+
+    fun setClipboardMaxAgeIndex(context: Context, index: Int) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(
+                AppConfig.CLIPBOARD_MAX_AGE_DAYS,
+                index.coerceIn(0, CLIPBOARD_AGE_CHOICES.lastIndex),
+            )
+            .apply()
+    }
 
     fun setBoolean(context: Context, key: String, value: Boolean) {
         context
@@ -84,5 +128,35 @@ object KeyboardPreferences {
 
     fun reset(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    /** Saved show/hide + left-to-right order of the standard hotkey buttons (excludes LOCK). */
+    fun getHotkeyOrder(context: Context): String? =
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(AppConfig.HOTKEY_ORDER, null)
+
+    fun setHotkeyOrder(context: Context, value: String) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(AppConfig.HOTKEY_ORDER, value)
+            .apply()
+    }
+
+    /**
+     * Saved user macros as an encoded string (see [com.novaboard.ime.hotkeys.HotkeyMacroStore]).
+     */
+    fun getHotkeyMacros(context: Context): String? =
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(AppConfig.HOTKEY_MACROS, null)
+
+    fun setHotkeyMacros(context: Context, value: String) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(AppConfig.HOTKEY_MACROS, value)
+            .apply()
     }
 }

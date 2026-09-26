@@ -13,6 +13,7 @@ import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.hotkeys.HotkeyAction
 import com.novaboard.ime.hotkeys.HotkeyController
+import com.novaboard.ime.hotkeys.HotkeyLayoutStore
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.view.KeyboardView
@@ -61,10 +62,17 @@ class PanelSearchKeyboard(
                 sendKeyViaIme = {},
                 sendKeyWithMetaViaIme = { _, _ -> },
             )
-        searchHotkeyController.build(context, hotkeysRow) { onSearchHotkey(it) }
+        searchHotkeyController.build(
+            context,
+            hotkeysRow,
+            order = HotkeyLayoutStore.getOrder(context),
+            onAction = { onSearchHotkey(it) },
+            includeLock = KeyboardPreferences.getBoolean(context, AppConfig.HOTKEY_LOCK_ENABLED),
+        )
 
         keyboardView =
             KeyboardView(context).apply {
+                gestureTypingAllowed = false
                 applyPreferences()
                 setPage(
                     if (KeyboardPreferences.getBoolean(context, AppConfig.SHOW_NUMBER_ROW)) {
@@ -134,16 +142,53 @@ class PanelSearchKeyboard(
                 searchField.setText("")
                 searchField.requestFocus()
             }
-            HotkeyAction.TAB -> searchHotkeyInsertText(action)?.let { searchField.append(it) }
+            // insertAtCursor, not append: append ignores a caret placed mid-text.
+            HotkeyAction.TAB -> searchHotkeyInsertText(action)?.let { insertAtCursor(it) }
             HotkeyAction.DEL -> deleteAroundCaret()
-            HotkeyAction.HOME -> searchField.setSelection(0)
-            HotkeyAction.END -> searchField.setSelection(searchField.text?.length ?: 0)
+            HotkeyAction.HOME -> {
+                if (searchHotkeyController.isShiftArmed()) {
+                    searchField.setSelection(searchField.selectionStart.coerceAtLeast(0), 0)
+                } else {
+                    searchField.setSelection(0)
+                }
+            }
+            HotkeyAction.END -> {
+                val len = searchField.text?.length ?: 0
+                if (searchHotkeyController.isShiftArmed()) {
+                    searchField.setSelection(searchField.selectionStart.coerceAtLeast(0), len)
+                } else {
+                    searchField.setSelection(len)
+                }
+            }
             HotkeyAction.F5 -> {
                 /* no-op in a search field */
             }
             HotkeyAction.PGUP -> searchField.setSelection(0)
             HotkeyAction.PGDN -> searchField.setSelection(searchField.text?.length ?: 0)
+            else -> {
+                // One-tap control key inside a panel search field: there is no terminal here, so
+                // the
+                // Ctrl chord means the field's own clipboard action (^C copy, ^A select all, ...).
+                // Unmapped ones (^Z suspend, ^V paste-as-control) have no field equivalent.
+                action.controlChar
+                    ?.let { resolveCtrlShortcut(it) }
+                    ?.let {
+                        searchField.onTextContextMenuItem(it)
+                    }
+            }
         }
+    }
+
+    /** Replaces the selection with [text] and puts the caret after it (append would go to END). */
+    private fun insertAtCursor(text: String) {
+        val editable = searchField.text ?: return
+        val start = searchField.selectionStart.coerceAtLeast(0)
+        val end = searchField.selectionEnd.coerceAtLeast(0)
+        if (start != end) {
+            editable.delete(minOf(start, end), maxOf(start, end))
+        }
+        val at = searchField.selectionStart.coerceIn(0, editable.length)
+        editable.insert(at, text)
     }
 
     private fun deleteAroundCaret() {
@@ -217,6 +262,10 @@ class PanelSearchKeyboard(
 
     private fun moveCaret(move: Move) {
         val len = searchField.text?.length ?: 0
+        if (searchHotkeyController.isShiftArmed()) {
+            extendSelection(move, len)
+            return
+        }
         val pos = searchField.selectionStart.coerceAtLeast(0)
         val next =
             when (move) {
@@ -226,6 +275,20 @@ class PanelSearchKeyboard(
                 Move.TO_END -> len
             }
         searchField.setSelection(next)
+    }
+
+    /** SHIFT armed: arrows extend the selection from its anchor instead of moving the caret. */
+    private fun extendSelection(move: Move, len: Int) {
+        val anchor = searchField.selectionStart.coerceAtLeast(0)
+        val cursor = searchField.selectionEnd.coerceAtLeast(0)
+        val next =
+            when (move) {
+                Move.LEFT -> (cursor - 1).coerceAtLeast(0)
+                Move.RIGHT -> (cursor + 1).coerceAtMost(len)
+                Move.TO_START -> 0
+                Move.TO_END -> len
+            }
+        searchField.setSelection(anchor, next)
     }
 
     internal companion object {

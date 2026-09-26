@@ -44,6 +44,9 @@ internal object ClipboardPersistence {
                             put("text", item.text ?: JSONObject.NULL)
                             put("imageUri", item.imageUri ?: JSONObject.NULL)
                             put("pinned", item.pinned)
+                            if (item.createdAtMs != 0L) put("createdAtMs", item.createdAtMs)
+                            if (item.lastTouchedAtMs != 0L)
+                                put("lastTouchedAtMs", item.lastTouchedAtMs)
                         }
                     )
                 }
@@ -104,6 +107,8 @@ internal object ClipboardPersistence {
                     entry.optionalString("text"),
                     entry.optionalString("imageUri"),
                     entry.optBoolean("pinned", false),
+                    entry.optLong("createdAtMs", 0L),
+                    entry.optLong("lastTouchedAtMs", 0L),
                 )
             }
             .getOrNull()

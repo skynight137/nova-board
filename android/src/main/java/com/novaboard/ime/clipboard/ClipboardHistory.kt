@@ -13,6 +13,30 @@ import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+/**
+ * Ids to drop under the retention policy, computed as a pure function for testability: [maxSize]
+ * oldest unpinned entries (list order = newest first), plus unpinned entries whose
+ * [ClipboardItem.lastTouchedAtMs] is older than [maxAgeDays] before [nowMs] (0 = no age limit).
+ * Pinned entries are never doomed. Zero timestamps (legacy saves) never expire by age.
+ */
+internal fun retentionDoomed(
+    items: List<ClipboardItem>,
+    maxSize: Int,
+    maxAgeDays: Int,
+    nowMs: Long,
+): Set<Long> {
+    val doomed = mutableSetOf<Long>()
+    if (maxAgeDays > 0) {
+        val cutoff = nowMs - maxAgeDays.toLong() * 24L * 60L * 60L * 1000L
+        items.filter { !it.pinned && it.lastTouchedAtMs in 1..cutoff }.forEach { doomed += it.id }
+    }
+    val unpinned = items.filter { !it.pinned && it.id !in doomed }
+    if (unpinned.size > maxSize) {
+        doomed += unpinned.drop(maxSize).map { it.id }
+    }
+    return doomed
+}
+
 enum class ClipType {
     TEXT,
     IMAGE,
@@ -24,6 +48,10 @@ data class ClipboardItem(
     val text: String? = null,
     val imageUri: String? = null,
     val pinned: Boolean = false,
+    /** When the clip entered history (copy/share time), in epoch millis. */
+    val createdAtMs: Long = 0L,
+    /** When it was last copied again, pasted, pinned or otherwise touched; expiry clock. */
+    val lastTouchedAtMs: Long = 0L,
 )
 
 /**
@@ -36,7 +64,7 @@ class ClipboardHistoryManager(private val context: Context) {
     companion object {
         private const val PREFS = "novaboard_clipboard"
         private const val KEY_ITEMS = "items"
-        private const val MAX_UNPINNED = 40
+        private const val DAY_MS = 24L * 60L * 60L * 1000L
         private const val IMAGE_DIR = "clipboard-images"
         private const val OWN_AUTHORITY = "com.novaboard.ime.clipboard"
 
@@ -67,7 +95,13 @@ class ClipboardHistoryManager(private val context: Context) {
             val storedUri = copyImage(context, source, mimeType) ?: return null
             return addSharedEntry(
                 context,
-                ClipboardItem(0L, ClipType.IMAGE, imageUri = storedUri.toString()),
+                ClipboardItem(
+                    0L,
+                    ClipType.IMAGE,
+                    imageUri = storedUri.toString(),
+                    createdAtMs = System.currentTimeMillis(),
+                    lastTouchedAtMs = System.currentTimeMillis(),
+                ),
             )
         }
 
@@ -78,16 +112,29 @@ class ClipboardHistoryManager(private val context: Context) {
         fun addSharedText(context: Context, text: String): ClipboardItem? {
             if (KeyboardPreferences.isIncognitoMode(context)) return null
             val clean = clipboardText(directText = text, coercedText = null) ?: return null
-            return addSharedEntry(context, ClipboardItem(0L, ClipType.TEXT, text = clean))
+            val now = System.currentTimeMillis()
+            return addSharedEntry(
+                context,
+                ClipboardItem(
+                    0L,
+                    ClipType.TEXT,
+                    text = clean,
+                    createdAtMs = now,
+                    lastTouchedAtMs = now,
+                ),
+            )
         }
 
         private fun addSharedEntry(context: Context, candidate: ClipboardItem): ClipboardItem? {
             val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val maxItems =
+                com.novaboard.ime.settings.CLIPBOARD_SIZE_CHOICES[
+                        KeyboardPreferences.getClipboardMaxItems(context)]
             val result =
                 ClipboardPersistence.addEntry(
                     preferences.getString(KEY_ITEMS, null),
                     candidate,
-                    MAX_UNPINNED,
+                    maxItems,
                 )
             if (result == null) {
                 // Consecutive duplicate: content is already at the head of the history.
@@ -233,20 +280,42 @@ class ClipboardHistoryManager(private val context: Context) {
                             coercedText = item.coerceToText(context)?.toString(),
                         )
                         ?.let { text ->
-                            ClipboardItem(nextId++, ClipType.TEXT, text = text)
+                            val now = System.currentTimeMillis()
+                            ClipboardItem(
+                                nextId++,
+                                ClipType.TEXT,
+                                text = text,
+                                createdAtMs = now,
+                                lastTouchedAtMs = now,
+                            )
                         }
                 item.uri != null && desc.hasMimeType("image/*") ->
                     copyImage(context, item.uri, desc.getMimeType(0) ?: "image/*")?.let { uri ->
-                        ClipboardItem(nextId++, ClipType.IMAGE, imageUri = uri.toString())
+                        val now = System.currentTimeMillis()
+                        ClipboardItem(
+                            nextId++,
+                            ClipType.IMAGE,
+                            imageUri = uri.toString(),
+                            createdAtMs = now,
+                            lastTouchedAtMs = now,
+                        )
                     }
                 else -> null
             } ?: return
 
         synchronized(items) {
-            // avoid duplicate consecutive entries
+            // avoid duplicate consecutive entries — but a fresh copy of the same content counts
+            // as a touch, so the retention clock restarts instead of the entry silently expiring
+            // while it is clearly still in use.
             if (
                 items.firstOrNull()?.let {
-                    it.text == newEntry.text && it.imageUri == newEntry.imageUri
+                    if (it.text == newEntry.text && it.imageUri == newEntry.imageUri) {
+                        items[0] = it.copy(lastTouchedAtMs = System.currentTimeMillis())
+                        save()
+                        true
+                    } else {
+                        false
+                    }
                 } == true
             )
                 return
@@ -262,9 +331,40 @@ class ClipboardHistoryManager(private val context: Context) {
             if (stopped) return@execute
             val idx = items.indexOfFirst { it.id == id }
             if (idx == -1) return@execute
-            items[idx] = items[idx].copy(pinned = !items[idx].pinned)
+            items[idx] =
+                items[idx].copy(
+                    pinned = !items[idx].pinned,
+                    lastTouchedAtMs = System.currentTimeMillis(),
+                )
             save()
             notifyChanged()
+        }
+    }
+
+    /** Records that a clip was pasted: restarts its retention clock without moving its row. */
+    fun touch(id: Long) {
+        worker.execute {
+            if (stopped) return@execute
+            val idx = items.indexOfFirst { it.id == id }
+            if (idx == -1) return@execute
+            if (items[idx].lastTouchedAtMs == System.currentTimeMillis()) return@execute
+            items[idx] = items[idx].copy(lastTouchedAtMs = System.currentTimeMillis())
+            save()
+        }
+    }
+
+    /** Re-applies retention after the size/age settings changed; safe from any thread. */
+    fun retrim() {
+        runCatching {
+            worker.execute {
+                if (stopped) return@execute
+                synchronized(items) {
+                    val before = items.size
+                    trim()
+                    if (items.size != before) save()
+                }
+                notifyChanged()
+            }
         }
     }
 
@@ -282,12 +382,24 @@ class ClipboardHistoryManager(private val context: Context) {
         mainHandler.post { if (!stopped) listener?.invoke() }
     }
 
+    /**
+     * Enforces the user's two clipboard budgets: an age limit (unpinned clips untouched for longer
+     * than the chosen lifetime expire) and a row limit (oldest unpinned clips beyond the chosen
+     * size are dropped). Pinned clips are exempt from both. Reads the settings fresh so a change in
+     * the Settings app applies to the very next capture/load.
+     */
     private fun trim() {
-        val unpinned = items.filter { !it.pinned }
-        if (unpinned.size > MAX_UNPINNED) {
-            val toDrop = unpinned.drop(MAX_UNPINNED).map { it.id }.toSet()
-            items.filter { it.id in toDrop }.forEach(::deleteImageFile)
-            items.removeAll { it.id in toDrop }
+        val maxAgeDays =
+            com.novaboard.ime.settings.CLIPBOARD_AGE_CHOICES[
+                    KeyboardPreferences.getClipboardMaxAgeDays(context)]
+        val now = System.currentTimeMillis()
+        val maxSize =
+            com.novaboard.ime.settings.CLIPBOARD_SIZE_CHOICES[
+                    KeyboardPreferences.getClipboardMaxItems(context)]
+        val doomed = retentionDoomed(items, maxSize, maxAgeDays, now)
+        if (doomed.isNotEmpty()) {
+            items.filter { it.id in doomed }.forEach(::deleteImageFile)
+            items.removeAll { it.id in doomed }
         }
     }
 

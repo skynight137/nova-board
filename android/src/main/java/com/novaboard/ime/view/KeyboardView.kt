@@ -3,6 +3,7 @@ package com.novaboard.ime.view
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -24,6 +25,7 @@ import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.model.KeyboardPage
 import com.novaboard.ime.settings.KeyboardPreferences
+import com.novaboard.ime.util.AppLog
 
 /**
  * Renders the number row, QWERTY letters and the bottom row (matches sections 3-4 of the requested
@@ -55,9 +57,32 @@ constructor(
         fun onCursorMove(direction: Int)
 
         fun onQuickDelete(): Int
+
+        /**
+         * Called when the backspace gesture ends, so the listener can drop deletions it has already
+         * queued but not yet delivered.
+         *
+         * A word delete on an editor whose buffer is only observable through surrounding text is
+         * delivered as one spaced DEL key event per character, and those events are posted on the
+         * service's own handler — the view cancelling its long-press repeat cannot reach them. A
+         * 20-character word therefore keeps deleting for ~1.6s after the finger lifts. Default is a
+         * no-op so panel keyboards reusing this listener stay unaffected.
+         */
+        fun onDeleteGestureEnded() = Unit
+
+        /**
+         * Called when a slide across the letter keys completes. [trail] is the visited key sequence
+         * (lowercase letters, consecutive repeats preserved). Returns true when the trail was
+         * committed, so the view only consumes one-shot shift for gestures that typed. Default
+         * returns false so panel keyboards reusing this listener ignore gestures.
+         */
+        fun onGesture(trail: String, capitalize: Boolean): Boolean = false
     }
 
     var listener: OnKeyListener? = null
+
+    /** Panel search keyboards and the settings preview opt out of gesture capture. */
+    var gestureTypingAllowed = true
 
     private var page: KeyboardPage = KeyboardLayouts.letters
     private var shiftOn = false
@@ -83,6 +108,10 @@ constructor(
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = themeColor(R.color.kb_key_pressed)
         }
+    private val lockedKeyPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = themeColor(R.color.kb_accent_pressed)
+        }
     private val keyBorderPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = themeColor(R.color.kb_key_border)
@@ -106,15 +135,32 @@ constructor(
 
     private var hitRects: List<Hit> = emptyList()
     private var pressedHit: Hit? = null
+
+    /**
+     * Keys recorded into the current combo; painted in the locked color so the user sees exactly
+     * which keys they are combining.
+     */
+    private val comboHighlightKeys = mutableSetOf<Key>()
+
+    internal fun addComboHighlight(key: Key) {
+        if (comboHighlightKeys.add(key)) invalidate()
+    }
+
+    internal fun clearComboHighlights() {
+        if (comboHighlightKeys.isNotEmpty()) {
+            comboHighlightKeys.clear()
+            invalidate()
+        }
+    }
+
     private val pointerHits = mutableMapOf<Int, Hit>()
     private var primaryPointerId = MotionEvent.INVALID_POINTER_ID
 
     private val longPressHandler = Handler(Looper.getMainLooper())
 
-    // Per-event spacing NovaBoardService uses for foreign/terminal DEL bursts. Defined once in
-    // NovaBoardService (AppConfig.QUICK_DELETE_KEY_SPACING_MS); the repeat reschedules after the
-    // full burst
-    // so events aren't coalesced.
+    // (Historical) per-event spacing NovaBoardService once used to pre-queue foreign/terminal DEL
+    // bursts. The service now drains one DEL per repeat tick instead, so the full-burst wait below
+    // (queued > 1) is a defensive leftover and no longer taken.
     private val keyPreviewPopups = mutableMapOf<Int, PopupWindow>()
     private var lastDoubleTapTime = 0L
     private var keyPopups = true
@@ -127,6 +173,22 @@ constructor(
     private var cursorDragLastX = 0f
     private var deleteRepeatRunnable: Runnable? = null
     private var deleteRepeatTriggered = false
+    private var gestureTyping = false
+    private var gestureActive = false
+    private val gestureTrail = StringBuilder()
+    private var gestureStartHit: Hit? = null
+    private var gestureLastHit: Hit? = null
+    private var gestureStartX = 0f
+    private var gestureStartY = 0f
+    private val gesturePath = Path()
+    private val gesturePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = themeColor(R.color.kb_key_pressed)
+            style = Paint.Style.STROKE
+            strokeWidth = 4 * resources.displayMetrics.density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
     private val audioManager by lazy {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
@@ -188,6 +250,8 @@ constructor(
         showEmojiKey = KeyboardPreferences.getBoolean(context, AppConfig.DEDICATED_EMOJI_KEY)
         cursorControl = KeyboardPreferences.getBoolean(context, AppConfig.CURSOR_CONTROL)
         quickDelete = KeyboardPreferences.getBoolean(context, AppConfig.QUICK_DELETE)
+        gestureTyping = KeyboardPreferences.getBoolean(context, AppConfig.GESTURE_TYPING)
+        resetGestureState()
         rebuildHitRects(width.takeIf { it > 0 } ?: return)
         invalidate()
     }
@@ -201,6 +265,7 @@ constructor(
     fun cancelInteractions() {
         cancelPopup()
         cancelDeleteRepeat()
+        resetGestureState()
         pressedHit = null
         pointerHits.clear()
         primaryPointerId = MotionEvent.INVALID_POINTER_ID
@@ -208,6 +273,41 @@ constructor(
         deleteRepeatTriggered = false
         invalidate()
     }
+
+    private fun resetGestureState() {
+        gestureActive = false
+        gestureTrail.setLength(0)
+        gestureStartHit = null
+        gestureLastHit = null
+        gesturePath.reset()
+    }
+
+    private fun finishGesture() {
+        val trail = gestureTrail.toString()
+        val startHit = gestureStartHit
+        resetGestureState()
+        if (trail.length >= AppConfig.GESTURE_MIN_TRAIL_KEYS) {
+            val consumed = listener?.onGesture(trail, shiftOn || capsLock) ?: false
+            if (consumed && shiftOn && !capsLock) {
+                shiftOn = false
+                listener?.onShiftToggled(false, false)
+            }
+        } else {
+            // The finger travelled but never left the first key, so commit it as a normal tap
+            // instead of dropping the input.
+            startHit?.let { handleKeyUp(it.key) }
+        }
+        pressedHit = null
+        pointerHits.clear()
+        primaryPointerId = MotionEvent.INVALID_POINTER_ID
+        invalidate()
+    }
+
+    private fun isGestureKey(hit: Hit?): Boolean =
+        hit != null &&
+            hit.key.type == KeyType.CHAR &&
+            hit.key.label.length == 1 &&
+            hit.key.label[0].isLetter()
 
     private fun rebuildHitRects(width: Int) {
         val hits = mutableListOf<Hit>()
@@ -242,18 +342,20 @@ constructor(
                     hit.key.type != KeyType.PERIOD
             val isKeycap = hit.key.type == KeyType.CHAR || hit.key.type == KeyType.SPACE
             val isPressed = hit == pressedHit || pointerHits.values.any { it === hit }
+            val isComboKey = hit.key in comboHighlightKeys
             val paint =
                 when {
                     isPressed -> pressedPaint
+                    isComboKey -> lockedKeyPaint
                     isSpecial -> specialKeyPaint
                     else -> keyPaint
                 }
             val radius = 7 * resources.displayMetrics.density
             // Action keys keep their full touch targets but stay visually open like SwiftKey.
-            if (isKeycap || isPressed) {
+            if (isKeycap || isPressed || isComboKey) {
                 canvas.drawRoundRect(hit.rect, radius, radius, paint)
                 keyBorderPaint.color =
-                    if (isPressed) {
+                    if (isPressed || isComboKey) {
                         themeColor(R.color.kb_key_border_pressed)
                     } else {
                         themeColor(R.color.kb_key_border)
@@ -263,9 +365,18 @@ constructor(
 
             val label = displayLabel(hit.key)
             if (label.isNotEmpty()) {
+                textPaint.color =
+                    if (isPressed || isComboKey) {
+                        resources.getColor(android.R.color.white, context.theme)
+                    } else {
+                        themeColor(R.color.kb_key_text)
+                    }
                 val cy = hit.rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2
                 canvas.drawText(label, hit.rect.centerX(), cy, textPaint)
             }
+        }
+        if (gestureActive && !gesturePath.isEmpty) {
+            canvas.drawPath(gesturePath, gesturePaint)
         }
     }
 
@@ -299,6 +410,19 @@ constructor(
                 if (keyPopups) {
                     showKeyPreview(primaryPointerId, hit)
                 }
+                if (gestureTyping && gestureTypingAllowed && isGestureKey(hit)) {
+                    gestureTrail.setLength(0)
+                    gestureTrail.append(hit.key.label[0].lowercaseChar())
+                    gestureStartHit = hit
+                    gestureLastHit = hit
+                    gestureStartX = event.x
+                    gestureStartY = event.y
+                    gestureActive = false
+                    gesturePath.reset()
+                    gesturePath.moveTo(event.x, event.y)
+                } else {
+                    resetGestureState()
+                }
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val index = event.actionIndex
@@ -312,6 +436,32 @@ constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 val hit = hitAt(event.x, event.y)
+                if (gestureTyping && gestureTrail.isNotEmpty()) {
+                    if (!gestureActive) {
+                        val travel =
+                            kotlin.math.hypot(event.x - gestureStartX, event.y - gestureStartY)
+                        if (
+                            travel >=
+                                AppConfig.GESTURE_MIN_TRAVEL_DP * resources.displayMetrics.density
+                        ) {
+                            // Crossing the travel threshold turns the press into a gesture: drop
+                            // the pressed-key visuals and preview so the slide owns the pointer.
+                            gestureActive = true
+                            cancelActivePopup(primaryPointerId)
+                            pressedHit = null
+                            pointerHits.remove(primaryPointerId)
+                        }
+                    }
+                    if (gestureActive) {
+                        gesturePath.lineTo(event.x, event.y)
+                        if (hit != null && hit != gestureLastHit && isGestureKey(hit)) {
+                            gestureTrail.append(hit.key.label[0].lowercaseChar())
+                            gestureLastHit = hit
+                        }
+                        invalidate()
+                        return true
+                    }
+                }
                 if (
                     quickDelete &&
                         !quickDeleteTriggered &&
@@ -349,33 +499,61 @@ constructor(
                 val index = event.actionIndex
                 val pointerId = event.getPointerId(index)
                 dismissKeyPreview(pointerId)
-                pointerHits.remove(pointerId)?.let { hit ->
-                    if (hit.key.type != KeyType.BACKSPACE) {
-                        handleKeyUp(hit.key)
+                if (gestureActive) {
+                    // A second finger must not type while the gesture owns the primary pointer,
+                    // and if the primary finger lifts, the gesture ends now instead of tracking
+                    // the pointer Android re-indexes into slot 0.
+                    pointerHits.remove(pointerId)
+                    if (pointerId == primaryPointerId) {
+                        finishGesture()
                     }
-                }
-                if (pointerId == primaryPointerId) {
-                    pressedHit = null
+                } else {
+                    pointerHits.remove(pointerId)?.let { hit ->
+                        if (hit.key.type != KeyType.BACKSPACE) {
+                            handleKeyUp(hit.key)
+                        }
+                    }
+                    if (pointerId == primaryPointerId) {
+                        pressedHit = null
+                    }
                 }
             }
             MotionEvent.ACTION_UP -> {
                 cancelPopup()
+                // Read the flags before cancelDeleteRepeat() clears deleteRepeatTriggered: the
+                // release branch below must still see that the hold already deleted, or it fires
+                // handleKeyUp -> onBackspace -> scheduleDeleteRepeat and starts a whole extra
+                // repeat chain after the finger is off.
+                val heldDelete = quickDeleteTriggered || deleteRepeatTriggered
                 cancelDeleteRepeat()
-                if (pointerHits.size > 1 || pressedHit == null) {
-                    pointerHits.values
-                        .filter { it.key.type != KeyType.BACKSPACE }
-                        .forEach { handleKeyUp(it.key) }
-                } else if (!quickDeleteTriggered && !deleteRepeatTriggered) {
-                    pressedHit?.let { handleKeyUp(it.key) }
+                if (gestureActive) {
+                    finishGesture()
+                } else {
+                    resetGestureState()
+                    if (pointerHits.size > 1 || pressedHit == null) {
+                        pointerHits.values
+                            .filter { it.key.type != KeyType.BACKSPACE }
+                            .forEach { handleKeyUp(it.key) }
+                    } else if (!heldDelete) {
+                        pressedHit?.let { handleKeyUp(it.key) }
+                    }
+                    pressedHit = null
+                    pointerHits.clear()
+                    primaryPointerId = MotionEvent.INVALID_POINTER_ID
+                    invalidate()
                 }
-                pressedHit = null
-                pointerHits.clear()
-                primaryPointerId = MotionEvent.INVALID_POINTER_ID
-                invalidate()
+                // Drop the undelivered DEL demand the last quickDelete measured for this word: the
+                // service drains bursts one event per repeat tick (nothing is queued ahead), so on
+                // release deletion stops mid-word at once. Also clears any DEL still posted by a
+                // plain-tap onBackspace — same handler — which is intended here: only a hold ever
+                // reaches this line, and a tap's DEL has already run by release time.
+                if (heldDelete) listener?.onDeleteGestureEnded()
             }
             MotionEvent.ACTION_CANCEL -> {
                 cancelPopup()
                 cancelDeleteRepeat()
+                listener?.onDeleteGestureEnded()
+                resetGestureState()
                 pressedHit = null
                 pointerHits.clear()
                 primaryPointerId = MotionEvent.INVALID_POINTER_ID
@@ -391,8 +569,12 @@ constructor(
         val runnable =
             object : Runnable {
                 override fun run() {
-                    if (pressedHit?.key?.type != KeyType.BACKSPACE) return
+                    if (pressedHit?.key?.type != KeyType.BACKSPACE) {
+                        AppLog.i("NovaBoardDel", "repeat bailed: hit moved off BACKSPACE")
+                        return
+                    }
                     deleteRepeatTriggered = true
+                    AppLog.i("NovaBoardDel", "repeat tick -> onQuickDelete")
                     val queued =
                         if (quickDelete) {
                             listener?.onQuickDelete() ?: 0
