@@ -1,3 +1,30 @@
+# [1.4.0](https://github.com/skynight137/nova-board/compare/v1.3.0...v1.4.0) (2026-09-26)
+
+
+### Bug Fixes
+
+* **hotkeys:** send raw control chars to terminals instead of clipboard shortcuts ([88f7b2f](https://github.com/skynight137/nova-board/commit/88f7b2fd62ee34aaaf2f05eb9e6c3edd47efaf56))
+* **ime:** route quick-delete by observable buffer, commit words on boundaries ([aa1b626](https://github.com/skynight137/nova-board/commit/aa1b6264617536b7f80552f99c33ee44414ef019))
+* **input:** stop queued DEL bursts after the backspace finger lifts ([55d12cd](https://github.com/skynight137/nova-board/commit/55d12cd69ada68a4d47a1358c322b24bb7007343))
+* **panels:** type at caret, not end of text ([921df8d](https://github.com/skynight137/nova-board/commit/921df8d74ab48c25df691957931e8ac1273e6ab7)), closes [#34](https://github.com/skynight137/nova-board/issues/34)
+* **settings:** make keyboard preview display-only and render configured hotkey row ([bfda440](https://github.com/skynight137/nova-board/commit/bfda44039ff92e656ec3477cae5dadcb6ef3337a))
+
+
+### Features
+
+* F1-F12 hotkeys, draft pad, clipboard pin/share/retention, webview word-rubout, clear app log ([65ac47c](https://github.com/skynight137/nova-board/commit/65ac47c6634c4c25d787f7c9c1678440538e101c))
+* **hotkeys:** add LOCK record/replay combo with per-key highlight ([8d817fb](https://github.com/skynight137/nova-board/commit/8d817fbaae173e1d74da6def4ae9e35d12e0b2d9))
+* **hotkeys:** add one-tap ^C/^Z/^A/^X/^V control keys ([5328586](https://github.com/skynight137/nova-board/commit/5328586e840057865e88e955c2f2f5a9ca5c2f77))
+* **hotkeys:** add Terminal mode for terminals that hide their input type ([45b6e0f](https://github.com/skynight137/nova-board/commit/45b6e0f707162f5f61c74b1780e0420ae32e4669))
+* **hotkeys:** drag-reorder keys directly on the Hotkey order page ([6176165](https://github.com/skynight137/nova-board/commit/6176165099685dae29776336b53f6c53dc726fa8))
+* **hotkeys:** drag-to-reorder keys directly on the hotkey row ([a23e899](https://github.com/skynight137/nova-board/commit/a23e899ce8b0d30fa7632f4260d65fd53e1e9128))
+* **hotkeys:** honor modifiers on ESC/DEL/F5, show combo count, add LOCK toggle ([2e1575a](https://github.com/skynight137/nova-board/commit/2e1575ada612de8fd017640323f36dce681564f5))
+* **hotkeys:** make hotkey row order/visibility configurable from Settings ([f50f612](https://github.com/skynight137/nova-board/commit/f50f612ec0740a4cf60cf93ead4e13c4c353507d))
+* **hotkeys:** save LOCK-recorded combos as replayable macros ([218365d](https://github.com/skynight137/nova-board/commit/218365d3dbd63e9b9fc62fca30f6a44435140b5b))
+* **ime:** add gesture typing and Shift/Ctrl/Alt navigation modifier chords ([cf174ca](https://github.com/skynight137/nova-board/commit/cf174caabeddfe49e62af1a142a33f01ed1fa35e))
+* **suggestion:** boost learned words in suggestion rankings ([18bffa4](https://github.com/skynight137/nova-board/commit/18bffa40b086d9035458ae26da2e2ce13672d446))
+* **suggestion:** expand seed dictionary with common content words ([7e68cff](https://github.com/skynight137/nova-board/commit/7e68cffe25d2e8c599dd79bb8b2894ea27faa432)), closes [hi#frequency](https://github.com/hi/issues/frequency)
+
 # [1.3.0](https://github.com/skynight137/nova-board/compare/v1.2.0...v1.3.0) (2026-08-28)
 
 
