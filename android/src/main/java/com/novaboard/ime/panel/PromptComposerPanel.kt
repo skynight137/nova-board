@@ -257,7 +257,10 @@ class PromptComposerPanel(
                     KeyType.SPACE -> {
                         val ch = outputChar.firstOrNull() ?: return
                         if (searchKeyboardHost.handleModifiedChar(ch)) return
-                        editor.append(outputChar)
+                        // EditText.append ALWAYS goes to the end of the text — a caret moved
+                        // into the draft was ignored (issue #34). Insert at the selection
+                        // instead, replacing any selection first.
+                        insertAtCursor(outputChar)
                         scrollToCaret()
                     }
                     // Enter on the composer keyboard is a NEWLINE, never a send.
@@ -318,6 +321,18 @@ class PromptComposerPanel(
                 return 0
             }
         }
+
+    /** Replaces the current selection (if any) with [text] and leaves the caret after it. */
+    private fun insertAtCursor(text: String) {
+        val start = editor.selectionStart.coerceAtLeast(0)
+        val end = editor.selectionEnd.coerceAtLeast(0)
+        val editable = editor.text ?: return
+        if (start != end) {
+            editable.delete(minOf(start, end), maxOf(start, end))
+        }
+        val at = editor.selectionStart.coerceIn(0, editable.length)
+        editable.insert(at, text)
+    }
 
     private fun newline() {
         val start = editor.selectionStart

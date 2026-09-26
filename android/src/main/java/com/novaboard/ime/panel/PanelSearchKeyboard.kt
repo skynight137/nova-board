@@ -142,7 +142,8 @@ class PanelSearchKeyboard(
                 searchField.setText("")
                 searchField.requestFocus()
             }
-            HotkeyAction.TAB -> searchHotkeyInsertText(action)?.let { searchField.append(it) }
+            // insertAtCursor, not append: append ignores a caret placed mid-text.
+            HotkeyAction.TAB -> searchHotkeyInsertText(action)?.let { insertAtCursor(it) }
             HotkeyAction.DEL -> deleteAroundCaret()
             HotkeyAction.HOME -> {
                 if (searchHotkeyController.isShiftArmed()) {
@@ -176,6 +177,18 @@ class PanelSearchKeyboard(
                     }
             }
         }
+    }
+
+    /** Replaces the selection with [text] and puts the caret after it (append would go to END). */
+    private fun insertAtCursor(text: String) {
+        val editable = searchField.text ?: return
+        val start = searchField.selectionStart.coerceAtLeast(0)
+        val end = searchField.selectionEnd.coerceAtLeast(0)
+        if (start != end) {
+            editable.delete(minOf(start, end), maxOf(start, end))
+        }
+        val at = searchField.selectionStart.coerceIn(0, editable.length)
+        editable.insert(at, text)
     }
 
     private fun deleteAroundCaret() {

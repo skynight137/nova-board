@@ -311,7 +311,7 @@ class ClipboardPanel(
             KeyType.SPACE -> {
                 val ch = outputChar.firstOrNull() ?: return true
                 if (searchKeyboardHost.handleModifiedChar(ch)) return true
-                searchField.append(outputChar)
+                insertAtCursor(outputChar)
             }
             KeyType.BACKSPACE -> {
                 val start = searchField.selectionStart
@@ -328,6 +328,18 @@ class ClipboardPanel(
     }
 
     fun handleBackspace(): Boolean = handleKey(Key(KeyType.BACKSPACE, ""), "")
+
+    /** Replaces the selection with [text] at the caret (append would always go to END). */
+    private fun insertAtCursor(text: String) {
+        val editable = searchField.text ?: return
+        val start = searchField.selectionStart.coerceAtLeast(0)
+        val end = searchField.selectionEnd.coerceAtLeast(0)
+        if (start != end) {
+            editable.delete(minOf(start, end), maxOf(start, end))
+        }
+        val at = searchField.selectionStart.coerceIn(0, editable.length)
+        editable.insert(at, text)
+    }
 
     /** Mirror the main keyboard's hotkeys visibility onto the panel search keyboard. */
     fun setHotkeysVisible(visible: Boolean) {
