@@ -1,3 +1,10 @@
+## [1.4.1](https://github.com/skynight137/nova-board/compare/v1.4.0...v1.4.1) (2026-09-26)
+
+
+### Bug Fixes
+
+* **deps:** npm audit fix — clear 18 Dependabot alerts in release-tooling ([167ffb5](https://github.com/skynight137/nova-board/commit/167ffb564ca5addf8393e0e61ca5fedd46823c11))
+
 # [1.4.0](https://github.com/skynight137/nova-board/compare/v1.3.0...v1.4.0) (2026-09-26)
 
 
