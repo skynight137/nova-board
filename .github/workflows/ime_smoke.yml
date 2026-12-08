@@ -70,8 +70,12 @@ jobs:
         with:
           # API 34 (Android 14) is the level the suite was developed and
           # verified against on the dev emulator (3 PASS / 0 FAIL / 2 SKIP).
+          # Target is the AOSP image, like the dev emulator: the
+          # google_apis image's first-boot GMS setup re-asserts Gboard as
+          # the default IME after boot, and the suite's setup check then
+          # fails before any checkpoint runs (seen on the first CI run).
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_6
           disable-animations: true
@@ -79,6 +83,22 @@ jobs:
           script: |
             adb shell wm size 1080x1920
             adb shell wm density 480
+            # Pre-arm NovaBoard as the default IME, with retries: on a
+            # cold boot the input-method service can lag the install, and
+            # the smoke script's own enable/set is silent on failure.
+            # Installing and selecting here also leaves log evidence if
+            # the selection still does not stick.
+            adb install -r android/build/outputs/apk/debug/NovaBoard-debug.apk
+            IME_ID="com.novaboard.ime.debug/com.novaboard.ime.NovaBoardService"
+            for attempt in 1 2 3 4 5 6; do
+              adb shell ime enable "$IME_ID" || true
+              adb shell ime set "$IME_ID" || true
+              CURRENT="$(adb shell settings get secure default_input_method | tr -d '\r')"
+              echo "ime attempt $attempt: default=$CURRENT"
+              [ "$CURRENT" = "$IME_ID" ] && break
+              sleep 10
+            done
+            adb shell ime list -s
             chmod +x scripts/ime-smoke.sh
             scripts/ime-smoke.sh android/build/outputs/apk/debug/NovaBoard-debug.apk
 
