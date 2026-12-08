@@ -1,0 +1,91 @@
+name: IME smoke
+
+# The unit tests cannot reach the behaviors that broke in the field
+# (clipboard dedupe across real copies, draft quick-delete, Ctrl+V), so
+# scripts/ime-smoke.sh drives the real IME on an emulator. It used to run
+# only by hand on the dev emulator; this workflow makes its checkpoints a
+# guard on every PR that touches android/ instead of a test that runs
+# when someone remembers.
+#
+# Expected result on the stock GitHub emulator image: setup and
+# clipboard-dedupe PASS; draft-quick-delete may SKIP (the composer does
+# not reliably answer injected taps — the script reports SKIP with
+# witness screenshots rather than a false FAIL); the terminal
+# checkpoints SKIP because Termux is not installed. Any FAIL fails the job.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    # Same targets as the build workflow: dependabot PRs land on main and
+    # must not merge untested either.
+    branches:
+      - dev
+      - main
+    paths:
+      - "android/**"
+      - "scripts/ime-smoke.sh"
+      - ".github/workflows/ime_smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ime-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: IME smoke (emulator)
+    runs-on: ubuntu-latest
+    # A cold emulator boot plus the full tap sequence is slow; leave
+    # generous headroom so a slow boot is not reported as a failure.
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '24'
+          cache: gradle
+
+      - name: Build debug APK
+        # No secrets: PR workflows never see release secrets, and the
+        # debug build works with an empty KLIPY_API_KEY.
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run IME smoke suite on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # API 34 (Android 14) is the level the suite was developed and
+          # verified against on the dev emulator (3 PASS / 0 FAIL / 2 SKIP).
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb shell wm size 1080x1920
+            adb shell wm density 480
+            chmod +x scripts/ime-smoke.sh
+            scripts/ime-smoke.sh android/build/outputs/apk/debug/NovaBoard-debug.apk
+
+      - name: Upload smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ime-smoke-shots
+          path: smoke-shots/
+          if-no-files-found: ignore
