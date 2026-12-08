@@ -97,7 +97,16 @@ measure_top() {
 }
 ime_tap() { # ime_tap <x-dp> <y-dp below the cached IME top>
   [ -n "$TOP" ] || return 1
-  tap_px "$(dp "$1")" $(( TOP + $(dp "$2") ))
+  # A 120 ms same-point swipe instead of an instant `input tap`: on the
+  # CI emulator (swiftshader) instant taps were dropped by KeyboardView's
+  # own touch handling — toolbar icon taps (plain Views) landed, but the
+  # CTRL/letter key taps that make the chords never registered, so every
+  # chord checkpoint degraded to SKIP there while passing on the dev
+  # emulator. A short held touch spans at least one rendered frame.
+  local x y
+  x="$(dp "$1")"; y=$(( TOP + $(dp "$2") ))
+  $ADB shell input swipe "$x" "$y" "$x" "$y" 120
+  sleep_ms 600
 }
 ime_hold() { # ime_hold <x-dp> <y-dp> <duration-ms> — a same-point swipe is a hold
   [ -n "$TOP" ] || return 1
