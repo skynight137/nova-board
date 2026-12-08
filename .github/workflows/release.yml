@@ -189,3 +189,8 @@ jobs:
         with:
            subject-name: '${{ github.event.repository.name }} ${{ steps.release.outputs.new_release_git_tag }}'
            subject-path: '${{ env.ANDROID_MODULE }}/build/outputs/apk/release/*.apk'
+           # Attestation storage records are not available for user-owned
+           # private repositories ("Feature not available for user-owned
+           # private repositories") — persisting one fails the run. The
+           # attestation is still generated and kept as a workflow artifact.
+           create-storage-record: false
