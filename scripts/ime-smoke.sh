@@ -126,15 +126,18 @@ expand_tools() { ime_tap $CHEVRON_X $SUGGEST_Y; }
 show_hotkeys() { ime_tap $ICON_HOTKEYS_X $STRIP_Y; }
 
 # Arm CTRL on the hotkey row, then tap a letter key: the designed chord path.
+# The arm delay is 900 ms, not the original 300: on the slow CI emulator
+# (swiftshader rendering) the shorter pause let the letter tap land before
+# the CTRL toggle had registered, and every chord in the run was lost.
 chord() { # chord <letter-x-dp> <letter-y-dp>
   ime_tap $HK_CTRL_X $HOTKEY_Y
-  sleep_ms 300
+  sleep_ms 900
   ime_tap "$1" "$2"
 }
 copy_word() { # select-all + copy whatever the field holds (hotkey row shown)
   chord $KEY_A_X $KEY_A_Y
   chord $KEY_C_X $KEY_C_Y
-  sleep 1 # the clipboard listener records asynchronously
+  sleep 2 # the clipboard listener records asynchronously
 }
 
 # --- Setup: install, select the IME ------------------------------------------
@@ -192,7 +195,15 @@ type_text "gamma";  copy_word
 type_text "beta";   copy_word
 shot clipboard-sequence
 
+# The history is written asynchronously; on a slow emulator the file can
+# still be missing at first read. Wait and retry once before calling it
+# unreadable — a first-read miss here used to mask real copies as SKIP.
+sleep 2
 HISTORY="$($ADB shell run-as "$PKG" cat shared_prefs/novaboard_clipboard.xml 2>/dev/null)"
+if [ -z "$HISTORY" ]; then
+  sleep 3
+  HISTORY="$($ADB shell run-as "$PKG" cat shared_prefs/novaboard_clipboard.xml 2>/dev/null)"
+fi
 if [ -z "$HISTORY" ]; then
   report SKIP clipboard-dedupe "persisted history unreadable (needs the debug build)"
 else
@@ -234,8 +245,9 @@ P_EDITOR_X=180; P_EDITOR_Y=170
 ime_tap $P_EDITOR_X $P_EDITOR_Y   # focus the composer editor
 sleep_ms 500
 # Paste the phrase into the composer: arm the panel's CTRL, tap V.
+# Same 900 ms arm delay as chord() — see the note there.
 ime_tap $P_CTRL_X $P_HOTKEY_Y
-sleep_ms 300
+sleep_ms 900
 ime_tap $P_V_X $P_ROW_Y
 sleep_ms 500
 shot draft-before
