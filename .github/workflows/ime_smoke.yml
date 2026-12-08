@@ -87,17 +87,11 @@ jobs:
             # cold boot the input-method service can lag the install, and
             # the smoke script's own enable/set is silent on failure.
             # Installing and selecting here also leaves log evidence if
-            # the selection still does not stick.
+            # the selection still does not stick. NOTE: the runner
+            # executes each script line as its own `sh -c`, so the retry
+            # loop and its variables must stay on ONE line.
             adb install -r android/build/outputs/apk/debug/NovaBoard-debug.apk
-            IME_ID="com.novaboard.ime.debug/com.novaboard.ime.NovaBoardService"
-            for attempt in 1 2 3 4 5 6; do
-              adb shell ime enable "$IME_ID" || true
-              adb shell ime set "$IME_ID" || true
-              CURRENT="$(adb shell settings get secure default_input_method | tr -d '\r')"
-              echo "ime attempt $attempt: default=$CURRENT"
-              [ "$CURRENT" = "$IME_ID" ] && break
-              sleep 10
-            done
+            for i in 1 2 3 4 5 6; do adb shell ime enable com.novaboard.ime.debug/com.novaboard.ime.NovaBoardService || true; adb shell ime set com.novaboard.ime.debug/com.novaboard.ime.NovaBoardService || true; CUR=$(adb shell settings get secure default_input_method | tr -d '\r'); echo "ime attempt $i: default=$CUR"; [ "$CUR" = "com.novaboard.ime.debug/com.novaboard.ime.NovaBoardService" ] && break; sleep 10; done
             adb shell ime list -s
             chmod +x scripts/ime-smoke.sh
             scripts/ime-smoke.sh android/build/outputs/apk/debug/NovaBoard-debug.apk
