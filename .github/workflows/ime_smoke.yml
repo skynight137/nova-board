@@ -7,11 +7,17 @@ name: IME smoke
 # guard on every PR that touches android/ instead of a test that runs
 # when someone remembers.
 #
-# Expected result on the stock GitHub emulator image: setup and
-# clipboard-dedupe PASS; draft-quick-delete may SKIP (the composer does
-# not reliably answer injected taps — the script reports SKIP with
-# witness screenshots rather than a false FAIL); the terminal
-# checkpoints SKIP because Termux is not installed. Any FAIL fails the job.
+# Verified result on the GitHub AOSP image (run 48071323901 and the
+# diagnostic run 48070158665): setup PASS, 0 FAIL, and clipboard-dedupe /
+# draft-quick-delete / terminal SKIP. The terminal SKIP is by design
+# (no Termux). The other two SKIPs are a property of this image, proven
+# by the post-suite dumps below: `run-as` works but shared_prefs/ is
+# empty and `dumpsys clipboard` shows no clip — the Ctrl chords never
+# execute here, although the same suite passes clipboard-dedupe on the
+# dev emulator (userdebug image). Longer arm delays and held taps were
+# both tried and changed nothing. So on CI this workflow guards the
+# setup / default-IME / keyboard-open path; the full chord checkpoints
+# remain guarded by the dev-emulator run. Any FAIL fails the job.
 
 on:
   workflow_dispatch:
