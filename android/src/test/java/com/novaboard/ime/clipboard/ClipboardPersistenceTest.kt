@@ -243,4 +243,100 @@ class ClipboardPersistenceTest {
 
         assertEquals(null, result)
     }
+
+    @Test
+    fun contentHashRoundTripsAndLegacyEntriesDecodeWithoutOne() {
+        val hashed =
+            ClipboardItem(
+                3L,
+                ClipType.IMAGE,
+                imageUri = "content://com.novaboard.ime.clipboard/a.png",
+                contentHash = "abc123",
+            )
+
+        val decoded = ClipboardPersistence.decode(ClipboardPersistence.encode(listOf(hashed)))
+
+        assertEquals(listOf(hashed), decoded.items)
+
+        val legacy =
+            ClipboardPersistence.decode(
+                """[{"id": 1, "type": "IMAGE", "text": null, "imageUri": "content://x/a.png", "pinned": false}]"""
+            )
+        assertEquals(null, legacy.items.single().contentHash)
+    }
+
+    @Test
+    fun addEntrySameImageHashDifferentUriMovesToTopAndEvictsOldFile() {
+        // The same picture copied twice lands in two different private files (fresh URI
+        // per capture); the content hash is what recognizes it as one clip.
+        val raw =
+            ClipboardPersistence.encode(
+                listOf(
+                    ClipboardItem(
+                        2L,
+                        ClipType.IMAGE,
+                        imageUri = "content://com.novaboard.ime.clipboard/newer.png",
+                        contentHash = "hash-b",
+                    ),
+                    ClipboardItem(
+                        1L,
+                        ClipType.IMAGE,
+                        imageUri = "content://com.novaboard.ime.clipboard/older.png",
+                        contentHash = "hash-a",
+                    ),
+                )
+            )
+
+        val result =
+            ClipboardPersistence.addEntry(
+                raw,
+                ClipboardItem(
+                    0L,
+                    ClipType.IMAGE,
+                    imageUri = "content://com.novaboard.ime.clipboard/recopy.png",
+                    contentHash = "hash-a",
+                ),
+                maxUnpinned = 40,
+            )
+
+        assertTrue(result != null)
+        val items = ClipboardPersistence.decode(result!!.json).items
+        assertEquals(2, items.size)
+        assertEquals("content://com.novaboard.ime.clipboard/recopy.png", items.first().imageUri)
+        assertEquals(
+            listOf("content://com.novaboard.ime.clipboard/older.png"),
+            result.evictedImageUris,
+        )
+    }
+
+    @Test
+    fun addEntryDifferentImageHashStoresSeparateEntry() {
+        val raw =
+            ClipboardPersistence.encode(
+                listOf(
+                    ClipboardItem(
+                        1L,
+                        ClipType.IMAGE,
+                        imageUri = "content://com.novaboard.ime.clipboard/a.png",
+                        contentHash = "hash-a",
+                    )
+                )
+            )
+
+        val result =
+            ClipboardPersistence.addEntry(
+                raw,
+                ClipboardItem(
+                    0L,
+                    ClipType.IMAGE,
+                    imageUri = "content://com.novaboard.ime.clipboard/b.png",
+                    contentHash = "hash-b",
+                ),
+                maxUnpinned = 40,
+            )
+
+        assertTrue(result != null)
+        assertEquals(2, ClipboardPersistence.decode(result!!.json).items.size)
+        assertTrue(result.evictedImageUris.isEmpty())
+    }
 }

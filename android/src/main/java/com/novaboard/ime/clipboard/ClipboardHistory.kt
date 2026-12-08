@@ -52,7 +52,23 @@ data class ClipboardItem(
     val createdAtMs: Long = 0L,
     /** When it was last copied again, pasted, pinned or otherwise touched; expiry clock. */
     val lastTouchedAtMs: Long = 0L,
-)
+    /**
+     * SHA-256 of the image bytes, for IMAGE entries whose bytes were hashed at capture
+     * time; null for text and for image entries stored before hashing existed. Every image
+     * capture lands in a fresh file with a fresh URI, so the URI alone can never recognize
+     * the same picture copied twice — the content hash can.
+     */
+    val contentHash: String? = null,
+) {
+    /**
+     * Content equality for dedupe: same text, and the same image — by URI, or by content
+     * hash when both sides carry one (the re-copied picture always has a new URI).
+     */
+    fun hasSameContentAs(other: ClipboardItem): Boolean =
+        text == other.text &&
+            (imageUri == other.imageUri ||
+                (contentHash != null && contentHash == other.contentHash))
+}
 
 /**
  * Listens to the system clipboard and keeps a capped, persisted history. Text and images are both
@@ -92,15 +108,16 @@ class ClipboardHistoryManager(private val context: Context) {
          */
         fun addSharedImage(context: Context, source: Uri, mimeType: String): ClipboardItem? {
             if (KeyboardPreferences.isIncognitoMode(context)) return null
-            val storedUri = copyImage(context, source, mimeType) ?: return null
+            val copied = copyImage(context, source, mimeType) ?: return null
             return addSharedEntry(
                 context,
                 ClipboardItem(
                     0L,
                     ClipType.IMAGE,
-                    imageUri = storedUri.toString(),
+                    imageUri = copied.uri.toString(),
                     createdAtMs = System.currentTimeMillis(),
                     lastTouchedAtMs = System.currentTimeMillis(),
+                    contentHash = copied.contentHash,
                 ),
             )
         }
@@ -148,16 +165,25 @@ class ClipboardHistoryManager(private val context: Context) {
             return result.storedItem
         }
 
-        private fun copyImage(context: Context, source: Uri, mimeType: String): Uri? {
+        /** A freshly stored private copy of a captured image, with its content hash. */
+        internal data class CopiedImage(val uri: Uri, val contentHash: String)
+
+        private fun copyImage(context: Context, source: Uri, mimeType: String): CopiedImage? {
             val extension = if (mimeType.endsWith("png")) ".png" else ".bin"
             val directory = File(context.filesDir, IMAGE_DIR).apply { mkdirs() }
             val file = File(directory, "${UUID.randomUUID()}$extension")
             return runCatching {
-                    context.contentResolver.openInputStream(source).use { input ->
-                        checkNotNull(input) { "Image source is unreadable" }
-                        file.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    Uri.parse("content://$OWN_AUTHORITY/${file.name}")
+                    val digest =
+                        context.contentResolver.openInputStream(source).use { input ->
+                            checkNotNull(input) { "Image source is unreadable" }
+                            val hashing = ImageContentHash.digestStream(input)
+                            file.outputStream().use { output -> hashing.copyTo(output) }
+                            hashing
+                        }
+                    CopiedImage(
+                        Uri.parse("content://$OWN_AUTHORITY/${file.name}"),
+                        ImageContentHash.hexDigest(digest),
+                    )
                 }
                 .getOrElse {
                     file.delete()
@@ -290,14 +316,15 @@ class ClipboardHistoryManager(private val context: Context) {
                             )
                         }
                 item.uri != null && desc.hasMimeType("image/*") ->
-                    copyImage(context, item.uri, desc.getMimeType(0) ?: "image/*")?.let { uri ->
+                    copyImage(context, item.uri, desc.getMimeType(0) ?: "image/*")?.let { copied ->
                         val now = System.currentTimeMillis()
                         ClipboardItem(
                             nextId++,
                             ClipType.IMAGE,
-                            imageUri = uri.toString(),
+                            imageUri = copied.uri.toString(),
                             createdAtMs = now,
                             lastTouchedAtMs = now,
+                            contentHash = copied.contentHash,
                         )
                     }
                 else -> null
@@ -310,19 +337,24 @@ class ClipboardHistoryManager(private val context: Context) {
             // a pinned duplicate is only touched, so its retention clock restarts without
             // disturbing the pin. A fresh copy still counts as a touch either way, so an entry
             // in active use never silently expires.
-            val duplicateIdx =
-                items.indexOfFirst {
-                    it.text == newEntry.text && it.imageUri == newEntry.imageUri
-                }
+            val duplicateIdx = items.indexOfFirst { it.hasSameContentAs(newEntry) }
             if (duplicateIdx >= 0) {
                 val duplicate = items[duplicateIdx]
                 if (duplicate.pinned) {
                     items[duplicateIdx] =
                         duplicate.copy(lastTouchedAtMs = System.currentTimeMillis())
+                    // The fresh copy is not stored; its private file must not be orphaned.
+                    if (newEntry.type == ClipType.IMAGE && newEntry.imageUri != duplicate.imageUri) {
+                        deleteImageFile(newEntry)
+                    }
                     save()
                     return
                 }
                 items.removeAt(duplicateIdx)
+                // The superseded entry's image file is replaced by the fresh copy's file.
+                if (duplicate.type == ClipType.IMAGE && duplicate.imageUri != newEntry.imageUri) {
+                    deleteImageFile(duplicate)
+                }
             }
             items.add(0, newEntry)
             trim()
