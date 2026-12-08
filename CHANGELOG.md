@@ -1,3 +1,11 @@
+# [1.5.0](https://github.com/skynight137/nova-board/compare/v1.4.2...v1.5.0) (2026-12-08)
+
+
+### Features
+
+* **clipboard:** dedupe copied images by content hash ([54fd779](https://github.com/skynight137/nova-board/commit/54fd7791ed34bed5cad1ca05945500a5cb461052))
+* **hotkeys:** show the hotkey row by default in terminal editors ([767fa5f](https://github.com/skynight137/nova-board/commit/767fa5f4f043e6786c2c9e27812d7a43fe260e31))
+
 ## [1.4.2](https://github.com/skynight137/nova-board/compare/v1.4.1...v1.4.2) (2026-12-08)
 
 
