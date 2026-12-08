@@ -1,3 +1,14 @@
+## [1.4.2](https://github.com/skynight137/nova-board/compare/v1.4.1...v1.4.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ci:** pin semantic-release to v25 until backmerge plugin supports v26 ([bc2b047](https://github.com/skynight137/nova-board/commit/bc2b0473f833bed21be834170f4c0a92981e1ab2))
+* **clipboard:** move re-copied entries to the top instead of duplicating them ([c2cf281](https://github.com/skynight137/nova-board/commit/c2cf281ee5c0bfc3c6857931016b470eeb3f6490))
+* **deps:** undici 7.30.0, brace-expansion, ip-address + spotless 8.10.3 ([5146991](https://github.com/skynight137/nova-board/commit/514699151259be2755cf31f528764f60ca8e501f)), closes [#36](https://github.com/skynight137/nova-board/issues/36) [#42](https://github.com/skynight137/nova-board/issues/42)
+* **draft:** treat draft text as normal text for quick deletion ([78b4a3d](https://github.com/skynight137/nova-board/commit/78b4a3dae343628899ccebff4d419956f68ebdeb))
+* **hotkeys:** paste clipboard text on Ctrl+V in terminals and for rich clips ([a400db3](https://github.com/skynight137/nova-board/commit/a400db3132188608559b765a9165a54fa3ac4441))
+
 ## [1.4.1](https://github.com/skynight137/nova-board/compare/v1.4.0...v1.4.1) (2026-09-26)
 
 
