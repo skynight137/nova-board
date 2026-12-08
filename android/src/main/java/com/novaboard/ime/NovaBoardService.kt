@@ -84,6 +84,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private lateinit var suggestion2: TextView
     private lateinit var suggestion3: TextView
     private lateinit var hotkeysScroller: HorizontalScrollView
+
+    /** Set when the user toggles the hotkey row manually; their choice then wins over the
+     * terminal default (see HotkeyVisibilityPolicy) until the input view closes. */
+    private var hotkeysUserToggled = false
     private lateinit var hotkeysRow: LinearLayout
     private lateinit var cursorRow: LinearLayout
     private lateinit var emojiPanelContainer: android.widget.FrameLayout
@@ -253,6 +257,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         super.onStartInputView(info, restarting)
         resetInputSession()
         applyKeyboardPreferences()
+        // Terminal sessions start with the hotkey row shown — ^C/^V and friends are the
+        // point of the row there — unless the user has already toggled it in this view
+        // session; their choice wins (HotkeyVisibilityPolicy).
+        com.novaboard.ime.hotkeys.HotkeyVisibilityPolicy
+            .autoVisible(isTerminalEditor = typeNullEditorActive(), userToggled = hotkeysUserToggled)
+            ?.let { show -> hotkeysScroller.visibility = if (show) View.VISIBLE else View.GONE }
         keyboardView.setShiftState(false)
         scheduleSuggestionsRefresh()
     }
@@ -260,6 +270,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     override fun onFinishInputView(finishingInput: Boolean) {
         // Drop every transient panel/search state when the keyboard is hidden so a later session
         // never reopens with a panel still "open" (which also broke BACK navigation).
+        hotkeysUserToggled = false
         resetPanelsOnClose()
         super.onFinishInputView(finishingInput)
     }
@@ -1076,6 +1087,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun toggleHotkeys() {
+        hotkeysUserToggled = true
         val visible = hotkeysScroller.visibility != View.VISIBLE
         hotkeysScroller.visibility = if (visible) View.VISIBLE else View.GONE
         clipboardPanel?.setHotkeysVisible(visible)
