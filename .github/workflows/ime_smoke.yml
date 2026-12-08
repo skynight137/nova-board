@@ -103,6 +103,9 @@ jobs:
             adb shell ime list -s
             chmod +x scripts/ime-smoke.sh
             scripts/ime-smoke.sh android/build/outputs/apk/debug/NovaBoard-debug.apk
+            adb shell dumpsys clipboard
+            adb shell run-as com.novaboard.ime.debug ls shared_prefs/
+            adb shell run-as com.novaboard.ime.debug cat shared_prefs/novaboard_clipboard.xml
 
       - name: Upload smoke screenshots
         if: always()
