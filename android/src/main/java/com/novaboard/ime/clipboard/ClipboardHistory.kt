@@ -304,21 +304,26 @@ class ClipboardHistoryManager(private val context: Context) {
             } ?: return
 
         synchronized(items) {
-            // avoid duplicate consecutive entries — but a fresh copy of the same content counts
-            // as a touch, so the retention clock restarts instead of the entry silently expiring
-            // while it is clearly still in use.
-            if (
-                items.firstOrNull()?.let {
-                    if (it.text == newEntry.text && it.imageUri == newEntry.imageUri) {
-                        items[0] = it.copy(lastTouchedAtMs = System.currentTimeMillis())
-                        save()
-                        true
-                    } else {
-                        false
-                    }
-                } == true
-            )
-                return
+            // The history never holds the same content twice. A re-copy of content that is
+            // already stored moves that content back to the top (the fresh entry carries the
+            // newest id, which is what getItems() sorts by) instead of adding a duplicate row;
+            // a pinned duplicate is only touched, so its retention clock restarts without
+            // disturbing the pin. A fresh copy still counts as a touch either way, so an entry
+            // in active use never silently expires.
+            val duplicateIdx =
+                items.indexOfFirst {
+                    it.text == newEntry.text && it.imageUri == newEntry.imageUri
+                }
+            if (duplicateIdx >= 0) {
+                val duplicate = items[duplicateIdx]
+                if (duplicate.pinned) {
+                    items[duplicateIdx] =
+                        duplicate.copy(lastTouchedAtMs = System.currentTimeMillis())
+                    save()
+                    return
+                }
+                items.removeAt(duplicateIdx)
+            }
             items.add(0, newEntry)
             trim()
             save()

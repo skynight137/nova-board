@@ -128,7 +128,9 @@ class ClipboardPersistenceTest {
     }
 
     @Test
-    fun addEntrySkipsConsecutiveDuplicateText() {
+    fun addEntryConsecutiveDuplicateKeepsSingleEntryAtTop() {
+        // Move-to-top semantics: re-adding the head's content stores no second copy; the
+        // single entry is re-issued with the next id so it stays the newest.
         val raw =
             ClipboardPersistence.encode(listOf(ClipboardItem(1L, ClipType.TEXT, text = "same")))
 
@@ -137,9 +139,11 @@ class ClipboardPersistenceTest {
                 raw,
                 ClipboardItem(0L, ClipType.TEXT, text = "same"),
                 maxUnpinned = 40,
-            )
+            )!!
 
-        assertEquals(null, result)
+        val items = ClipboardPersistence.decode(result.json).items
+        assertEquals(listOf("same"), items.map { it.text })
+        assertEquals(2L, result.storedItem.id)
     }
 
     @Test
@@ -194,5 +198,49 @@ class ClipboardPersistenceTest {
         assertEquals(listOf("shared", "pinned"), decoded.map { it.text })
         assertTrue(decoded.single { it.text == "pinned" }.pinned)
         assertTrue(result.evictedImageUris.isEmpty())
+    }
+
+    @Test
+    fun addEntryNonConsecutiveDuplicateMovesToTopWithoutDuplicating() {
+        val raw =
+            ClipboardPersistence.encode(
+                listOf(
+                    ClipboardItem(3L, ClipType.TEXT, text = "alpha"),
+                    ClipboardItem(2L, ClipType.TEXT, text = "beta"),
+                    ClipboardItem(1L, ClipType.TEXT, text = "gamma"),
+                )
+            )
+
+        val result =
+            ClipboardPersistence.addEntry(
+                raw,
+                ClipboardItem(0L, ClipType.TEXT, text = "gamma"),
+                maxUnpinned = 40,
+            )!!
+
+        val items = ClipboardPersistence.decode(result.json).items
+        assertEquals(listOf("gamma", "alpha", "beta"), items.map { it.text })
+        assertEquals(3, items.size)
+        assertEquals(4L, result.storedItem.id)
+    }
+
+    @Test
+    fun addEntryDuplicateOfPinnedEntryChangesNothing() {
+        val raw =
+            ClipboardPersistence.encode(
+                listOf(
+                    ClipboardItem(2L, ClipType.TEXT, text = "keep", pinned = true),
+                    ClipboardItem(1L, ClipType.TEXT, text = "alpha"),
+                )
+            )
+
+        val result =
+            ClipboardPersistence.addEntry(
+                raw,
+                ClipboardItem(0L, ClipType.TEXT, text = "keep"),
+                maxUnpinned = 40,
+            )
+
+        assertEquals(null, result)
     }
 }

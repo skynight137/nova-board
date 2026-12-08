@@ -69,28 +69,38 @@ internal object ClipboardPersistence {
     }
 
     /**
-     * Prepends a shared item to the persisted history, assigning the next id, skipping a
-     * consecutive duplicate, and trimming unpinned entries down to [maxUnpinned]. Returns null when
-     * the item duplicates the current head and nothing changed. The caller is responsible for
-     * deleting any evicted image files reported in [ClipboardAddResult.evictedImageUris].
+     * Prepends a shared item to the persisted history, assigning the next id, and trimming
+     * unpinned entries down to [maxUnpinned]. The history never holds the same content twice: when
+     * an entry with the candidate's content already exists anywhere in the list, that entry is
+     * removed and the candidate takes the top slot (a re-copy moves the clip to the top instead of
+     * duplicating it). A pinned duplicate is left untouched and returns null, as does nothing else
+     * — null means "already stored, nothing changed". The caller is responsible for deleting any
+     * evicted image files reported in [ClipboardAddResult.evictedImageUris], including the file of
+     * a moved-from image entry whose URI the candidate does not reuse.
      */
     fun addEntry(raw: String?, candidate: ClipboardItem, maxUnpinned: Int): ClipboardAddResult? {
         val loaded = raw?.let(::decode) ?: ClipboardLoadResult(emptyList(), 1L)
         val existing = loaded.items
-        val head = existing.firstOrNull()
-        if (head != null && head.text == candidate.text && head.imageUri == candidate.imageUri) {
+        val duplicate =
+            existing.firstOrNull {
+                it.text == candidate.text && it.imageUri == candidate.imageUri
+            }
+        if (duplicate != null && duplicate.pinned) {
             return null
         }
         val stored = candidate.copy(id = loaded.nextId)
-        val merged = listOf(stored) + existing
+        val merged = listOf(stored) + existing.filterNot { it.id == duplicate?.id }
         val unpinned = merged.filterNot { it.pinned }
         val evicted = if (unpinned.size > maxUnpinned) unpinned.drop(maxUnpinned) else emptyList()
         val evictedIds = evicted.map { it.id }.toSet()
         val retained = merged.filterNot { it.id in evictedIds }
+        // A moved-from image entry leaves its file orphaned unless the candidate IS that file.
+        val movedImageUri =
+            duplicate?.imageUri?.takeIf { duplicate.type == ClipType.IMAGE && it != candidate.imageUri }
         return ClipboardAddResult(
             json = encode(retained),
             storedItem = stored,
-            evictedImageUris = evicted.mapNotNull { it.imageUri },
+            evictedImageUris = evicted.mapNotNull { it.imageUri } + listOfNotNull(movedImageUri),
         )
     }
 
