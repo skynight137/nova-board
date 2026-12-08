@@ -74,15 +74,23 @@ jobs:
           # google_apis image's first-boot GMS setup re-asserts Gboard as
           # the default IME after boot, and the suite's setup check then
           # fails before any checkpoint runs (seen on the first CI run).
+          # The wm resize below also ANRs the launcher (Quickstep) on the
+          # cold, 2-core boot; its modal "isn't responding" dialog then
+          # blocks the suite's Settings taps (seen on the third CI run,
+          # witness screenshot settings-no-keyboard.png). The script
+          # therefore force-stops the launcher after the resize and lets
+          # the system settle before the suite starts.
           api-level: 34
           target: default
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -cores 4
           script: |
             adb shell wm size 1080x1920
             adb shell wm density 480
+            adb shell am force-stop com.android.launcher3
+            sleep 15
             # Pre-arm NovaBoard as the default IME, with retries: on a
             # cold boot the input-method service can lag the install, and
             # the smoke script's own enable/set is silent on failure.
