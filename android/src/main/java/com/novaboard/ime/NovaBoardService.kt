@@ -106,6 +106,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 sendDownUpKeyEvents(keyCode, metaState)
             },
             isTerminalEditor = { typeNullEditorActive() },
+            pasteClipboardText = { pastePrimaryClipText() },
+            primaryClipHasUriFlavor = { primaryClipHasUriFlavor() },
         )
     private var clipboardPanel: ClipboardPanel? = null
     private var draftPanel: com.novaboard.ime.panel.PromptComposerPanel? = null
@@ -961,6 +963,39 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 Toast.LENGTH_SHORT,
             )
             .show()
+    }
+
+    /**
+     * Commits the system clipboard's current text flavor into the focused editor. Backs Ctrl+V
+     * where a raw chord or an editor-driven paste does the wrong thing: terminals treat ^V as
+     * readline's verbatim-quote instead of paste, and some editors chase a rich clip's file
+     * flavor and fail instead of pasting its text. Returns false when the clipboard holds no
+     * text, so the caller can fall back to its default path.
+     */
+    private fun pastePrimaryClipText(): Boolean {
+        val clipboard =
+            getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                ?: return false
+        val clip = clipboard.primaryClip ?: return false
+        if (clip.itemCount == 0) return false
+        val item = clip.getItemAt(0)
+        val text = item.text?.toString() ?: item.coerceToText(this)?.toString()
+        if (text.isNullOrEmpty()) return false
+        val ic = currentInputConnection ?: return false
+        ic.commitText(text, 1)
+        resetTypingState()
+        refreshSuggestionsIfReady()
+        return true
+    }
+
+    /** True when the current clip's first item carries a content URI next to its text. */
+    private fun primaryClipHasUriFlavor(): Boolean {
+        val clipboard =
+            getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                ?: return false
+        val clip = clipboard.primaryClip ?: return false
+        if (clip.itemCount == 0) return false
+        return clip.getItemAt(0).uri != null
     }
 
     private fun pasteClipboardItem(item: ClipboardItem) {

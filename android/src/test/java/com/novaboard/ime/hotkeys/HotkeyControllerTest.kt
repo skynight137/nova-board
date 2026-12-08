@@ -47,6 +47,8 @@ class HotkeyControllerTest {
         sentKeys: MutableList<Pair<Int, Int>>,
         resolve: (Char) -> Int = { KeyEvent.KEYCODE_V },
         isTerminal: Boolean = false,
+        pasteClipboardText: () -> Boolean = { false },
+        primaryClipHasUriFlavor: () -> Boolean = { false },
     ) =
         HotkeyController(
             getInputConnection = { editor.connection },
@@ -54,6 +56,8 @@ class HotkeyControllerTest {
             sendKeyWithMetaViaIme = { keyCode, metaState -> sentKeys.add(keyCode to metaState) },
             resolveKeyCode = resolve,
             isTerminalEditor = { isTerminal },
+            pasteClipboardText = pasteClipboardText,
+            primaryClipHasUriFlavor = primaryClipHasUriFlavor,
         )
 
     @Test
@@ -127,6 +131,196 @@ class HotkeyControllerTest {
 
         assertTrue(editor.contextActions.isEmpty())
         assertEquals(listOf(KeyEvent.KEYCODE_C to KeyEvent.META_CTRL_ON), sent)
+    }
+
+    @Test
+    fun terminalCtrlVPastesClipboardTextInsteadOfVerbatimChord() {
+        // In a terminal a raw ^V is readline's verbatim-quote prefix, not paste: the user sees
+        // "^V" written and nothing pasted. Ctrl+V must commit the clipboard text instead.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        var pastes = 0
+        val controller =
+            controller(
+                editor,
+                sent,
+                isTerminal = true,
+                pasteClipboardText = {
+                    pastes++
+                    true
+                },
+            )
+        controller.setCtrlArmed(true)
+
+        controller.sendCharWithModifiers('v')
+
+        assertEquals(1, pastes)
+        assertTrue(sent.isEmpty())
+        assertTrue(editor.contextActions.isEmpty())
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun terminalCtrlVFallsBackToChordWhenClipboardHasNoText() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        val controller =
+            controller(editor, sent, isTerminal = true, pasteClipboardText = { false })
+        controller.setCtrlArmed(true)
+
+        controller.sendCharWithModifiers('v')
+
+        assertEquals(listOf(KeyEvent.KEYCODE_V to KeyEvent.META_CTRL_ON), sent)
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun oneTapCtrlVInTerminalPastesClipboardText() {
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        var pastes = 0
+        val controller =
+            controller(
+                editor,
+                sent,
+                isTerminal = true,
+                pasteClipboardText = {
+                    pastes++
+                    true
+                },
+            )
+
+        controller.dispatch(HotkeyAction.CTRL_V)
+
+        assertEquals(1, pastes)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun oneTapCtrlVOutsideTerminalKeepsRawChord() {
+        // Outside terminals the ^V key stays a literal control key: GUI editors already treat
+        // the Ctrl+V key event as their paste shortcut.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        var pastes = 0
+        val controller =
+            controller(
+                editor,
+                sent,
+                isTerminal = false,
+                pasteClipboardText = {
+                    pastes++
+                    true
+                },
+            )
+
+        controller.dispatch(HotkeyAction.CTRL_V)
+
+        assertEquals(0, pastes)
+        assertEquals(listOf(KeyEvent.KEYCODE_V to KeyEvent.META_CTRL_ON), sent)
+    }
+
+    @Test
+    fun oneTapCtrlVOutsideTerminalWithRichClipCommitsText() {
+        // Same rule as the armed path: a one-tap ^V on a rich clip must not hand the full
+        // ClipData to the editor as a chord — WhatsApp answers a copied Sheets range with
+        // "Something wrong with this file" instead of pasting its text.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        var pastes = 0
+        val controller =
+            controller(
+                editor,
+                sent,
+                isTerminal = false,
+                pasteClipboardText = {
+                    pastes++
+                    true
+                },
+                primaryClipHasUriFlavor = { true },
+            )
+
+        controller.dispatch(HotkeyAction.CTRL_V)
+
+        assertEquals(1, pastes)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun oneTapCtrlVOutsideTerminalWithRichClipButNoTextKeepsChord() {
+        // A rich clip with no usable text flavor (e.g. an image) keeps the chord, so the
+        // editor can still do its own media paste.
+        val editor = FakeEditor()
+        val sent = mutableListOf<Pair<Int, Int>>()
+        var pastes = 0
+        val controller =
+            controller(
+                editor,
+                sent,
+                isTerminal = false,
+                pasteClipboardText = {
+                    pastes++
+                    false
+                },
+                primaryClipHasUriFlavor = { true },
+            )
+
+        controller.dispatch(HotkeyAction.CTRL_V)
+
+        assertEquals(1, pastes)
+        assertEquals(listOf(KeyEvent.KEYCODE_V to KeyEvent.META_CTRL_ON), sent)
+    }
+
+    @Test
+    fun richClipCtrlVCommitsTextInsteadOfEditorPaste() {
+        // A clip with a file/URI flavor next to its text (e.g. a copied spreadsheet range)
+        // makes some editors chase the file on ACTION_PASTE and fail with a wrong-file error.
+        // Ctrl+V must commit the text flavor directly, like the clipboard panel does.
+        val editor = FakeEditor(handledActions = setOf(android.R.id.paste))
+        val sent = mutableListOf<Pair<Int, Int>>()
+        var pastes = 0
+        val controller =
+            controller(
+                editor,
+                sent,
+                pasteClipboardText = {
+                    pastes++
+                    true
+                },
+                primaryClipHasUriFlavor = { true },
+            )
+        controller.setCtrlArmed(true)
+
+        controller.sendCharWithModifiers('v')
+
+        assertEquals(1, pastes)
+        assertTrue(editor.contextActions.isEmpty())
+        assertTrue(sent.isEmpty())
+        assertFalse(controller.isCtrlArmed())
+    }
+
+    @Test
+    fun plainTextClipCtrlVKeepsEditorPasteAction() {
+        val editor = FakeEditor(handledActions = setOf(android.R.id.paste))
+        val sent = mutableListOf<Pair<Int, Int>>()
+        var pastes = 0
+        val controller =
+            controller(
+                editor,
+                sent,
+                pasteClipboardText = {
+                    pastes++
+                    true
+                },
+                primaryClipHasUriFlavor = { false },
+            )
+        controller.setCtrlArmed(true)
+
+        controller.sendCharWithModifiers('v')
+
+        assertEquals(0, pastes)
+        assertEquals(listOf(android.R.id.paste), editor.contextActions)
+        assertTrue(sent.isEmpty())
     }
 
     @Test

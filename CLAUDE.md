@@ -31,6 +31,19 @@ node, or label actually shipped. Do not claim UI works from a build succeeding.
 
 Conventional Commits only (`feat:`, `fix:`, `chore:`, scoped like `fix(clipboard):`) — consumed by semantic-release (`.releaserc.cjs`). Development happens on `dev`; releases cut from `main` (see `CONTRIBUTING.md`).
 
+### Sandbox build facts (this host)
+
+- `export JAVA_HOME=/home/runner/workspace/.local/share/java` and `ANDROID_HOME=/home/runner/workspace/.local/share/android-sdk` (platform `android-37.0`, build-tools `36.0.0`/`37.0.0`; `ANDROID_SDK_ROOT` unset, `local.properties` pins `sdk.dir`). Cold build (wrapper + deps re-downloaded) ~2m30s.
+- Debug artifact: `android/build/outputs/apk/debug/NovaBoard-debug.apk` (app id `com.novaboard.ime.debug`, debug-signed). Verify before handover: `$ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging <apk> | head -3` + `apksigner verify --print-certs <apk>`.
+- `~/.gradle` (`wrapper/dists/` and `caches/modules-2/`) can be **wiped between tool calls in one session** — jars that resolved a moment ago go MISSING. Re-check before trusting a path; stage needed jars into `/tmp`.
+- **Fast JUnit without Gradle** (when classes are pre-compiled; pure-JVM targets only, no android.jar on classpath):
+  ```bash
+  C=android/build/intermediates/built_in_kotlinc
+  CP="$C/debugUnitTest/compileDebugUnitTestKotlin/classes:$C/debug/compileDebugKotlin/classes:/tmp/jars/junit-4.13.2.jar:/tmp/jars/hamcrest-core-1.3.jar"
+  java -cp "$CP" org.junit.runner.JUnitCore com.novaboard.ime.editing.DeletionControllerTest
+  ```
+- **User applies patches themselves** (review-before-apply preference): for multi-site edits emit a real `git apply`-able patch instead of editing in place — build with `difflib.unified_diff` (`fromfile="a/<rel>"`, `tofile="b/<rel>"`, prepend `diff --git`), assert each `old` string matches exactly once, verify with `patch -p1 --dry-run --forward -i <patch>` against pristine copies. A passing dry-run proves hunks apply, NOT that it compiles — still build.
+
 ## Stack
 
 - Kotlin + native Android Views IME (`InputMethodService`) — no Compose, no React Native.

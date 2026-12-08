@@ -82,6 +82,14 @@ class HotkeyController(
         KeyEvent.keyCodeFromString("KEYCODE_${it.uppercaseChar()}")
     },
     private val isTerminalEditor: () -> Boolean = { false },
+    /**
+     * Commits the current clipboard text into the editor, returning false when the clipboard
+     * holds no text. Wired by the service; panel keyboards leave the default (their Ctrl+V keeps
+     * the plain chord/context-menu behavior against the local field).
+     */
+    private val pasteClipboardText: () -> Boolean = { false },
+    /** True when the current clip carries a content-URI (file/image) flavor next to its text. */
+    private val primaryClipHasUriFlavor: () -> Boolean = { false },
 ) {
 
     private var ctrlArmed = false
@@ -457,6 +465,22 @@ class HotkeyController(
     fun dispatch(action: HotkeyAction) {
         val control = action.controlChar
         if (control != null) {
+            // ^V in a terminal is the one control key whose literal meaning is not what the
+            // user wants from a keyboard: a raw ^V is readline's verbatim-quote prefix, so the
+            // "paste" key visibly just writes ^V. Ctrl+V must paste — commit the clipboard
+            // text (the channel every terminal honors, same as typing) and fall back to the
+            // raw chord only when the clipboard holds no text.
+            if (control == 'v' && isTerminalEditor() && pasteClipboardText()) {
+                return
+            }
+            // The same text-commit rule as the armed Ctrl+V path, for a rich clip in a
+            // normal editor: a chord here would let the editor read the full ClipData
+            // itself, and editors like WhatsApp chase a copied range's file flavor and
+            // fail ("Something wrong with this file") instead of pasting its text. Pure
+            // text clips keep the chord, so editors keep their native paste behavior.
+            if (control == 'v' && !isTerminalEditor() && primaryClipHasUriFlavor() && pasteClipboardText()) {
+                return
+            }
             // One-tap control key (^C/^Z/^A/^X/^V). Sends a raw Ctrl chord unconditionally — this
             // is what makes them work in every terminal: no reliance on type-null auto-detection
             // and no modifier arming. Goes through the IME-flagged channel because terminal
@@ -500,19 +524,29 @@ class HotkeyController(
     fun sendCharWithModifiers(char: Char) {
         val normalized = char.lowercaseChar()
         val ic = getInputConnection()
-        if (ctrlArmed && ic != null && !isTerminalEditor()) {
+        if (ctrlArmed && ic != null && isTerminalEditor()) {
+            // Terminals skip the context-menu shortcuts below so Ctrl+C/A/X stay real control
+            // characters (^C interrupts, ^A is beginning-of-line, etc.). Ctrl+V is the
+            // exception: a literal ^V is readline's verbatim-quote, not paste, so commit the
+            // clipboard text instead — typing is the channel every terminal honors. When the
+            // clipboard holds no text, fall through to the ^V chord as before.
+            if (normalized == 'v' && pasteClipboardText()) {
+                consumeModifiers()
+                return
+            }
+        } else if (ctrlArmed && ic != null) {
             // Context-menu actions (cut/copy/select-all/paste) are Ctrl-only; an armed SHIFT is
             // intentionally not forwarded to performContextMenuAction and simply stays armed
             // (SHIFT is sticky) for the next key. Auto-detected terminal editors skip these
-            // shortcuts so Ctrl+C/V/A/X stay real control characters (^C interrupts, ^A is
-            // beginning-of-line, etc.) instead of being swallowed as clipboard actions. A web
-            // terminal that hides its nature is covered by the one-tap ^C/^A/^X/^V keys instead.
+            // shortcuts so Ctrl+C/A/X stay real control characters instead of being swallowed
+            // as clipboard actions. A web terminal that hides its nature is covered by the
+            // one-tap ^C/^A/^X keys instead.
             val handled =
                 when (normalized) {
                     'a' -> ic.performContextMenuAction(android.R.id.selectAll)
                     'c' -> ic.performContextMenuAction(android.R.id.copy)
                     'x' -> ic.performContextMenuAction(android.R.id.cut)
-                    'v' -> ic.performContextMenuAction(android.R.id.paste)
+                    'v' -> pasteIntoEditor(ic)
                     else -> false
                 }
             if (handled) {
@@ -534,6 +568,20 @@ class HotkeyController(
             ic?.commitText(char.toString(), 1)
         }
         consumeModifiers()
+    }
+
+    /**
+     * Paste for Ctrl+V in a normal editor. When the current clip carries a file/image flavor
+     * alongside its text — a copied spreadsheet range is the reported case — some editors read
+     * the whole clip themselves on ACTION_PASTE, chase the file flavor, and fail with a
+     * wrong-file error (WhatsApp: "Something wrong with this file"). Committing the clip's text
+     * flavor directly pastes the text, the same result as tapping the item in the clipboard
+     * panel. Pure-text clips and image-only clips keep the editor-driven ACTION_PASTE path, so
+     * rich paste and media paste keep working where editors support them.
+     */
+    private fun pasteIntoEditor(ic: InputConnection): Boolean {
+        if (primaryClipHasUriFlavor() && pasteClipboardText()) return true
+        return ic.performContextMenuAction(android.R.id.paste)
     }
 
     /**

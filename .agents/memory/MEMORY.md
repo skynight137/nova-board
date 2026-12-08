@@ -2,7 +2,9 @@
 
 Long-term memory of NovaBoard codebase knowledge, consolidated into domain files. Workflow/setup rules live in the root `AGENTS.md` instead.
 
-- [Keyboard input and session state](keyboard-input.md) — hit-testing jitter tolerance, popup clamping, UTF-16-aware backspace, session boundaries.
+- [Keyboard input and session state](keyboard-input.md) — hit-testing jitter tolerance, popup clamping, UTF-16-aware backspace, session boundaries, deletion path map (typeNull/Ctrl+W, session-guarded DEL bursts, repeat timing).
+- [Chrome/web-edit-text stale surrounding buffer](chrome-webview-stale-buffer.md) — Chromium serves stale empty `getTextBeforeCursor` after one delete → quick-delete freeze; probe-DEL fix policy, test expectations, probe-path trap.
+- [AppLog diagnostics + import traps](applog-diagnostics-and-import-traps.md) — ring-buffer logger recipe, reused-Toast diag() for no-device debugging, duplicate `editing.*`/Toast imports that cost failed builds.
 - [IME overlay and tools panels](ime-overlay-tools.md) — in-view overlay host rule (no PopupWindow), full-surface touch boundary for modal panels.
 - [Clipboard and GIF sharing](clipboard-and-gif.md) — opt-in image retention, durable app-owned storage, share target (save from other apps), item menu UI, embedded search keyboard, GIF link fallback in unreliable editors, handoff-safe cache pruning, Klipy 422 `$Object.CONST` template postmortem.
 - [App config constants](app-config.md) — single `AppConfig` object centralizes all app-level config constants; add new ones there, not local companions.

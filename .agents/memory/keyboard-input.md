@@ -28,3 +28,13 @@ Ctrl/Alt chords from the hotkeys row must travel through the IME-flagged channel
 ## Session boundaries
 
 Treat editor transitions and selection changes as session boundaries: clear tracked typing state (`TypingController`), dismiss overlays, disarm hotkeys, stop voice recognition, and reject callbacks from older sessions. Android input-method callbacks and speech results can arrive after the focused editor changed; stale state can modify the wrong field or delete unrelated text. When adding asynchronous editing, overlay, or recognition behavior, capture the active session identity and invalidate it on `onFinishInput`, editor change, or external selection movement.
+
+## Deletion path map (quick-delete / backspace)
+
+- `NovaBoardService.typeNullEditorActive()` — `inputType == EditorInfo.TYPE_NULL` (EditorPolicy.kt). A webview prompt input reporting TYPE_NULL takes the `typeNull` branch of `quickDelete()`.
+- `DeletionController.quickDelete()` — typeNull branch falls back to `sendWordBackspace()` = **Ctrl+W** when `textBeforeCursor` and `getSurroundingText` are both unobservable. No browser/packageName guard exists; `typeNull` is an inputType test, not a browser test.
+- `sendKeyDeletes()` — session-guarded (`inputSession`); `resetInputSession()` bumps it and calls `keyboardView.cancelInteractions()`, discarding queued DELs. Webviews re-fire `onStartInputView` often, so bursts get truncated.
+- `KeyboardView.scheduleDeleteRepeat()` — repeat bails when `pressedHit?.key?.type != BACKSPACE`, and `pressedHit` is reassigned on MOVE, so finger jitter ends a hold.
+- Timing: `QUICK_DELETE_KEY_SPACING_MS=100`, `QUICK_DELETE_REPEAT_MS=350`.
+- `DeletionController.kt` imports only `AppConfig` and is unit-tested on a plain JVM — do NOT add `android.*` or `AppLog` imports (breaks the JVM test classpath); log at the service wiring site or pass a `(String) -> Unit` logger param defaulting to `{}`.
+- Stale-buffer behavior in Chromium web editors (freeze-after-one-delete) and the probe-DEL fix policy: see `chrome-webview-stale-buffer.md`.
