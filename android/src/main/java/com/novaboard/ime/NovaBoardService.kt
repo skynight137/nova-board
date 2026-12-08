@@ -84,6 +84,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private lateinit var suggestion2: TextView
     private lateinit var suggestion3: TextView
     private lateinit var hotkeysScroller: HorizontalScrollView
+
+    /** Set when the user toggles the hotkey row manually; their choice then wins over the
+     * terminal default (see HotkeyVisibilityPolicy) until the input view closes. */
+    private var hotkeysUserToggled = false
     private lateinit var hotkeysRow: LinearLayout
     private lateinit var cursorRow: LinearLayout
     private lateinit var emojiPanelContainer: android.widget.FrameLayout
@@ -98,6 +102,24 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private lateinit var clipboardHistory: ClipboardHistoryManager
     private val suggestionEngine = SuggestionEngine()
+
+    /** Paste decisions live in the dispatcher; this service only wires its platform effects. */
+    private val pasteDispatcher =
+        com.novaboard.ime.clipboard.ClipboardPasteDispatcher(
+            primaryClip = { primaryClipSnapshot() },
+            editorAvailable = { currentInputConnection != null },
+            commitText = { text ->
+                val ic = currentInputConnection ?: return@ClipboardPasteDispatcher false
+                ic.commitText(text, 1)
+                resetTypingState()
+                refreshSuggestionsIfReady()
+                true
+            },
+            commitImage = { rawUri ->
+                currentInputConnection?.let { pasteClipboardImage(it, rawUri) }
+            },
+            touchItem = { id -> if (::clipboardHistory.isInitialized) clipboardHistory.touch(id) },
+        )
     private val hotkeyController =
         HotkeyController(
             getInputConnection = { currentInputConnection },
@@ -106,8 +128,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 sendDownUpKeyEvents(keyCode, metaState)
             },
             isTerminalEditor = { typeNullEditorActive() },
-            pasteClipboardText = { pastePrimaryClipText() },
-            primaryClipHasUriFlavor = { primaryClipHasUriFlavor() },
+            pasteClipboardText = { pasteDispatcher.pastePrimaryClipText() },
+            primaryClipHasUriFlavor = { pasteDispatcher.primaryClipHasUriFlavor() },
         )
     private var clipboardPanel: ClipboardPanel? = null
     private var draftPanel: com.novaboard.ime.panel.PromptComposerPanel? = null
@@ -253,6 +275,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         super.onStartInputView(info, restarting)
         resetInputSession()
         applyKeyboardPreferences()
+        // Terminal sessions start with the hotkey row shown — ^C/^V and friends are the
+        // point of the row there — unless the user has already toggled it in this view
+        // session; their choice wins (HotkeyVisibilityPolicy).
+        com.novaboard.ime.hotkeys.HotkeyVisibilityPolicy
+            .autoVisible(isTerminalEditor = typeNullEditorActive(), userToggled = hotkeysUserToggled)
+            ?.let { show -> hotkeysScroller.visibility = if (show) View.VISIBLE else View.GONE }
         keyboardView.setShiftState(false)
         scheduleSuggestionsRefresh()
     }
@@ -260,6 +288,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     override fun onFinishInputView(finishingInput: Boolean) {
         // Drop every transient panel/search state when the keyboard is hidden so a later session
         // never reopens with a panel still "open" (which also broke BACK navigation).
+        hotkeysUserToggled = false
         resetPanelsOnClose()
         super.onFinishInputView(finishingInput)
     }
@@ -752,7 +781,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 panelHeight,
                 panelSearchController
                     ?: throw IllegalStateException("panel search chrome not initialized"),
-                onPick = { item -> pasteClipboardItem(item) },
+                onPick = { item -> pasteDispatcher.pasteItem(item) },
                 onTogglePin = { item -> clipboardHistory.togglePin(item.id) },
                 onDelete = { item -> clipboardHistory.delete(item.id) },
                 onSearchWeb = { item -> searchWeb(item) },
@@ -965,52 +994,19 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             .show()
     }
 
-    /**
-     * Commits the system clipboard's current text flavor into the focused editor. Backs Ctrl+V
-     * where a raw chord or an editor-driven paste does the wrong thing: terminals treat ^V as
-     * readline's verbatim-quote instead of paste, and some editors chase a rich clip's file
-     * flavor and fail instead of pasting its text. Returns false when the clipboard holds no
-     * text, so the caller can fall back to its default path.
-     */
-    private fun pastePrimaryClipText(): Boolean {
+    /** Reads the system clipboard's first item into the dispatcher's platform-free shape. */
+    private fun primaryClipSnapshot():
+        com.novaboard.ime.clipboard.ClipboardPasteDispatcher.ClipSnapshot? {
         val clipboard =
             getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                ?: return false
-        val clip = clipboard.primaryClip ?: return false
-        if (clip.itemCount == 0) return false
+                ?: return null
+        val clip = clipboard.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
         val item = clip.getItemAt(0)
-        val text = item.text?.toString() ?: item.coerceToText(this)?.toString()
-        if (text.isNullOrEmpty()) return false
-        val ic = currentInputConnection ?: return false
-        ic.commitText(text, 1)
-        resetTypingState()
-        refreshSuggestionsIfReady()
-        return true
-    }
-
-    /** True when the current clip's first item carries a content URI next to its text. */
-    private fun primaryClipHasUriFlavor(): Boolean {
-        val clipboard =
-            getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                ?: return false
-        val clip = clipboard.primaryClip ?: return false
-        if (clip.itemCount == 0) return false
-        return clip.getItemAt(0).uri != null
-    }
-
-    private fun pasteClipboardItem(item: ClipboardItem) {
-        val ic = currentInputConnection ?: return
-        when (item.type) {
-            ClipType.TEXT -> {
-                ic.commitText(item.text ?: "", 1)
-                resetTypingState()
-                refreshSuggestionsIfReady()
-            }
-            ClipType.IMAGE -> pasteClipboardImage(ic, item.imageUri)
-        }
-        // Pasting counts as a touch: a clip you keep using must never age out under the retention
-        // clock while it is demonstrably alive.
-        clipboardHistory.touch(item.id)
+        return com.novaboard.ime.clipboard.ClipboardPasteDispatcher.ClipSnapshot(
+            text = item.text?.toString() ?: item.coerceToText(this)?.toString(),
+            hasUriFlavor = item.uri != null,
+        )
     }
 
     private fun searchWeb(item: ClipboardItem) {
@@ -1076,6 +1072,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun toggleHotkeys() {
+        hotkeysUserToggled = true
         val visible = hotkeysScroller.visibility != View.VISIBLE
         hotkeysScroller.visibility = if (visible) View.VISIBLE else View.GONE
         clipboardPanel?.setHotkeysVisible(visible)

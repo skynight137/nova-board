@@ -44,6 +44,7 @@ internal object ClipboardPersistence {
                             put("text", item.text ?: JSONObject.NULL)
                             put("imageUri", item.imageUri ?: JSONObject.NULL)
                             put("pinned", item.pinned)
+                            if (item.contentHash != null) put("contentHash", item.contentHash)
                             if (item.createdAtMs != 0L) put("createdAtMs", item.createdAtMs)
                             if (item.lastTouchedAtMs != 0L)
                                 put("lastTouchedAtMs", item.lastTouchedAtMs)
@@ -81,10 +82,7 @@ internal object ClipboardPersistence {
     fun addEntry(raw: String?, candidate: ClipboardItem, maxUnpinned: Int): ClipboardAddResult? {
         val loaded = raw?.let(::decode) ?: ClipboardLoadResult(emptyList(), 1L)
         val existing = loaded.items
-        val duplicate =
-            existing.firstOrNull {
-                it.text == candidate.text && it.imageUri == candidate.imageUri
-            }
+        val duplicate = existing.firstOrNull { it.hasSameContentAs(candidate) }
         if (duplicate != null && duplicate.pinned) {
             return null
         }
@@ -119,6 +117,7 @@ internal object ClipboardPersistence {
                     entry.optBoolean("pinned", false),
                     entry.optLong("createdAtMs", 0L),
                     entry.optLong("lastTouchedAtMs", 0L),
+                    entry.optionalString("contentHash"),
                 )
             }
             .getOrNull()
