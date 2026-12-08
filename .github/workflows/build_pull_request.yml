@@ -3,8 +3,12 @@ name: Build pull request
 on:
   workflow_dispatch:
   pull_request:
+    # main included: dependabot PRs target main, and they must not merge
+    # unbuilt ever again — a broken dependency bump that only surfaces in
+    # the Release workflow is a production incident, not a PR signal.
     branches:
       - dev
+      - main
 
 permissions:
   contents: read
