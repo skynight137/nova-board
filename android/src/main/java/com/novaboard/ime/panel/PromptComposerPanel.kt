@@ -317,8 +317,27 @@ class PromptComposerPanel(
             override fun onCursorMove(direction: Int) = Unit
 
             override fun onQuickDelete(): Int {
-                editor.setText("")
-                return 0
+                // The draft is ordinary text: quick delete removes ONE word before the caret,
+                // exactly like the main keyboard (same quickDeleteCount word boundary) — it must
+                // never wipe the whole draft. Returning 1 gives the hold-repeat the atomic-word
+                // cadence, matching NovaBoardService.onQuickDelete.
+                val editable = editor.text ?: return 0
+                val start = editor.selectionStart.coerceIn(0, editable.length)
+                val end = editor.selectionEnd.coerceIn(0, editable.length)
+                if (start != end) {
+                    editable.delete(minOf(start, end), maxOf(start, end))
+                    scrollToCaret()
+                    return 1
+                }
+                if (start <= 0) return 0
+                val count =
+                    com.novaboard.ime.editing.quickDeleteCount(
+                        editable.subSequence(0, start).toString()
+                    )
+                if (count <= 0) return 0
+                editable.delete(start - count, start)
+                scrollToCaret()
+                return 1
             }
         }
 
