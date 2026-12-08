@@ -21,3 +21,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # semantic-release v26 removed lib/get-git-auth-url.js, which
+      # @cleyrop-org/semantic-release-backmerge imports at load time — every
+      # Release run fails on v26 until the plugin supports it. Majors are
+      # held back; minor/patch updates still flow.
+      - dependency-name: "semantic-release"
+        update-types: ["version-update:semver-major"]
