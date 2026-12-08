@@ -183,14 +183,10 @@ jobs:
           KEYSTORE_ENTRY_PASSWORD: ${{ secrets.KEYSTORE_ENTRY_PASSWORD }}
           KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
 
-      - name: Attest
-        if: steps.release.outputs.new_release_published == 'true'
-        uses: actions/attest-build-provenance@v4
-        with:
-           subject-name: '${{ github.event.repository.name }} ${{ steps.release.outputs.new_release_git_tag }}'
-           subject-path: '${{ env.ANDROID_MODULE }}/build/outputs/apk/release/*.apk'
-           # Attestation storage records are not available for user-owned
-           # private repositories ("Feature not available for user-owned
-           # private repositories") — persisting one fails the run. The
-           # attestation is still generated and kept as a workflow artifact.
-           create-storage-record: false
+      # No attestation step: GitHub's attestations API is not available to
+      # user-owned private repositories at all ("Feature not available for
+      # user-owned private repositories"), so actions/attest-build-provenance
+      # fails every release run after publishing — even with
+      # create-storage-record: false, as the v1.5.0 run proved. Re-add the
+      # step if this repo ever moves to a plan that supports attestations
+      # for private repositories.
