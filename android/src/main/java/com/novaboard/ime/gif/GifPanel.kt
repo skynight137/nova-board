@@ -19,6 +19,7 @@ import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
+import com.novaboard.ime.panel.KeyboardPanel
 import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.panel.PanelSearchKeyboard
 import com.novaboard.ime.settings.KeyboardPreferences
@@ -35,7 +36,7 @@ class GifPanel(
     private val onPick: (GifItem) -> Unit,
     private val onClose: () -> Unit,
     private val panelHeight: Int = 0,
-) {
+) : KeyboardPanel {
     private var executor: ExecutorService? = null
     private val client: GifClient = GifClient()
     private val requestId = AtomicInteger()
@@ -70,7 +71,7 @@ class GifPanel(
         const val GIF_LOAD_MORE_THRESHOLD = 6
     }
 
-    fun show(target: ViewGroup) {
+    override fun show(target: ViewGroup) {
         dismiss()
         executor = Executors.newFixedThreadPool(3)
         this.target = target
@@ -354,7 +355,7 @@ class GifPanel(
         runCatching { executor?.execute(task) }
     }
 
-    fun dismiss() {
+    override fun dismiss() {
         searchController.detach()
         scrollHandler.removeCallbacks(loadMoreRunnable)
         requestId.incrementAndGet()
@@ -395,7 +396,7 @@ class GifPanel(
     }
 
     /** Mirror the main keyboard's hotkeys visibility onto the panel search keyboard. */
-    fun setHotkeysVisible(visible: Boolean) {
+    override fun setHotkeysVisible(visible: Boolean) {
         if (!::searchKeyboardHost.isInitialized) return
         searchKeyboardHost.setHotkeysVisible(visible)
         if (searchKeyboardHost.visibility == View.VISIBLE) {

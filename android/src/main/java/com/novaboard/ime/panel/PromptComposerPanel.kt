@@ -38,7 +38,7 @@ class PromptComposerPanel(
     private val hotkeysVisible: Boolean,
     private val onInsert: (String) -> Unit,
     private val onClose: () -> Unit,
-) {
+) : DraftPanel {
     private var panel: View? = null
     private var parentTarget: ViewGroup? = null
     private lateinit var editor: EditText
@@ -47,7 +47,7 @@ class PromptComposerPanel(
     private val searchKeyboard: KeyboardView
         get() = searchKeyboardHost.keyboardView
 
-    fun show(target: ViewGroup) {
+    override fun show(target: ViewGroup) {
         dismiss()
         // Hard, CONTENT-INDEPENDENT height budget: the crash the search bar had was the IME
         // window growing with content past the screen. The composer deliberately takes MORE
@@ -154,7 +154,7 @@ class PromptComposerPanel(
         editor.requestFocus()
     }
 
-    fun dismiss() {
+    override fun dismiss() {
         panel?.let { view ->
             (view.parent as? ViewGroup)?.removeView(view)
         }
@@ -163,13 +163,13 @@ class PromptComposerPanel(
         parentTarget = null
     }
 
-    fun currentText(): String =
+    override fun currentText(): String =
         if (::editor.isInitialized) editor.text?.toString().orEmpty() else ""
 
     /**
      * Queue a clipboard item's text for composing (pasted draft-style, not straight to the app).
      */
-    fun appendDraft(text: String) {
+    override fun appendDraft(text: String) {
         if (!::editor.isInitialized) return
         val existing = editor.text?.toString().orEmpty()
         editor.setText(if (existing.isEmpty()) text else "$existing\n$text")
@@ -177,7 +177,7 @@ class PromptComposerPanel(
     }
 
     /** Mirror the main keyboard's hotkeys visibility onto the composer keyboard. */
-    fun setHotkeysVisible(visible: Boolean) {
+    override fun setHotkeysVisible(visible: Boolean) {
         if (!::searchKeyboardHost.isInitialized) return
         searchKeyboardHost.setHotkeysVisible(visible)
     }

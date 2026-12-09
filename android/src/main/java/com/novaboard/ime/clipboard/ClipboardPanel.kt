@@ -18,6 +18,7 @@ import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
+import com.novaboard.ime.panel.KeyboardPanel
 import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.panel.PanelSearchKeyboard
 import com.novaboard.ime.settings.KeyboardPreferences
@@ -39,7 +40,7 @@ class ClipboardPanel(
     private val onDelete: (ClipboardItem) -> Unit,
     private val onSearchWeb: (ClipboardItem) -> Unit,
     private val onClose: () -> Unit,
-) {
+) : KeyboardPanel {
     private var panel: View? = null
     private var detailView: View? = null
     private var target: ViewGroup? = null
@@ -63,7 +64,7 @@ class ClipboardPanel(
         RESULTS,
     }
 
-    fun show(target: ViewGroup) {
+    override fun show(target: ViewGroup) {
         dismiss()
         // Lock the panel to the keyboard-area height up front so the IME window
         // never resizes (and never exceeds the screen) no matter how many rows
@@ -342,7 +343,7 @@ class ClipboardPanel(
     }
 
     /** Mirror the main keyboard's hotkeys visibility onto the panel search keyboard. */
-    fun setHotkeysVisible(visible: Boolean) {
+    override fun setHotkeysVisible(visible: Boolean) {
         if (!::searchKeyboardHost.isInitialized) return
         searchKeyboardHost.setHotkeysVisible(visible)
         if (state == PanelState.SEARCH) {
@@ -536,7 +537,7 @@ class ClipboardPanel(
         detailView = null
     }
 
-    fun dismiss() {
+    override fun dismiss() {
         searchController.detach()
         history.removeOnChangedListener()
         dismissItemDetail()

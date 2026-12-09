@@ -16,6 +16,7 @@ import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyboardLayouts
+import com.novaboard.ime.panel.KeyboardPanel
 import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.panel.PanelSearchKeyboard
 import com.novaboard.ime.settings.KeyboardPreferences
@@ -40,7 +41,7 @@ class EmojiPanel(
     private val panelHeight: Int,
     private val onPick: (String) -> Unit,
     private val onClose: () -> Unit = {},
-) {
+) : KeyboardPanel {
     private val ctx: Context = ThemeManager.keyboardContext(context)
     private val emojiToItem: Map<String, EmojiItem> = EMOJI_ITEMS.associateBy { it.emoji }
 
@@ -62,7 +63,7 @@ class EmojiPanel(
     private var activeCategory: EmojiCategory? = null
     private var searchState = EmojiSearchState.BROWSE
 
-    fun show(target: ViewGroup) {
+    override fun show(target: ViewGroup) {
         val root =
             FrameLayout(ctx).apply {
                 setBackgroundColor(ctx.getColor(R.color.kb_background))
@@ -323,7 +324,7 @@ class EmojiPanel(
     }
 
     /** Mirror the main keyboard's hotkeys visibility onto the panel search keyboard. */
-    fun setHotkeysVisible(visible: Boolean) {
+    override fun setHotkeysVisible(visible: Boolean) {
         searchKeyboardHost?.setHotkeysVisible(visible)
     }
 
@@ -432,7 +433,7 @@ class EmojiPanel(
         popupLayer?.visibility = View.GONE
     }
 
-    fun dismiss() {
+    override fun dismiss() {
         searchController.detach()
         hidePopup()
         panel?.let { container?.removeView(it) }
