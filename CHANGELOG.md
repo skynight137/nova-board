@@ -1,3 +1,11 @@
+# [1.6.0](https://github.com/skynight137/nova-board/compare/v1.5.1...v1.6.0) (2026-12-09)
+
+
+### Features
+
+* **backup:** local export/import for settings and learned words ([a433699](https://github.com/skynight137/nova-board/commit/a433699d178534db4ea61ba03024234b2eb3c990))
+* **emoji:** update dataset to Unicode 16.0 ([beac242](https://github.com/skynight137/nova-board/commit/beac242783504e8ffe618c4c6fb3a0ba85ef4734))
+
 ## [1.5.1](https://github.com/skynight137/nova-board/compare/v1.5.0...v1.5.1) (2026-12-09)
 
 
