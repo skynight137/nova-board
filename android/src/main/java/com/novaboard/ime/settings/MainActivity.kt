@@ -260,6 +260,16 @@ class MainActivity : AppCompatActivity() {
                         R.string.show_suggestions_summary,
                         AppConfig.SHOW_SUGGESTIONS,
                     ),
+                    PreferenceSpec(
+                        R.string.auto_capitalise,
+                        R.string.auto_capitalise_summary,
+                        AppConfig.AUTO_CAPITALISE,
+                    ),
+                    PreferenceSpec(
+                        R.string.double_space_period,
+                        R.string.double_space_period_summary,
+                        AppConfig.DOUBLE_SPACE_PERIOD,
+                    ),
                 ),
             )
         }

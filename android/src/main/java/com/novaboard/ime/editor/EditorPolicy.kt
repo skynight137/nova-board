@@ -66,3 +66,27 @@ fun enterEditorAction(imeOptions: Int): Int? {
         else -> action
     }
 }
+
+/**
+ * Whether the cursor sits at the start of a sentence: nothing (or only whitespace) before it,
+ * a newline, or sentence-ending punctuation — allowing trailing spaces and closing quotes or
+ * brackets after the punctuation ("Hello."␣, "Really?!"␣). Drives auto-capitalisation.
+ */
+fun isSentenceStart(textBeforeCursor: String): Boolean {
+    val noTrailingSpaces = textBeforeCursor.trimEnd(' ')
+    if (noTrailingSpaces.isEmpty()) return true
+    if (noTrailingSpaces.last() == '\n') return true
+    val core = noTrailingSpaces.trimEnd('"', '\'', '”', '’', ')', ']', '}')
+    return core.isNotEmpty() && core.last() in ".!?"
+}
+
+/**
+ * Whether a fresh space keypress should become ". " instead: the text ends with a single
+ * space preceded by a letter or digit ("word␣" + space). Drives double-space-to-period.
+ */
+fun shouldConvertDoubleSpace(textBeforeCursor: String): Boolean {
+    if (textBeforeCursor.length < 2) return false
+    val last = textBeforeCursor.last()
+    val prev = textBeforeCursor[textBeforeCursor.length - 2]
+    return last == ' ' && prev.isLetterOrDigit()
+}

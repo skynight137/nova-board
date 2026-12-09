@@ -47,7 +47,9 @@ import com.novaboard.ime.editing.shouldResetTrackedTyping
 import com.novaboard.ime.editor.enterEditorAction
 import com.novaboard.ime.editor.isConversationEditorInputType
 import com.novaboard.ime.editor.isPasswordEditorInputType
+import com.novaboard.ime.editor.isSentenceStart
 import com.novaboard.ime.editor.isTypeNullEditorInputType
+import com.novaboard.ime.editor.shouldConvertDoubleSpace
 import com.novaboard.ime.emoji.EmojiPanel
 import com.novaboard.ime.gesture.GestureMatcher
 import com.novaboard.ime.gif.GifItem
@@ -316,6 +318,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             .autoVisible(isTerminalEditor = typeNullEditorActive(), userToggled = hotkeysUserToggled)
             ?.let { show -> hotkeysScroller.visibility = if (show) View.VISIBLE else View.GONE }
         keyboardView.setShiftState(false)
+        updateAutoCapitalisation()
         scheduleSuggestionsRefresh()
     }
 
@@ -1180,6 +1183,25 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun passwordEditorActive(): Boolean =
         currentInputEditorInfo?.let { isPasswordEditorInputType(it.inputType) } == true
 
+    /** Up to [n] characters immediately before the cursor (empty when unavailable). */
+    private fun textBeforeCursor(n: Int): String =
+        currentInputConnection?.getTextBeforeCursor(n, 0)?.toString().orEmpty()
+
+    /**
+     * Engages one-shot shift when the cursor is at a sentence start and auto-capitalise is
+     * enabled. Never disengages shift (the view drops one-shot shift itself after a letter,
+     * and a manual caps lock is the user's business), and never applies to password or
+     * terminal editors.
+     */
+    private fun updateAutoCapitalisation() {
+        if (!::keyboardView.isInitialized) return
+        if (!KeyboardPreferences.getBoolean(this, AppConfig.AUTO_CAPITALISE)) return
+        if (passwordEditorActive() || typeNullEditorActive()) return
+        if (isSentenceStart(textBeforeCursor(48))) {
+            keyboardView.setShiftState(true)
+        }
+    }
+
     /** Loads the dictionary asset of every language the user enabled on the Languages page. */
     private fun loadEnabledLanguagePacks(): List<Map<String, Int>> =
         LanguagePack.entries
@@ -1436,8 +1458,17 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 }
             }
             KeyType.SPACE -> {
-                ic.commitText(" ", 1)
+                if (
+                    KeyboardPreferences.getBoolean(this, AppConfig.DOUBLE_SPACE_PERIOD) &&
+                        shouldConvertDoubleSpace(textBeforeCursor(2))
+                ) {
+                    ic.deleteSurroundingText(1, 0)
+                    ic.commitText(". ", 1)
+                } else {
+                    ic.commitText(" ", 1)
+                }
                 commitPendingWord()
+                updateAutoCapitalisation()
             }
             KeyType.COMMA,
             KeyType.PERIOD -> {
@@ -1509,6 +1540,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             ic.performEditorAction(action)
         } else {
             ic.commitText("\n", 1)
+            updateAutoCapitalisation()
         }
     }
 

@@ -178,6 +178,34 @@ class EditorPolicyTest {
     }
 
     @Test
+    fun sentenceStartDetection() {
+        assertTrue(isSentenceStart(""))
+        assertTrue(isSentenceStart("   "))
+        assertTrue(isSentenceStart("Hello. "))
+        assertTrue(isSentenceStart("Hello!  "))
+        assertTrue(isSentenceStart("What? "))
+        assertTrue(isSentenceStart("Line one\n"))
+        assertTrue(isSentenceStart("Line one\n  "))
+        assertTrue(isSentenceStart("She said \"Hi.\" "))
+        assertFalse(isSentenceStart("Hello "))
+        assertFalse(isSentenceStart("Hello, "))
+        assertFalse(isSentenceStart("3.5 "))
+        assertFalse(isSentenceStart("e.g. x"))
+    }
+
+    @Test
+    fun doubleSpaceConversionDetection() {
+        assertTrue(shouldConvertDoubleSpace("word "))
+        assertTrue(shouldConvertDoubleSpace("a "))
+        assertTrue(shouldConvertDoubleSpace("covid19 "))
+        assertFalse(shouldConvertDoubleSpace("word  "))
+        assertFalse(shouldConvertDoubleSpace("word. "))
+        assertFalse(shouldConvertDoubleSpace(" "))
+        assertFalse(shouldConvertDoubleSpace(""))
+        assertFalse(shouldConvertDoubleSpace("word"))
+    }
+
+    @Test
     fun noEnterActionFlagForcesNewlineOverAction() {
         // WhatsApp-style multi-line chat inputs pair an action label with
         // IME_FLAG_NO_ENTER_ACTION; Enter must insert a newline, not perform the action.
