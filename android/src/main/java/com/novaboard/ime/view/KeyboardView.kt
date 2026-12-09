@@ -286,7 +286,7 @@ constructor(
         val trail = gestureTrail.toString()
         val startHit = gestureStartHit
         resetGestureState()
-        if (trail.length >= AppConfig.GESTURE_MIN_TRAIL_KEYS) {
+        if (KeyboardGesturePolicy.isGestureTrail(trail.length)) {
             val consumed = listener?.onGesture(trail, shiftOn || capsLock) ?: false
             if (consumed && shiftOn && !capsLock) {
                 shiftOn = false
@@ -442,7 +442,7 @@ constructor(
                             kotlin.math.hypot(event.x - gestureStartX, event.y - gestureStartY)
                         if (
                             travel >=
-                                AppConfig.GESTURE_MIN_TRAVEL_DP * resources.displayMetrics.density
+                                KeyboardGesturePolicy.minTravelPx(resources.displayMetrics.density)
                         ) {
                             // Crossing the travel threshold turns the press into a gesture: drop
                             // the pressed-key visuals and preview so the slide owns the pointer.
@@ -466,7 +466,7 @@ constructor(
                     quickDelete &&
                         !quickDeleteTriggered &&
                         pressedHit?.key?.type == KeyType.BACKSPACE &&
-                        event.x - cursorDragLastX < -18
+                        KeyboardGesturePolicy.isQuickDeleteDrag(event.x - cursorDragLastX)
                 ) {
                     // Immediate quick-delete on a leftward drag, but do NOT cancel the long-press
                     // repeat: a slight thumb drift while holding the backspace key would otherwise
@@ -479,7 +479,7 @@ constructor(
                 if (
                     cursorControl &&
                         pressedHit?.key?.type == KeyType.SPACE &&
-                        kotlin.math.abs(event.x - cursorDragLastX) >= 18
+                        KeyboardGesturePolicy.isCursorDrag(event.x - cursorDragLastX)
                 ) {
                     listener?.onCursorMove(if (event.x > cursorDragLastX) 1 else -1)
                     cursorDragLastX = event.x
@@ -582,20 +582,10 @@ constructor(
                             listener?.onBackspace()
                             0
                         }
-                    // A key-event burst (foreign/terminal editors) is delivered at
-                    // AppConfig.QUICK_DELETE_KEY_SPACING_MS
-                    // per event; reschedule only after the whole burst has been honored so the
-                    // events
-                    // don't overlap and get coalesced into a single deletion. A single-unit word
-                    // delete
-                    // adds a short pause so each word removed by quick-delete is perceptible.
-                    val delay =
-                        when {
-                            queued > 1 ->
-                                (queued - 1) * AppConfig.QUICK_DELETE_KEY_SPACING_MS + 160L
-                            queued == 1 -> AppConfig.QUICK_DELETE_REPEAT_MS
-                            else -> 90L
-                        }
+                    // Reschedule only after a key-event burst (foreign/terminal editors) has
+                    // been fully honored, so its events don't overlap and get coalesced into a
+                    // single deletion; the per-case delays live in KeyboardGesturePolicy.
+                    val delay = KeyboardGesturePolicy.deleteRepeatDelayMs(queued)
                     longPressHandler.postDelayed(this, delay)
                 }
             }
@@ -682,7 +672,7 @@ constructor(
             }
             KeyType.SHIFT -> {
                 val now = System.currentTimeMillis()
-                if (now - lastDoubleTapTime < 300) {
+                if (KeyboardGesturePolicy.isDoubleTap(now, lastDoubleTapTime)) {
                     capsLock = true
                     shiftOn = true
                 } else if (capsLock) {
