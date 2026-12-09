@@ -1,3 +1,11 @@
+# [1.7.0](https://github.com/skynight137/nova-board/compare/v1.6.0...v1.7.0) (2026-12-09)
+
+
+### Features
+
+* **suggestions:** add opt-in language packs for English and Indonesian ([243dd85](https://github.com/skynight137/nova-board/commit/243dd85a4ae116324280a8f83aaeae0ac0a495e7))
+* **suggestions:** add strip visibility toggle and password-field privacy ([a080a4e](https://github.com/skynight137/nova-board/commit/a080a4e31a00b2265cd9f2374b8d816fbb9de3af))
+
 # [1.6.0](https://github.com/skynight137/nova-board/compare/v1.5.1...v1.6.0) (2026-12-09)
 
 
