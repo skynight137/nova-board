@@ -23,7 +23,9 @@ name: IME smoke
 # asserted programmatically against the debug build's test editors
 # (scripts/ime-smoke.sh) instead of judged from screenshots. The
 # quick-delete hold goes through the main keyboard and the real
-# InputConnection, so it is expected to PASS on CI too. terminal-ctrl-v
+# InputConnection and asserts on CI too; where the injected taps
+# demonstrably miss on this image (read-back evidence), it SKIP with
+# that reason instead of failing on a tap artifact. terminal-ctrl-v
 # still needs the injected Ctrl chord, which this image cannot execute:
 # when the editor records no key event at all, the checkpoint SKIP with
 # that reason (a SKIP, not a PASS claim) while the same chord PASSes on
