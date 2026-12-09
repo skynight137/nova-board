@@ -127,7 +127,7 @@
     <string name="language_english_summary">Word suggestions from the English dictionary</string>
     <string name="language_indonesian">Indonesian</string>
     <string name="language_indonesian_summary">Word suggestions from the Indonesian dictionary</string>
-    <string name="dictionary_credit">Word data from the wordfreq project (Wikipedia, OpenSubtitles, Twitter, Common Crawl), CC BY-SA 4.0. No language enabled means no dictionary suggestions — your learned words still apply.</string>
+    <string name="dictionary_credit">Word data from the wordfreq project (Wikipedia, OpenSubtitles, Twitter, Common Crawl), CC BY-SA 4.0. Next-word data from the AOSP English wordlist (Apache 2.0) and the Leipzig Corpora Collection (CC BY 4.0). No language enabled means no dictionary suggestions — your learned words still apply.</string>
     <string name="auto_capitalise">Auto-capitalise</string>
     <string name="auto_capitalise_summary">Capitalise the first letter of each sentence</string>
     <string name="double_space_period">Double-space period</string>

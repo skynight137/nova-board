@@ -270,6 +270,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.double_space_period_summary,
                         AppConfig.DOUBLE_SPACE_PERIOD,
                     ),
+                    PreferenceSpec(
+                        R.string.next_word_suggestions,
+                        R.string.next_word_suggestions_summary,
+                        AppConfig.NEXT_WORD_SUGGESTIONS,
+                    ),
                 ),
             )
         }

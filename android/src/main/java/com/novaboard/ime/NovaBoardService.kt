@@ -68,6 +68,7 @@ import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.panel.PromptComposerPanel
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
+import com.novaboard.ime.suggestion.BigramParser
 import com.novaboard.ime.suggestion.DictionaryParser
 import com.novaboard.ime.suggestion.LanguagePack
 import com.novaboard.ime.suggestion.SuggestionController
@@ -172,6 +173,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             // Password fields count as incognito for learning: never learn a password.
             incognito = { KeyboardPreferences.isIncognitoMode(this) || passwordEditorActive() },
             loadLanguagePacks = { loadEnabledLanguagePacks() },
+            loadLanguageBigrams = { loadEnabledLanguageBigrams() },
+            nextWordEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.NEXT_WORD_SUGGESTIONS)
+            },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
             render = { list ->
@@ -386,6 +391,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 newSelectionEnd = newSelEnd,
                 trackedWord = typing.currentWord.toString(),
                 textBeforeCursor = textBeforeCursor,
+                previousWord = typing.previousWord,
             )
         ) {
             resetTypingState()
@@ -1216,6 +1222,35 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     emptyMap()
                 }
             }
+
+    /**
+     * The merged bigram table of the enabled languages: previous word -> next words. When
+     * several enabled packs list the same previous word, their candidates are concatenated
+     * in pack order and de-duplicated (capped at five), so both languages keep a voice.
+     */
+    private fun loadEnabledLanguageBigrams(): Map<String, List<String>> {
+        val merged = mutableMapOf<String, MutableList<String>>()
+        LanguagePack.entries
+            .filter { KeyboardPreferences.getBoolean(this, it.preferenceKey) }
+            .forEach { pack ->
+                val table =
+                    try {
+                        assets.open(pack.bigramAssetPath).bufferedReader().use {
+                            BigramParser.parse(it.readText())
+                        }
+                    } catch (e: Exception) {
+                        AppLog.i("NovaBoardService", "bigrams ${pack.code} failed to load: $e")
+                        emptyMap()
+                    }
+                for ((prev, nexts) in table) {
+                    val list = merged.getOrPut(prev) { mutableListOf() }
+                    for (next in nexts) {
+                        if (next !in list && list.size < 5) list.add(next)
+                    }
+                }
+            }
+        return merged
+    }
 
     /**
      * [sendDownUpKeyEvents] variant carrying a modifier metaState for Ctrl/Alt chords. Uses the

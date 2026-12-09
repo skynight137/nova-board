@@ -24,9 +24,20 @@ class SuggestionEngineTest {
 
     @Test
     fun emptyWordUsesPreviousWordBigramsBeforeFrequencyFillers() {
-        val suggestions = SuggestionEngine().suggest("", "I")
+        val engine =
+            SuggestionEngine().apply {
+                setBaseDictionaries(listOf(testPack()))
+                setBaseBigrams(mapOf("i" to listOf("am", "think", "know")))
+            }
 
-        assertEquals(listOf("am", "think", "know"), suggestions)
+        assertEquals(listOf("am", "think", "know"), engine.suggest("", "I"))
+    }
+
+    @Test
+    fun noLoadedBigramsMeansPredictionsFallBackToFrequentWords() {
+        val suggestions = engineWithPack().suggest("", "I")
+
+        assertEquals(listOf("the", "am", "think"), suggestions)
     }
 
     @Test
@@ -63,7 +74,9 @@ class SuggestionEngineTest {
         engine.clearLearnedData()
 
         assertFalse(engine.suggest("nova", null).contains("novaboard"))
-        assertEquals(listOf("am", "think", "know"), engine.suggest("", "I"))
+        // No bigram table is loaded in this test, so predictions are the
+        // pack's most frequent words.
+        assertEquals(listOf("the", "am", "think"), engine.suggest("", "I"))
     }
 
     @Test

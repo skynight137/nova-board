@@ -39,6 +39,13 @@ class SuggestionController(
      * Loaded lazily for the same reason as the personal words.
      */
     private val loadLanguagePacks: () -> List<Map<String, Int>> = { emptyList() },
+    /**
+     * Loads the merged bigram table of the enabled languages (previous word -> next words).
+     * Loaded lazily together with the dictionaries.
+     */
+    private val loadLanguageBigrams: () -> Map<String, List<String>> = { emptyMap() },
+    /** Whether next-word suggestions are enabled in Settings. */
+    private val nextWordEnabled: () -> Boolean = { true },
 ) {
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
@@ -48,6 +55,7 @@ class SuggestionController(
         if (!dictionariesLoaded) {
             dictionariesLoaded = true
             engine.setBaseDictionaries(loadLanguagePacks())
+            engine.setBaseBigrams(loadLanguageBigrams())
         }
     }
 
@@ -55,6 +63,7 @@ class SuggestionController(
     fun reloadDictionaries() {
         dictionariesLoaded = true
         engine.setBaseDictionaries(loadLanguagePacks())
+        engine.setBaseBigrams(loadLanguageBigrams())
     }
 
     private fun ensurePersonalWordsLoaded() {
@@ -68,7 +77,12 @@ class SuggestionController(
     fun refresh() {
         ensurePersonalWordsLoaded()
         ensureDictionariesLoaded()
-        render(engine.suggest(typing.currentWord.toString(), typing.previousWord))
+        val current = typing.currentWord.toString()
+        if (current.isEmpty() && !nextWordEnabled()) {
+            render(emptyList())
+            return
+        }
+        render(engine.suggest(current, typing.previousWord))
     }
 
     /**

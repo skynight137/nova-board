@@ -8,9 +8,39 @@ import com.novaboard.ime.AppConfig
  * loaded and used. No enabled language means no dictionary suggestions (the personal,
  * learned dictionary still applies).
  */
-enum class LanguagePack(val code: String, val assetPath: String, val preferenceKey: String) {
-    ENGLISH("en", "dict/en.txt", AppConfig.LANGUAGE_ENGLISH),
-    INDONESIAN("id", "dict/id.txt", AppConfig.LANGUAGE_INDONESIAN),
+enum class LanguagePack(
+    val code: String,
+    val assetPath: String,
+    val bigramAssetPath: String,
+    val preferenceKey: String,
+) {
+    ENGLISH("en", "dict/en.txt", "dict/en_bigrams.txt", AppConfig.LANGUAGE_ENGLISH),
+    INDONESIAN("id", "dict/id.txt", "dict/id_bigrams.txt", AppConfig.LANGUAGE_INDONESIAN),
+}
+
+/**
+ * Parses a generated bigram asset: one entry per line,
+ * "previous<TAB>next1,next2,next3" with next words in likelihood order.
+ */
+object BigramParser {
+
+    fun parse(text: String): Map<String, List<String>> {
+        val out = mutableMapOf<String, List<String>>()
+        for (line in text.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+            val sep = trimmed.indexOf('\t')
+            if (sep <= 0) continue
+            val nexts =
+                trimmed
+                    .substring(sep + 1)
+                    .split(',')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+            if (nexts.isNotEmpty()) out[trimmed.substring(0, sep)] = nexts
+        }
+        return out
+    }
 }
 
 /** Parses a generated dictionary asset: one "word frequency" pair per line, '#' comments. */

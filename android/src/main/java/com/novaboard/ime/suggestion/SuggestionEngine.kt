@@ -64,16 +64,18 @@ class SuggestionEngine {
     /** Frequency added to the personal tally on each commit (recency/repeat reinforcement). */
     private val PERSONAL_LEARN_STEP = 5
 
-    // previous word -> likely next words, ordered by likelihood. Small seed set.
-    private val bigrams: Map<String, List<String>> =
-        mapOf(
-            "i" to listOf("am", "think", "know", "will", "have"),
-            "and" to listOf("the", "then", "which", "so", "but"),
-            "the" to listOf("best", "same", "first", "world", "way"),
-            "how" to listOf("are", "do", "to", "is", "much"),
-            "thank" to listOf("you", "you!", "you so"),
-            "let" to listOf("me", "us", "know"),
-        )
+    /**
+     * Previous word -> likely next words, ordered by likelihood. Merged from the enabled
+     * language packs' bigram tables; empty when no language is enabled.
+     */
+    private var baseBigrams: Map<String, List<String>> = emptyMap()
+
+    /** Replaces the bigram table with the merged result of the enabled language packs. */
+    fun setBaseBigrams(merged: Map<String, List<String>>) {
+        baseBigrams = merged
+    }
+
+
 
     /** Call whenever the user commits a word, to bias future suggestions toward their habits. */
     fun learn(word: String) {
@@ -175,7 +177,7 @@ class SuggestionEngine {
 
     private fun predictions(previousWord: String?): List<String> {
         val prev = previousWord?.lowercase()
-        val next = prev?.let { bigrams[it] } ?: emptyList()
+        val next = prev?.let { baseBigrams[it] } ?: emptyList()
         val personal =
             personalFrequency.keys.sortedWith(
                 compareByDescending<String> { personalFrequency[it] }
