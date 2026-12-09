@@ -7,6 +7,21 @@ import org.junit.Test
 
 class SuggestionEngineTest {
 
+    /** A small stand-in for a bundled language pack. */
+    private fun testPack(): Map<String, Int> =
+        mapOf(
+            "the" to 100,
+            "am" to 50,
+            "think" to 49,
+            "know" to 48,
+            "hospital" to 40,
+            "coffee" to 39,
+            "banana" to 38,
+        )
+
+    private fun engineWithPack(): SuggestionEngine =
+        SuggestionEngine().apply { setBaseDictionaries(listOf(testPack())) }
+
     @Test
     fun emptyWordUsesPreviousWordBigramsBeforeFrequencyFillers() {
         val suggestions = SuggestionEngine().suggest("", "I")
@@ -15,9 +30,16 @@ class SuggestionEngineTest {
     }
 
     @Test
+    fun noEnabledLanguageMeansNoDictionaryCompletions() {
+        val suggestions = SuggestionEngine().suggest("th", null)
+
+        assertEquals(listOf("th"), suggestions)
+    }
+
+    @Test
     fun completionAlwaysPreservesTheTypedPrefix() {
         val prefix = "th"
-        val suggestions = SuggestionEngine().suggest(prefix, null)
+        val suggestions = engineWithPack().suggest(prefix, null)
 
         assertTrue(suggestions.any { it.equals(prefix, ignoreCase = true) })
         assertTrue(suggestions.size <= 3)
@@ -34,8 +56,8 @@ class SuggestionEngineTest {
     }
 
     @Test
-    fun clearingLearnedDataRestoresTheBuiltInDictionary() {
-        val engine = SuggestionEngine()
+    fun clearingLearnedDataRestoresTheBaseDictionary() {
+        val engine = engineWithPack()
         engine.learn("novaboard")
 
         engine.clearLearnedData()
@@ -45,8 +67,8 @@ class SuggestionEngineTest {
     }
 
     @Test
-    fun dictionarySnapshotExposesSeedAndLearnedWords() {
-        val engine = SuggestionEngine()
+    fun dictionarySnapshotExposesPackAndLearnedWords() {
+        val engine = engineWithPack()
         engine.learn("novaboard")
 
         val snapshot = engine.dictionarySnapshot()
@@ -66,9 +88,9 @@ class SuggestionEngineTest {
     }
 
     @Test
-    fun learnedWordsOutrankMoreFrequentSeededWords() {
-        val engine = SuggestionEngine()
-        // "the" is the highest-frequency seed word; ensure a learned word wins for the same prefix.
+    fun learnedWordsOutrankMoreFrequentDictionaryWords() {
+        val engine = engineWithPack()
+        // "the" is the highest-frequency pack word; a learned word must win for the prefix.
         engine.learn("thunder")
 
         val suggestions = engine.suggest("th", null)
@@ -88,8 +110,8 @@ class SuggestionEngineTest {
     }
 
     @Test
-    fun expandedDictionaryCompletesCommonContentWords() {
-        val engine = SuggestionEngine()
+    fun packWordsCompleteFromTheirPrefixes() {
+        val engine = engineWithPack()
 
         assertTrue(engine.suggest("hosp", null).contains("hospital"))
         assertTrue(engine.suggest("coff", null).contains("coffee"))
@@ -97,9 +119,22 @@ class SuggestionEngineTest {
     }
 
     @Test
-    fun dictionaryIsSubstantiallyLargerThanTheOriginalSeed() {
-        val snapshot = SuggestionEngine().dictionarySnapshot()
+    fun mergedPacksFormTheActiveDictionary() {
+        val first = (1..100).associate { "alpha$it" to 50 }
+        val second = (1..100).associate { "beta$it" to 60 }
+        val engine = SuggestionEngine()
 
-        assertTrue(snapshot.size >= 150)
+        engine.setBaseDictionaries(listOf(first, second))
+
+        assertTrue(engine.dictionarySnapshot().size >= 150)
+    }
+
+    @Test
+    fun strongestFrequencyWinsWhenPacksOverlap() {
+        val engine = SuggestionEngine()
+
+        engine.setBaseDictionaries(listOf(mapOf("halo" to 10), mapOf("halo" to 90)))
+
+        assertEquals(90, engine.dictionarySnapshot()["halo"])
     }
 }

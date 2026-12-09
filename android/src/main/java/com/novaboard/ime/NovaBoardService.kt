@@ -66,6 +66,8 @@ import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.panel.PromptComposerPanel
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
+import com.novaboard.ime.suggestion.DictionaryParser
+import com.novaboard.ime.suggestion.LanguagePack
 import com.novaboard.ime.suggestion.SuggestionController
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.typing.TypingController
@@ -167,6 +169,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             commitText = { text -> currentInputConnection?.commitText(text, 1) },
             // Password fields count as incognito for learning: never learn a password.
             incognito = { KeyboardPreferences.isIncognitoMode(this) || passwordEditorActive() },
+            loadLanguagePacks = { loadEnabledLanguagePacks() },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
             render = { list ->
@@ -189,6 +192,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
             if (key == AppConfig.SHOW_SUGGESTIONS) {
                 applySuggestionBarVisibility()
+            }
+            if (key == AppConfig.LANGUAGE_ENGLISH || key == AppConfig.LANGUAGE_INDONESIAN) {
+                suggestionController.reloadDictionaries()
             }
             if (key == AppConfig.INCOGNITO_MODE && ::clipboardHistory.isInitialized) {
                 clipboardHistory.setCaptureEnabled(!KeyboardPreferences.isIncognitoMode(this))
@@ -1173,6 +1179,21 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun passwordEditorActive(): Boolean =
         currentInputEditorInfo?.let { isPasswordEditorInputType(it.inputType) } == true
+
+    /** Loads the dictionary asset of every language the user enabled on the Languages page. */
+    private fun loadEnabledLanguagePacks(): List<Map<String, Int>> =
+        LanguagePack.entries
+            .filter { KeyboardPreferences.getBoolean(this, it.preferenceKey) }
+            .map { pack ->
+                try {
+                    assets.open(pack.assetPath).bufferedReader().use {
+                        DictionaryParser.parse(it.readText())
+                    }
+                } catch (e: Exception) {
+                    AppLog.i("NovaBoardService", "dictionary ${pack.code} failed to load: $e")
+                    emptyMap()
+                }
+            }
 
     /**
      * [sendDownUpKeyEvents] variant carrying a modifier metaState for Ctrl/Alt chords. Uses the
