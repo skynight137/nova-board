@@ -41,6 +41,15 @@ class SuggestionEngineTest {
     }
 
     @Test
+    fun learningIgnoresPureSymbolStrings() {
+        val engine = engineWithPack()
+        engine.learn("❤️")
+        engine.learn("!!!")
+
+        assertFalse(engine.personalWords().keys.any { it.none { c -> c.isLetter() } })
+    }
+
+    @Test
     fun correctionFindsTranspositionsAndSingleEdits() {
         val engine = engineWithPack()
 

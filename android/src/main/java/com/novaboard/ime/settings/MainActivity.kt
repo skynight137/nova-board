@@ -280,6 +280,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.auto_correct_summary,
                         AppConfig.AUTO_CORRECT,
                     ),
+                    PreferenceSpec(
+                        R.string.emoji_suggestions,
+                        R.string.emoji_suggestions_summary,
+                        AppConfig.EMOJI_SUGGESTIONS,
+                    ),
                 ),
             )
         }

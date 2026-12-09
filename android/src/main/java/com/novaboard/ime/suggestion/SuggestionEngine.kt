@@ -147,6 +147,8 @@ class SuggestionEngine {
 
     /** Call whenever the user commits a word, to bias future suggestions toward their habits. */
     fun learn(word: String) {
+        // Pure symbol strings (a picked emoji, punctuation) are not vocabulary.
+        if (word.none { it.isLetter() }) return
         val w = word.lowercase()
         if (w.length < 2) return
         wordFrequency[w] = (wordFrequency[w] ?: 0) + 3

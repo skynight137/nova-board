@@ -48,6 +48,10 @@ class SuggestionController(
     private val nextWordEnabled: () -> Boolean = { true },
     /** Whether auto-correct is enabled in Settings (and allowed in this editor). */
     private val autoCorrectEnabled: () -> Boolean = { false },
+    /** Whether emoji suggestions are enabled in Settings. */
+    private val emojiSuggestionsEnabled: () -> Boolean = { false },
+    /** The emoji to offer for a word, glyph-support already applied; null for none. */
+    private val emojiForWord: (String) -> String? = { null },
 ) {
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
@@ -84,7 +88,15 @@ class SuggestionController(
             render(emptyList())
             return
         }
-        render(engine.suggest(current, typing.previousWord))
+        val base = engine.suggest(current, typing.previousWord)
+        if (current.isNotEmpty() && emojiSuggestionsEnabled()) {
+            val emoji = emojiForWord(current)
+            if (emoji != null && emoji !in base) {
+                render(listOf(emoji) + base.take(2))
+                return
+            }
+        }
+        render(base)
     }
 
     /**

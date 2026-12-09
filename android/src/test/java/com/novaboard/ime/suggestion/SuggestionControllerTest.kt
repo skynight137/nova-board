@@ -15,6 +15,8 @@ class SuggestionControllerTest {
         var incognito = false
         var packs: List<Map<String, Int>> = emptyList()
         var autoCorrect = true
+        var emojiOn = true
+        var emoji: String? = null
         val effects = mutableListOf<String>()
         var rendered: List<String>? = null
 
@@ -27,6 +29,8 @@ class SuggestionControllerTest {
                 incognito = { incognito },
                 loadLanguagePacks = { packs },
                 autoCorrectEnabled = { autoCorrect },
+                emojiSuggestionsEnabled = { emojiOn },
+                emojiForWord = { emoji },
                 render = { list ->
                     effects += "render"
                     rendered = list
@@ -181,6 +185,30 @@ class SuggestionControllerTest {
         h.type("x")
 
         assertFalse(h.controller.undoLastCorrection())
+    }
+
+    @Test
+    fun refreshPrependsTheEmojiSuggestionForTheCurrentWord() {
+        val h = Harness()
+        h.emoji = "❤️"
+        h.type("love")
+
+        h.controller.refresh()
+
+        assertEquals("❤️", h.rendered!!.first())
+        assertTrue(h.rendered!!.contains("love"))
+    }
+
+    @Test
+    fun refreshOmitsTheEmojiSuggestionWhenDisabled() {
+        val h = Harness()
+        h.emoji = "❤️"
+        h.emojiOn = false
+        h.type("love")
+
+        h.controller.refresh()
+
+        assertFalse(h.rendered!!.contains("❤️"))
     }
 
     @Test

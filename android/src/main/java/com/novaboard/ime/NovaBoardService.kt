@@ -68,8 +68,10 @@ import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.panel.PromptComposerPanel
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
+import com.novaboard.ime.emoji.EmojiSupport
 import com.novaboard.ime.suggestion.BigramParser
 import com.novaboard.ime.suggestion.DictionaryParser
+import com.novaboard.ime.suggestion.EmojiSuggestions
 import com.novaboard.ime.suggestion.LanguagePack
 import com.novaboard.ime.suggestion.SuggestionController
 import com.novaboard.ime.theme.ThemeManager
@@ -181,6 +183,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             autoCorrectEnabled = {
                 KeyboardPreferences.getBoolean(this, AppConfig.AUTO_CORRECT) &&
                     !typeNullEditorActive()
+            },
+            emojiSuggestionsEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.EMOJI_SUGGESTIONS)
+            },
+            emojiForWord = { word ->
+                EmojiSuggestions.forWord(word)?.takeIf { EmojiSupport.isSupported(it) }
             },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
