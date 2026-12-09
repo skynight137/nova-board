@@ -255,7 +255,39 @@ class MainActivity : AppCompatActivity() {
                         R.string.gesture_typing_summary,
                         AppConfig.GESTURE_TYPING,
                     ),
+                    PreferenceSpec(
+                        R.string.show_suggestions,
+                        R.string.show_suggestions_summary,
+                        AppConfig.SHOW_SUGGESTIONS,
+                    ),
                 ),
+            )
+        }
+        findViewById<Button>(R.id.btnLanguageSettings).setOnClickListener {
+            showPreferencePage(
+                R.string.languages,
+                listOf(
+                    PreferenceSpec(
+                        R.string.language_english,
+                        R.string.language_english_summary,
+                        AppConfig.LANGUAGE_ENGLISH,
+                    ),
+                    PreferenceSpec(
+                        R.string.language_indonesian,
+                        R.string.language_indonesian_summary,
+                        AppConfig.LANGUAGE_INDONESIAN,
+                    ),
+                ),
+                onContent = { content ->
+                    content.addView(
+                        TextView(this).apply {
+                            text = getString(R.string.dictionary_credit)
+                            textSize = 12f
+                            setTextColor(getColor(R.color.kb_toolbar_icon))
+                            setPadding(0, dp(16), 0, 0)
+                        }
+                    )
+                },
             )
         }
         findViewById<Button>(R.id.btnEmojiSettings).setOnClickListener {

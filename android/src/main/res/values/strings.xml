@@ -122,6 +122,12 @@
     <string name="keyboard_height">Keyboard height</string>
     <string name="keyboard_height_value">%1$d%% height</string>
     <string name="typing">Typing</string>
+    <string name="languages">Languages</string>
+    <string name="language_english">English</string>
+    <string name="language_english_summary">Word suggestions from the English dictionary</string>
+    <string name="language_indonesian">Indonesian</string>
+    <string name="language_indonesian_summary">Word suggestions from the Indonesian dictionary</string>
+    <string name="dictionary_credit">Word data from the wordfreq project (Wikipedia, OpenSubtitles, Twitter, Common Crawl), CC BY-SA 4.0. No language enabled means no dictionary suggestions — your learned words still apply.</string>
     <string name="emoji">Emoji</string>
     <string name="sound_vibration">Sound &amp; vibration</string>
     <string name="keyboard_preferences">Keyboard preferences</string>
@@ -140,6 +146,7 @@
     <string name="cursor_control">Cursor control</string>
     <string name="quick_delete">Quick delete</string>
     <string name="gesture_typing">Gesture typing</string>
+    <string name="show_suggestions">Show suggestions</string>
     <string name="clear_typing_data">Clear typing data</string>
     <string name="typing_data_cleared">Typing data cleared</string>
     <string name="dedicated_emoji_key">Emoji button</string>
@@ -155,6 +162,7 @@
     <string name="cursor_control_summary">Tap and hold the spacebar to move the cursor</string>
     <string name="quick_delete_summary">Slide from the delete key to delete the previous word</string>
     <string name="gesture_typing_summary">Slide across the letter keys to type a whole word</string>
+    <string name="show_suggestions_summary">Show the word suggestion strip above the keyboard (always hidden in password fields)</string>
     <string name="dedicated_emoji_key_summary">Show the emoji button on the toolbar (next to clipboard and GIF)</string>
     <string name="emoji_font">Emoji font</string>
     <string name="system_emoji">Default system emoji typeface</string>

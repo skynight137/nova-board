@@ -34,9 +34,28 @@ class SuggestionController(
     private val loadPersonalWords: () -> Map<String, Int> = { emptyMap() },
     /** Persists the personal words whenever they change (learning, clearing, restoring). */
     private val savePersonalWords: (Map<String, Int>) -> Unit = {},
+    /**
+     * Loads the dictionary packs of the languages the user enabled (empty when none are).
+     * Loaded lazily for the same reason as the personal words.
+     */
+    private val loadLanguagePacks: () -> List<Map<String, Int>> = { emptyList() },
 ) {
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
+    private var dictionariesLoaded = false
+
+    private fun ensureDictionariesLoaded() {
+        if (!dictionariesLoaded) {
+            dictionariesLoaded = true
+            engine.setBaseDictionaries(loadLanguagePacks())
+        }
+    }
+
+    /** Re-reads the enabled languages' packs (the user toggled a language in Settings). */
+    fun reloadDictionaries() {
+        dictionariesLoaded = true
+        engine.setBaseDictionaries(loadLanguagePacks())
+    }
 
     private fun ensurePersonalWordsLoaded() {
         if (!personalWordsLoaded) {
@@ -48,6 +67,7 @@ class SuggestionController(
     /** Recomputes suggestions for the current typing state and renders them. */
     fun refresh() {
         ensurePersonalWordsLoaded()
+        ensureDictionariesLoaded()
         render(engine.suggest(typing.currentWord.toString(), typing.previousWord))
     }
 
@@ -100,6 +120,7 @@ class SuggestionController(
     /** The engine's live dictionary, exposed for gesture matching over the same vocabulary. */
     fun dictionarySnapshot(): Map<String, Int> {
         ensurePersonalWordsLoaded()
+        ensureDictionariesLoaded()
         return engine.dictionarySnapshot()
     }
 }

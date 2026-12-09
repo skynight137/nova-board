@@ -24,6 +24,25 @@ fun isConversationEditorInputType(inputType: Int): Boolean {
 }
 
 /**
+ * Password editors (text/web/visible password and numeric PIN variations). Keyboards must treat
+ * these as sensitive: no suggestion strip, no learning, no gesture typing — a learned password
+ * would otherwise resurface as a suggestion in ordinary text fields.
+ */
+fun isPasswordEditorInputType(inputType: Int): Boolean {
+    val editorClass = inputType and InputType.TYPE_MASK_CLASS
+    val variation = inputType and InputType.TYPE_MASK_VARIATION
+    return when (editorClass) {
+        InputType.TYPE_CLASS_TEXT ->
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        InputType.TYPE_CLASS_NUMBER ->
+            variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        else -> false
+    }
+}
+
+/**
  * Type-Null Editors (inputType == TYPE_NULL, e.g. terminal emulators like Termux) ignore
  * InputConnection text-mutation calls, so deletion must travel as key events. TYPE_NULL equals
  * zero, so this is an equality check rather than a flag test.

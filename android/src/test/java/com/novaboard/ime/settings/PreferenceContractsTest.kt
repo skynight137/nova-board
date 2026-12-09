@@ -11,6 +11,9 @@ class PreferenceContractsTest {
         assertEquals(false, defaultBooleanPreference(AppConfig.KEY_POPUPS))
         assertEquals(true, defaultBooleanPreference(AppConfig.QUICK_DELETE))
         assertEquals(true, defaultBooleanPreference(AppConfig.GESTURE_TYPING))
+        assertEquals(true, defaultBooleanPreference(AppConfig.SHOW_SUGGESTIONS))
+        assertEquals(false, defaultBooleanPreference(AppConfig.LANGUAGE_ENGLISH))
+        assertEquals(false, defaultBooleanPreference(AppConfig.LANGUAGE_INDONESIAN))
         assertEquals(false, defaultBooleanPreference(AppConfig.IMAGE_CLIPBOARD_HISTORY))
         assertEquals(null, defaultBooleanPreference(AppConfig.CLEAR_TYPING_DATA))
     }

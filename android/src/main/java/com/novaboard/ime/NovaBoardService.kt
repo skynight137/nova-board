@@ -46,6 +46,7 @@ import com.novaboard.ime.editing.quickDeleteUnits
 import com.novaboard.ime.editing.shouldResetTrackedTyping
 import com.novaboard.ime.editor.enterEditorAction
 import com.novaboard.ime.editor.isConversationEditorInputType
+import com.novaboard.ime.editor.isPasswordEditorInputType
 import com.novaboard.ime.editor.isTypeNullEditorInputType
 import com.novaboard.ime.emoji.EmojiPanel
 import com.novaboard.ime.gesture.GestureMatcher
@@ -65,6 +66,8 @@ import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.panel.PromptComposerPanel
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
+import com.novaboard.ime.suggestion.DictionaryParser
+import com.novaboard.ime.suggestion.LanguagePack
 import com.novaboard.ime.suggestion.SuggestionController
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.typing.TypingController
@@ -164,7 +167,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 currentInputConnection?.deleteSurroundingText(count, 0)
             },
             commitText = { text -> currentInputConnection?.commitText(text, 1) },
-            incognito = { KeyboardPreferences.isIncognitoMode(this) },
+            // Password fields count as incognito for learning: never learn a password.
+            incognito = { KeyboardPreferences.isIncognitoMode(this) || passwordEditorActive() },
+            loadLanguagePacks = { loadEnabledLanguagePacks() },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
             render = { list ->
@@ -184,6 +189,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             if (key == AppConfig.PERSONAL_DICTIONARY) {
                 // A backup import replaced the stored words; pick them up live.
                 suggestionController.reloadPersonalWords()
+            }
+            if (key == AppConfig.SHOW_SUGGESTIONS) {
+                applySuggestionBarVisibility()
+            }
+            if (key == AppConfig.LANGUAGE_ENGLISH || key == AppConfig.LANGUAGE_INDONESIAN) {
+                suggestionController.reloadDictionaries()
             }
             if (key == AppConfig.INCOGNITO_MODE && ::clipboardHistory.isInitialized) {
                 clipboardHistory.setCaptureEnabled(!KeyboardPreferences.isIncognitoMode(this))
@@ -297,6 +308,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         super.onStartInputView(info, restarting)
         resetInputSession()
         applyKeyboardPreferences()
+        applySuggestionBarVisibility()
         // Terminal sessions start with the hotkey row shown — ^C/^V and friends are the
         // point of the row there — unless the user has already toggled it in this view
         // session; their choice wins (HotkeyVisibilityPolicy).
@@ -503,6 +515,25 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 showToolsStrip()
             }
         }
+    }
+
+    /** True while the panel search chrome occupies the suggestion strip. */
+    private var panelModeActive = false
+
+    /**
+     * The suggestion strip is shown when the user wants suggestions and the editor is not a
+     * password field; panel mode always wins because the strip hosts the panel search chrome. When
+     * the strip hides, the tools row takes its place so clipboard paste and the other tools stay
+     * reachable (e.g. pasting a password into a password field).
+     */
+    private fun applySuggestionBarVisibility() {
+        if (!::suggestionBar.isInitialized) return
+        val show =
+            panelModeActive ||
+                (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_SUGGESTIONS) &&
+                    !passwordEditorActive())
+        suggestionBar.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show && ::toolsBar.isInitialized) toolsBar.visibility = View.VISIBLE
     }
 
     private fun showSuggestionStrip() {
@@ -1146,6 +1177,24 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun typeNullEditorActive(): Boolean =
         currentInputEditorInfo?.let { isTypeNullEditorInputType(it.inputType) } == true
 
+    private fun passwordEditorActive(): Boolean =
+        currentInputEditorInfo?.let { isPasswordEditorInputType(it.inputType) } == true
+
+    /** Loads the dictionary asset of every language the user enabled on the Languages page. */
+    private fun loadEnabledLanguagePacks(): List<Map<String, Int>> =
+        LanguagePack.entries
+            .filter { KeyboardPreferences.getBoolean(this, it.preferenceKey) }
+            .map { pack ->
+                try {
+                    assets.open(pack.assetPath).bufferedReader().use {
+                        DictionaryParser.parse(it.readText())
+                    }
+                } catch (e: Exception) {
+                    AppLog.i("NovaBoardService", "dictionary ${pack.code} failed to load: $e")
+                    emptyMap()
+                }
+            }
+
     /**
      * [sendDownUpKeyEvents] variant carrying a modifier metaState for Ctrl/Alt chords. Uses the
      * same IME-flagged event construction as the platform helper: terminal emulators (Termux)
@@ -1309,6 +1358,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun enterPanelMode(hint: String) {
+        panelModeActive = true
+        applySuggestionBarVisibility()
         panelSearchController?.detach()
         panelSearchField.hint = hint
         listOf(suggestion1, suggestion2, suggestion3, toolsToggleFromSuggestions).forEach {
@@ -1319,6 +1370,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun exitPanelMode() {
+        panelModeActive = false
+        applySuggestionBarVisibility()
         panelSearchController?.detach()
         panelSearchField.visibility = View.GONE
         panelCloseButton.visibility = View.GONE
@@ -1542,6 +1595,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             return false
         }
         if (hotkeyController.isCtrlArmed() || hotkeyController.isAltArmed()) return false
+        if (passwordEditorActive()) return false
         val ic = currentInputConnection ?: return false
         val matcher = GestureMatcher(suggestionController.dictionarySnapshot())
         val matched = matcher.match(trail).firstOrNull()?.word

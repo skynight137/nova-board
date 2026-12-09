@@ -78,6 +78,12 @@
                 android:text="@string/typing" />
 
             <Button
+                android:id="@+id/btnLanguageSettings"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/languages" />
+
+            <Button
                 android:id="@+id/btnEmojiSettings"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"
