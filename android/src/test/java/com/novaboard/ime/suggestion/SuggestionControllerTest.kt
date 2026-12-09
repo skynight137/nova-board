@@ -13,6 +13,8 @@ class SuggestionControllerTest {
         val typing = TypingController()
         var editorAvailable = true
         var incognito = false
+        var packs: List<Map<String, Int>> = emptyList()
+        var autoCorrect = true
         val effects = mutableListOf<String>()
         var rendered: List<String>? = null
 
@@ -23,6 +25,8 @@ class SuggestionControllerTest {
                 deleteSurroundingText = { count -> effects += "delete:$count" },
                 commitText = { text -> effects += "commit:$text" },
                 incognito = { incognito },
+                loadLanguagePacks = { packs },
+                autoCorrectEnabled = { autoCorrect },
                 render = { list ->
                     effects += "render"
                     rendered = list
@@ -109,6 +113,74 @@ class SuggestionControllerTest {
         h.controller.commitPendingWord()
 
         assertFalse(h.controller.dictionarySnapshot().containsKey("zanzibar"))
+    }
+
+    @Test
+    fun finishWordCorrectsATypoInsteadOfLearningIt() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100, "and" to 90))
+        h.type("teh")
+
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertEquals(listOf("commit: ", "delete:4", "commit:the "), h.effects)
+        assertEquals("the", h.typing.previousWord)
+        assertFalse(h.controller.dictionarySnapshot().containsKey("teh"))
+        assertTrue(h.controller.dictionarySnapshot().containsKey("the"))
+    }
+
+    @Test
+    fun finishWordWithAutoCorrectOffLearnsTheTypedWord() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100))
+        h.autoCorrect = false
+        h.type("teh")
+
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertEquals(listOf("commit: "), h.effects)
+        assertEquals("teh", h.typing.previousWord)
+    }
+
+    @Test
+    fun backspaceUndoRestoresTheOriginalWordAfterACorrection() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100))
+        h.type("teh")
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertTrue(h.controller.undoLastCorrection())
+
+        assertEquals(
+            listOf("commit: ", "delete:4", "commit:the ", "delete:4", "commit:teh "),
+            h.effects,
+        )
+        assertEquals("teh", h.typing.previousWord)
+        // A second backspace is a normal backspace again.
+        assertFalse(h.controller.undoLastCorrection())
+    }
+
+    @Test
+    fun undoIsUnavailableOnceNewCharactersAreTyped() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100))
+        h.type("teh")
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+        h.type("x")
+
+        assertFalse(h.controller.undoLastCorrection())
     }
 
     @Test

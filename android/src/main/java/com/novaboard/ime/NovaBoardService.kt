@@ -177,6 +177,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             nextWordEnabled = {
                 KeyboardPreferences.getBoolean(this, AppConfig.NEXT_WORD_SUGGESTIONS)
             },
+            // Terminals ignore committed text and run commands verbatim: never correct there.
+            autoCorrectEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.AUTO_CORRECT) &&
+                    !typeNullEditorActive()
+            },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
             render = { list ->
@@ -401,6 +406,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun resetTypingState() {
         typing.reset()
+        suggestionController.invalidateCorrection()
     }
 
     private fun resetInputSession() {
@@ -1483,43 +1489,43 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             KeyType.CHAR -> {
                 val isBoundary = outputChar.singleOrNull() in AppConfig.WORD_BOUNDARY_CHARS
                 if (isBoundary) {
-                    commitPendingWord()
-                }
-                ic.commitText(outputChar, 1)
-                // A boundary char is a separator, not the start of the next word: commit it but
-                // leave it out of the tracked word, mirroring how PERIOD/COMMA never append.
-                if (!isBoundary) {
+                    // A boundary char is a separator, not the start of the next word: it
+                    // finishes the tracked word exactly like the PERIOD key path does.
+                    suggestionController.finishWord {
+                        ic.commitText(outputChar, 1)
+                        outputChar
+                    }
+                } else {
+                    ic.commitText(outputChar, 1)
                     typing.append(outputChar)
                 }
             }
             KeyType.SPACE -> {
-                if (
-                    KeyboardPreferences.getBoolean(this, AppConfig.DOUBLE_SPACE_PERIOD) &&
-                        shouldConvertDoubleSpace(textBeforeCursor(2))
-                ) {
-                    ic.deleteSurroundingText(1, 0)
-                    ic.commitText(". ", 1)
-                } else {
-                    ic.commitText(" ", 1)
+                suggestionController.finishWord {
+                    if (
+                        KeyboardPreferences.getBoolean(this, AppConfig.DOUBLE_SPACE_PERIOD) &&
+                            shouldConvertDoubleSpace(textBeforeCursor(2))
+                    ) {
+                        ic.deleteSurroundingText(1, 0)
+                        ic.commitText(". ", 1)
+                        ". "
+                    } else {
+                        ic.commitText(" ", 1)
+                        " "
+                    }
                 }
-                commitPendingWord()
                 updateAutoCapitalisation()
             }
             KeyType.COMMA,
             KeyType.PERIOD -> {
-                ic.commitText(outputChar, 1)
-                commitPendingWord()
+                suggestionController.finishWord {
+                    ic.commitText(outputChar, 1)
+                    outputChar
+                }
             }
             else -> Unit
         }
         scheduleSuggestionsRefresh()
-    }
-
-    /**
-     * Learns and promotes the in-flight word (if any) — shared by the space and punctuation paths.
-     */
-    private fun commitPendingWord() {
-        suggestionController.commitPendingWord()
     }
 
     private fun refreshSuggestionsIfReady() {
@@ -1538,6 +1544,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (panels.clipboard?.handleBackspace() == true) return
         if (hotkeyController.isRecording()) {
             hotkeyController.recordStep { onBackspace() }
+            return
+        }
+        // A backspace immediately after an auto-correction restores the original word.
+        if (suggestionController.undoLastCorrection()) {
+            scheduleSuggestionsRefresh()
             return
         }
         val controller = deletionController() ?: return
@@ -1563,6 +1574,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             hotkeyController.recordStep { onEnter() }
             return
         }
+        suggestionController.invalidateCorrection()
         val ic = currentInputConnection ?: return
         if (typeNullEditorActive()) {
             // Terminals (Termux, etc.) honor IME-flagged ENTER key events, not committed text:

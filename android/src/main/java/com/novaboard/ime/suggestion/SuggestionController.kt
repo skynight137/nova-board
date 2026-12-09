@@ -46,6 +46,8 @@ class SuggestionController(
     private val loadLanguageBigrams: () -> Map<String, List<String>> = { emptyMap() },
     /** Whether next-word suggestions are enabled in Settings. */
     private val nextWordEnabled: () -> Boolean = { true },
+    /** Whether auto-correct is enabled in Settings (and allowed in this editor). */
+    private val autoCorrectEnabled: () -> Boolean = { false },
 ) {
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
@@ -92,6 +94,7 @@ class SuggestionController(
      */
     fun pick(word: String) {
         if (word.isEmpty() || !editorAvailable()) return
+        lastCorrection = null
         val deleteCount = typing.currentWord.length
         typing.advanceTo(word)
         if (deleteCount > 0) deleteSurroundingText(deleteCount)
@@ -99,6 +102,75 @@ class SuggestionController(
         learnIfAllowed(word)
         refresh()
     }
+
+    /** A just-applied auto-correction, kept so an immediate backspace can undo it. */
+    private data class LastCorrection(
+        val original: String,
+        val corrected: String,
+        val separator: String,
+    )
+
+    private var lastCorrection: LastCorrection? = null
+
+    /**
+     * Finishes the in-flight word for a word-boundary key. [commitSeparator] performs the
+     * service's separator commit (plain space, the ". " double-space conversion, comma,
+     * period) and returns the exact text it committed, which a correction needs in order
+     * to undo and redo the commit around the corrected word. With auto-correct enabled
+     * and a confident correction, the typed word is replaced by the correction (the typo
+     * itself is never learned); otherwise the word is learned and promoted as usual.
+     */
+    fun finishWord(commitSeparator: () -> String) {
+        ensurePersonalWordsLoaded()
+        ensureDictionariesLoaded()
+        val word = typing.currentWord.toString()
+        val correction =
+            if (word.isNotEmpty() && autoCorrectEnabled() && !incognito() && editorAvailable()) {
+                engine.findCorrection(word)?.let { preserveCase(word, it) }
+            } else {
+                null
+            }
+        val separator = commitSeparator()
+        if (correction == null || correction == word) {
+            lastCorrection = null
+            commitPendingWord()
+            return
+        }
+        deleteSurroundingText(word.length + separator.length)
+        commitText(correction + separator)
+        learnIfAllowed(correction)
+        typing.advanceTo(correction)
+        lastCorrection = LastCorrection(word, correction, separator)
+    }
+
+    /**
+     * Undoes the last auto-correction (the user backspaced immediately after it): the
+     * corrected word is replaced by what was originally typed. Returns false when there
+     * is nothing to undo — including once new characters have been typed.
+     */
+    fun undoLastCorrection(): Boolean {
+        val last = lastCorrection ?: return false
+        if (!editorAvailable() || typing.currentWord.isNotEmpty()) return false
+        lastCorrection = null
+        deleteSurroundingText(last.corrected.length + last.separator.length)
+        commitText(last.original + last.separator)
+        typing.advanceTo(last.original)
+        return true
+    }
+
+    /** Drops any pending correction-undo (the typing context was reset or replaced). */
+    fun invalidateCorrection() {
+        lastCorrection = null
+    }
+
+    /** Applies the original word's capitalisation pattern to a lowercase correction. */
+    private fun preserveCase(original: String, correction: String): String =
+        when {
+            original.length > 1 && original.all { it.isUpperCase() } -> correction.uppercase()
+            original.first().isUpperCase() ->
+                correction.replaceFirstChar { it.uppercase() }
+            else -> correction
+        }
 
     /** Learns and promotes the in-flight word (if any) — shared by the space and punctuation
      * paths that commit the typed word and advance to the next one. */

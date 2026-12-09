@@ -275,6 +275,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.next_word_suggestions_summary,
                         AppConfig.NEXT_WORD_SUGGESTIONS,
                     ),
+                    PreferenceSpec(
+                        R.string.auto_correct,
+                        R.string.auto_correct_summary,
+                        AppConfig.AUTO_CORRECT,
+                    ),
                 ),
             )
         }

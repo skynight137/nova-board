@@ -41,6 +41,29 @@ class SuggestionEngineTest {
     }
 
     @Test
+    fun correctionFindsTranspositionsAndSingleEdits() {
+        val engine = engineWithPack()
+
+        assertEquals("the", engine.findCorrection("teh"))
+        assertEquals("think", engine.findCorrection("thikn"))
+        assertEquals("coffee", engine.findCorrection("cofee"))
+        assertEquals("banana", engine.findCorrection("bananna"))
+    }
+
+    @Test
+    fun correctionRejectsKnownShortAndAlienWords() {
+        val engine = engineWithPack()
+
+        assertEquals(null, engine.findCorrection("the"))
+        assertEquals(null, engine.findCorrection("hospital"))
+        assertEquals(null, engine.findCorrection("am"))
+        assertEquals(null, engine.findCorrection("th3"))
+        assertEquals(null, engine.findCorrection("zzqq"))
+        // Without any enabled pack there is nothing to correct into.
+        assertEquals(null, SuggestionEngine().findCorrection("teh"))
+    }
+
+    @Test
     fun noEnabledLanguageMeansNoDictionaryCompletions() {
         val suggestions = SuggestionEngine().suggest("th", null)
 
