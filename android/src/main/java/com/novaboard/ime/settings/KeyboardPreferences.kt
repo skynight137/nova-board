@@ -130,6 +130,40 @@ object KeyboardPreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
+    /** Every stored entry, for backup export (callers filter out transient keys). */
+    fun snapshotSettings(context: Context): Map<String, Any?> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.toMap()
+
+    /**
+     * Writes [values] over the current settings (backup import). Values are coerced to the type of
+     * the entry already stored under the same key when there is one — SharedPreferences reads are
+     * strictly typed, so writing a Long where an Int was read back would crash the reader. Unknown
+     * value types are skipped.
+     */
+    fun applySettings(context: Context, values: Map<String, Any?>) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val existing = prefs.all
+        val editor = prefs.edit()
+        for ((key, value) in values) {
+            when (value) {
+                is Boolean -> editor.putBoolean(key, value)
+                is String -> editor.putString(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long ->
+                    if (existing[key] is Int) editor.putInt(key, value.toInt())
+                    else editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Double ->
+                    if (existing[key] is Float) editor.putFloat(key, value.toFloat())
+                    else if (existing[key] is Int) editor.putInt(key, value.toInt())
+                    else if (existing[key] is Long) editor.putLong(key, value.toLong())
+                    else editor.putFloat(key, value.toFloat())
+                else -> Unit
+            }
+        }
+        editor.apply()
+    }
+
     /** Saved show/hide + left-to-right order of the standard hotkey buttons (excludes LOCK). */
     fun getHotkeyOrder(context: Context): String? =
         context

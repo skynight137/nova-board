@@ -33,6 +33,10 @@ import androidx.appcompat.app.AppCompatActivity
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.BuildConfig
 import com.novaboard.ime.R
+import com.novaboard.ime.backup.BackupCodec
+import com.novaboard.ime.backup.BackupData
+import com.novaboard.ime.backup.BackupFormatException
+import com.novaboard.ime.backup.BackupManager
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.hotkeys.HotkeyController
 import com.novaboard.ime.hotkeys.HotkeyLayoutStore
@@ -52,6 +56,47 @@ class MainActivity : AppCompatActivity() {
             val message =
                 if (granted) R.string.voice_permission_granted else R.string.voice_permission_denied
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+    private val createBackup =
+        registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.CreateDocument(
+                "application/json"
+            )
+        ) { destination ->
+            if (destination == null) return@registerForActivityResult
+            runCatching {
+                val json = BackupManager.createBackup(this)
+                contentResolver.openOutputStream(destination)?.use { stream ->
+                    stream.write(json.toByteArray(Charsets.UTF_8))
+                } ?: error("no output stream")
+            }
+                .onSuccess {
+                    Toast.makeText(this, R.string.backup_exported, Toast.LENGTH_SHORT).show()
+                }
+                .onFailure {
+                    AppLog.e("MainActivity", "Failed to export backup", it)
+                    Toast.makeText(this, R.string.backup_export_failed, Toast.LENGTH_LONG).show()
+                }
+        }
+    private val openBackup =
+        registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { source ->
+            if (source == null) return@registerForActivityResult
+            runCatching {
+                val text =
+                    contentResolver.openInputStream(source)?.bufferedReader()?.readText()
+                        ?: error("no input stream")
+                BackupCodec.decode(text)
+            }
+                .onSuccess { data -> showImportBackupDialog(data) }
+                .onFailure {
+                    AppLog.e("MainActivity", "Failed to read backup", it)
+                    val message =
+                        if (it is BackupFormatException) R.string.backup_invalid_file
+                        else R.string.backup_import_failed
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
         }
     private val createReport =
         registerForActivityResult(
@@ -141,6 +186,8 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnExportLog).setOnClickListener { showExportLogDialog() }
         findViewById<Button>(R.id.btnClearLog).setOnClickListener { showClearLogDialog() }
+        findViewById<Button>(R.id.btnExportBackup).setOnClickListener { launchBackupExport() }
+        findViewById<Button>(R.id.btnImportBackup).setOnClickListener { launchBackupImport() }
         findViewById<Button>(R.id.btnCheckForUpdates).setOnClickListener {
             try {
                 startActivity(
@@ -317,6 +364,8 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnIncognito, R.drawable.ic_privacy)
         setSettingsRowIcon(R.id.btnExportLog, R.drawable.ic_info)
         setSettingsRowIcon(R.id.btnClearLog, R.drawable.ic_reset)
+        setSettingsRowIcon(R.id.btnExportBackup, R.drawable.ic_backup_export)
+        setSettingsRowIcon(R.id.btnImportBackup, R.drawable.ic_backup_import)
         setSettingsRowIcon(R.id.btnCheckForUpdates, R.drawable.ic_info)
         setSettingsRowIcon(R.id.btnThemeSettings, R.drawable.ic_theme)
         setSettingsRowIcon(R.id.btnResetSettings, R.drawable.ic_reset)
@@ -410,6 +459,50 @@ class MainActivity : AppCompatActivity() {
                 AppLog.e("MainActivity", "Failed to copy diagnostic report", it)
                 Toast.makeText(this, R.string.app_log_copy_failed, Toast.LENGTH_LONG).show()
             }
+    }
+
+    private fun launchBackupExport() {
+        try {
+            createBackup.launch("NovaBoard-backup.json")
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.backup_export_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun launchBackupImport() {
+        try {
+            openBackup.launch(arrayOf("application/json", "text/plain"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.backup_import_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showImportBackupDialog(data: BackupData) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.backup_import_confirm_title)
+            .setMessage(R.string.backup_import_confirm_message)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                runCatching { BackupManager.applyBackup(this, data) }
+                    .onSuccess { applied ->
+                        Toast.makeText(
+                                this,
+                                getString(
+                                    R.string.backup_imported,
+                                    applied.settings.size,
+                                    applied.personalWords.size,
+                                ),
+                                Toast.LENGTH_LONG,
+                            )
+                            .show()
+                    }
+                    .onFailure {
+                        AppLog.e("MainActivity", "Failed to apply backup", it)
+                        Toast.makeText(this, R.string.backup_import_failed, Toast.LENGTH_LONG)
+                            .show()
+                    }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun launchReportExport() {

@@ -99,6 +99,7 @@ object AppConfig {
     const val VIBRATION_ON_KEYPRESS = "vibration_on_keypress"
     const val EMOJI_FONT = "emoji_font"
     const val CLEAR_TYPING_DATA = "clear_typing_data"
+    const val PERSONAL_DICTIONARY = "personal_dictionary_v1"
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
     /** Total non-pinned clipboard rows kept (text AND images). See ClipboardHistoryManager. */

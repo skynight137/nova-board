@@ -98,6 +98,15 @@
     <string name="app_log_export_as_file">Export as file</string>
     <string name="app_log_copied">Diagnostic report copied to clipboard</string>
     <string name="app_log_copy_failed">Unable to copy diagnostic report</string>
+    <string name="export_backup">Export backup</string>
+    <string name="import_backup">Import backup</string>
+    <string name="backup_exported">Backup exported</string>
+    <string name="backup_export_failed">Unable to export backup</string>
+    <string name="backup_import_failed">Unable to import backup</string>
+    <string name="backup_invalid_file">That file is not a NovaBoard backup</string>
+    <string name="backup_imported">Backup restored: %1$d settings, %2$d learned words</string>
+    <string name="backup_import_confirm_title">Restore backup?</string>
+    <string name="backup_import_confirm_message">This replaces your current settings and learned words with the backup\'s contents.</string>
     <string name="share_target_label">Save to NovaBoard clipboard</string>
     <string name="share_saved_to_clipboard">Saved to NovaBoard clipboard</string>
     <string name="share_saved_to_clipboard_count">Saved %1$d items to NovaBoard clipboard</string>

@@ -30,6 +30,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.novaboard.ime.backup.PersonalDictionaryStore
 import com.novaboard.ime.clipboard.ClipType
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.clipboard.ClipboardItem
@@ -59,7 +60,9 @@ import com.novaboard.ime.hotkeys.MacroStep
 import com.novaboard.ime.model.Key
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
+import com.novaboard.ime.panel.PanelManager
 import com.novaboard.ime.panel.PanelSearchController
+import com.novaboard.ime.panel.PromptComposerPanel
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
 import com.novaboard.ime.suggestion.SuggestionController
@@ -130,10 +133,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             pasteClipboardText = { pasteDispatcher.pastePrimaryClipText() },
             primaryClipHasUriFlavor = { pasteDispatcher.primaryClipHasUriFlavor() },
         )
-    private var clipboardPanel: ClipboardPanel? = null
-    private var draftPanel: com.novaboard.ime.panel.PromptComposerPanel? = null
-    private var emojiPanel: EmojiPanel? = null
-    private var gifPanel: GifPanel? = null
+    /** Panel references and their lifecycle; this service constructs panels and routes input. */
+    private val panels = PanelManager<ClipboardPanel, EmojiPanel, GifPanel, PromptComposerPanel>()
     private var speechRecognizer: SpeechRecognizer? = null
     private var listening = false
 
@@ -164,6 +165,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             },
             commitText = { text -> currentInputConnection?.commitText(text, 1) },
             incognito = { KeyboardPreferences.isIncognitoMode(this) },
+            loadPersonalWords = { PersonalDictionaryStore.load(this) },
+            savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
             render = { list ->
                 val views = listOf(suggestion1, suggestion2, suggestion3)
                 views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
@@ -177,6 +180,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 typing.reset()
                 refreshSuggestionsIfReady()
                 return@OnSharedPreferenceChangeListener
+            }
+            if (key == AppConfig.PERSONAL_DICTIONARY) {
+                // A backup import replaced the stored words; pick them up live.
+                suggestionController.reloadPersonalWords()
             }
             if (key == AppConfig.INCOGNITO_MODE && ::clipboardHistory.isInitialized) {
                 clipboardHistory.setCaptureEnabled(!KeyboardPreferences.isIncognitoMode(this))
@@ -233,8 +240,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     override fun onDestroy() {
         deleteKeyHandler.removeCallbacksAndMessages(null)
         resetInputSession()
-        emojiPanel?.dismiss()
-        gifPanel?.dismiss()
+        panels.dismissEmoji()
+        panels.dismissGif()
         clipboardHistory.stop()
         speechRecognizer?.destroy()
         gifShareExecutor.shutdownNow()
@@ -316,7 +323,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     /** Tear down all panels and the shared search field. */
     private fun resetPanelsOnClose() {
-        dismissAllPanels()
+        panels.dismissAll()
         exitPanelMode()
         resetPanelSearchField()
         overlayPanelContainer.visibility = View.GONE
@@ -325,12 +332,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && event?.action == KeyEvent.ACTION_DOWN) {
-            if (
-                clipboardPanel != null ||
-                    gifPanel != null ||
-                    emojiPanel != null ||
-                    draftPanel != null
-            ) {
+            if (panels.anyOpen) {
                 resetPanelsOnClose()
                 return true
             }
@@ -385,12 +387,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         inputSession.advance()
         if (::keyboardView.isInitialized) keyboardView.cancelInteractions()
         stopVoiceInput()
-        clipboardPanel?.dismiss()
-        clipboardPanel = null
-        emojiPanel?.dismiss()
-        emojiPanel = null
-        gifPanel?.dismiss()
-        gifPanel = null
+        panels.dismissClipboard()
+        panels.dismissEmoji()
+        panels.dismissGif()
         if (::overlayPanelContainer.isInitialized) {
             overlayPanelContainer.removeAllViews()
             overlayPanelContainer.visibility = View.GONE
@@ -527,13 +526,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun wireToolsBar(root: View) {
         root.findViewById<ImageButton>(R.id.btnDraft).setOnClickListener { toggleDraft() }
         root.findViewById<ImageButton>(R.id.btnClipboard).setOnClickListener {
-            if (clipboardPanel != null) return@setOnClickListener
+            if (panels.clipboard != null) return@setOnClickListener
             openClipboard(root)
         }
         root.findViewById<ImageButton>(R.id.btnHotkeys).setOnClickListener { toggleHotkeys() }
         root.findViewById<ImageButton>(R.id.btnVoice).setOnClickListener { toggleVoiceInput() }
         root.findViewById<TextView>(R.id.btnGif).setOnClickListener {
-            if (gifPanel != null) return@setOnClickListener
+            if (panels.gif != null) return@setOnClickListener
             openGif()
         }
         root.findViewById<ImageButton>(R.id.btnEmoji).apply {
@@ -704,32 +703,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             .toInt()
     }
 
-    /** Dismiss every open panel so switching tools starts the next one from a clean state. */
-    private fun dismissAllPanels() {
-        stashDraftBuffer()
-        clipboardPanel?.dismiss()
-        gifPanel?.dismiss()
-        emojiPanel?.dismiss()
-        draftPanel?.dismiss()
-        clipboardPanel = null
-        gifPanel = null
-        emojiPanel = null
-        draftPanel = null
-    }
-
-    /**
-     * The draft survives closing the composer (and opening another tool) so a half-written prompt
-     * is not lost when the user jumps to the clipboard mid-edit. Restored when the composer opens.
-     */
-    private var draftBuffer = ""
-
-    private fun stashDraftBuffer() {
-        if (draftPanel == null) return
-        draftBuffer = draftPanel?.currentText().orEmpty()
-    }
-
     private fun toggleDraft() {
-        if (draftPanel != null) {
+        if (panels.draft != null) {
             closeDraft()
             return
         }
@@ -737,10 +712,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun openDraft() {
-        dismissAllPanels()
+        panels.dismissAll()
         resetPanelSearchField()
-        draftPanel =
-            com.novaboard.ime.panel.PromptComposerPanel(
+        val panel =
+            PromptComposerPanel(
                 ThemeManager.keyboardContext(this),
                 computePanelHeight(),
                 mainKeyboardHeightPx(),
@@ -748,14 +723,14 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 onInsert = { text -> insertDraftText(text) },
                 onClose = { closeDraft() },
             )
-        draftPanel?.show(overlayPanelContainer)
-        if (draftBuffer.isNotEmpty()) draftPanel?.appendDraft(draftBuffer)
+        panels.attachDraft(panel)
+        panel.show(overlayPanelContainer)
+        if (panels.draftBuffer.isNotEmpty()) panel.appendDraft(panels.draftBuffer)
     }
 
     private fun closeDraft() {
-        stashDraftBuffer()
-        draftPanel?.dismiss()
-        draftPanel = null
+        panels.stashDraft()
+        panels.dismissDraft()
     }
 
     /**
@@ -767,9 +742,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         ic.commitText(text, 1)
         resetTypingState()
         refreshSuggestionsIfReady()
-        draftBuffer = ""
-        draftPanel?.dismiss()
-        draftPanel = null
+        panels.consumeDraft()
     }
 
     /**
@@ -782,11 +755,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun openClipboard(root: View) {
-        dismissAllPanels()
+        panels.dismissAll()
         resetPanelSearchField()
         val panelHeight = computePanelHeight()
         enterPanelMode(getString(R.string.clipboard_search_hint))
-        clipboardPanel =
+        val panel =
             ClipboardPanel(
                 ThemeManager.keyboardContext(this),
                 clipboardHistory,
@@ -798,14 +771,14 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 onDelete = { item -> clipboardHistory.delete(item.id) },
                 onSearchWeb = { item -> searchWeb(item) },
                 onClose = {
-                    clipboardPanel?.dismiss()
-                    clipboardPanel = null
+                    panels.dismissClipboard()
                     exitPanelMode()
                 },
             )
-        clipboardPanel?.searchKeyboardHeightOverride = mainKeyboardHeightPx()
-        clipboardPanel?.show(overlayPanelContainer)
-        clipboardPanel?.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
+        panels.attachClipboard(panel)
+        panel.searchKeyboardHeightOverride = mainKeyboardHeightPx()
+        panel.show(overlayPanelContainer)
+        panel.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
         // Pick up items stored by other components (e.g. the share target) while the IME was
         // alive. Enqueued after show() so the panel's change listener is already registered
         // and refreshes the list once the reload completes.
@@ -821,12 +794,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (sendsAsLink) {
             Toast.makeText(this, getString(R.string.gif_link_only), Toast.LENGTH_SHORT).show()
         }
-        dismissAllPanels()
+        panels.dismissAll()
         resetPanelSearchField()
         val session = inputSession.token
         val panelHeight = computePanelHeight()
         enterPanelMode(getString(R.string.gif_search_hint))
-        gifPanel =
+        val panel =
             GifPanel(
                 this,
                 panelSearchController
@@ -836,20 +809,19 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     exitPanelMode()
                 },
                 onClose = {
-                    gifPanel?.dismiss()
-                    gifPanel = null
+                    panels.dismissGif()
                     exitPanelMode()
                 },
                 panelHeight = panelHeight,
             )
-        gifPanel?.searchKeyboardHeightOverride = mainKeyboardHeightPx()
-        gifPanel?.show(overlayPanelContainer)
-        gifPanel?.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
+        panels.attachGif(panel)
+        panel.searchKeyboardHeightOverride = mainKeyboardHeightPx()
+        panel.show(overlayPanelContainer)
+        panel.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
     }
 
     private fun insertGif(item: GifItem) {
-        gifPanel?.dismiss()
-        gifPanel = null
+        panels.dismissGif()
         val inputConnection = currentInputConnection
         if (inputConnection == null) return
         val editorInfo = currentInputEditorInfo
@@ -1087,10 +1059,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         hotkeysUserToggled = true
         val visible = hotkeysScroller.visibility != View.VISIBLE
         hotkeysScroller.visibility = if (visible) View.VISIBLE else View.GONE
-        clipboardPanel?.setHotkeysVisible(visible)
-        draftPanel?.setHotkeysVisible(visible)
-        gifPanel?.setHotkeysVisible(visible)
-        emojiPanel?.setHotkeysVisible(visible)
+        panels.setHotkeysVisible(visible)
     }
 
     // ---- cursor row ----
@@ -1377,7 +1346,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     // ---- KeyboardView.OnKeyListener ----
 
     override fun onKey(key: Key, outputChar: String) {
-        if (clipboardPanel?.handleKey(key, outputChar) == true) return
+        if (panels.clipboard?.handleKey(key, outputChar) == true) return
 
         if (hotkeyController.isRecording()) {
             keyboardView.addComboHighlight(key)
@@ -1447,7 +1416,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             "NovaBoardDel",
             "onBackspace tap owns=${typing.currentWord} sel=${inputSession.selectionStart},${inputSession.selectionEnd}",
         )
-        if (clipboardPanel?.handleBackspace() == true) return
+        if (panels.clipboard?.handleBackspace() == true) return
         if (hotkeyController.isRecording()) {
             hotkeyController.recordStep { onBackspace() }
             return
@@ -1470,7 +1439,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onEnter() {
-        if (clipboardPanel?.handleEnter() == true) return
+        if (panels.clipboard?.handleEnter() == true) return
         if (hotkeyController.isRecording()) {
             hotkeyController.recordStep { onEnter() }
             return
@@ -1500,16 +1469,15 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     override fun onEmoji() {
         if (emojiPanelContainer.visibility == View.VISIBLE) {
-            emojiPanel?.dismiss()
-            emojiPanel = null
+            panels.dismissEmoji()
             exitPanelMode()
             return
         }
         try {
-            dismissAllPanels()
+            panels.dismissAll()
             resetPanelSearchField()
             enterPanelMode(getString(R.string.emoji_search_hint))
-            emojiPanel =
+            val panel =
                 EmojiPanel(
                     this,
                     panelSearchController
@@ -1521,19 +1489,18 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                         refreshSuggestionsIfReady()
                     },
                     onClose = {
-                        emojiPanel?.dismiss()
-                        emojiPanel = null
+                        panels.dismissEmoji()
                         exitPanelMode()
                     },
                 )
+            panels.attachEmoji(panel)
             AppLog.i("NovaBoardService", "Emoji panel opened")
-            emojiPanel?.searchKeyboardHeightOverride = mainKeyboardHeightPx()
-            emojiPanel?.show(emojiPanelContainer)
-            emojiPanel?.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
+            panel.searchKeyboardHeightOverride = mainKeyboardHeightPx()
+            panel.show(emojiPanelContainer)
+            panel.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
         } catch (t: Throwable) {
             AppLog.e("NovaBoardService", "Emoji panel open failed", t)
-            runCatching { emojiPanel?.dismiss() }
-            emojiPanel = null
+            runCatching { panels.dismissEmoji() }
             exitPanelMode()
         }
     }
@@ -1571,9 +1538,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     override fun onGesture(trail: String, capitalize: Boolean): Boolean {
         // The emoji panel container does not block touches, so the main keyboard can still
         // receive slides while a panel is open; ignore them instead of typing behind the panel.
-        if (
-            clipboardPanel != null || emojiPanel != null || gifPanel != null || draftPanel != null
-        ) {
+        if (panels.anyOpen) {
             return false
         }
         if (hotkeyController.isCtrlArmed() || hotkeyController.isAltArmed()) return false
