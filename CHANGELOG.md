@@ -1,3 +1,10 @@
+## [1.5.1](https://github.com/skynight137/nova-board/compare/v1.5.0...v1.5.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **emoji:** hide emoji the system font cannot render ([4499d04](https://github.com/skynight137/nova-board/commit/4499d04723f42c51c83fef40729d169a5bd53cea))
+
 # [1.5.0](https://github.com/skynight137/nova-board/compare/v1.4.2...v1.5.0) (2026-12-08)
 
 
