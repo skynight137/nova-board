@@ -390,6 +390,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnLayoutSettings, R.drawable.ic_keyboard)
         setSettingsRowIcon(R.id.btnHotkeyOrder, R.drawable.ic_hotkeys)
         setSettingsRowIcon(R.id.btnTypingSettings, R.drawable.ic_typing)
+        setSettingsRowIcon(R.id.btnLanguageSettings, R.drawable.ic_language)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
