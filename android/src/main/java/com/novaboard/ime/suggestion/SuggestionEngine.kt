@@ -297,6 +297,23 @@ class SuggestionEngine {
         }
     }
 
+    /** The learned personal words and their counts — the part worth persisting and backing up. */
+    fun personalWords(): Map<String, Int> = personalFrequency.toMap()
+
+    /** Replaces the learned words with [words] (invalid entries dropped, cap enforced). */
+    fun restorePersonalWords(words: Map<String, Int>) {
+        personalFrequency.clear()
+        val valid = words.filter { (word, count) -> word.length >= 2 && count > 0 }
+        personalFrequency.putAll(
+            if (valid.size <= PERSONAL_MAX_SIZE) valid
+            else
+                valid.entries
+                    .sortedByDescending { it.value }
+                    .take(PERSONAL_MAX_SIZE)
+                    .associate { it.key to it.value }
+        )
+    }
+
     /** Discard learned frequency changes while retaining the built-in dictionary. */
     fun clearLearnedData() {
         wordFrequency.clear()

@@ -26,11 +26,28 @@ class SuggestionController(
     private val incognito: () -> Boolean,
     /** Shows a computed suggestion list (the service maps it onto its three views). */
     private val render: (List<String>) -> Unit,
+    /**
+     * Loads the persisted personal words (the service wires the on-device store). Loaded lazily on
+     * first use: this controller is constructed before the service's context is attached, so the
+     * store cannot be touched yet.
+     */
+    private val loadPersonalWords: () -> Map<String, Int> = { emptyMap() },
+    /** Persists the personal words whenever they change (learning, clearing, restoring). */
+    private val savePersonalWords: (Map<String, Int>) -> Unit = {},
 ) {
     private val engine = SuggestionEngine()
+    private var personalWordsLoaded = false
+
+    private fun ensurePersonalWordsLoaded() {
+        if (!personalWordsLoaded) {
+            personalWordsLoaded = true
+            engine.restorePersonalWords(loadPersonalWords())
+        }
+    }
 
     /** Recomputes suggestions for the current typing state and renders them. */
     fun refresh() {
+        ensurePersonalWordsLoaded()
         render(engine.suggest(typing.currentWord.toString(), typing.previousWord))
     }
 
@@ -60,16 +77,29 @@ class SuggestionController(
 
     /** Learns [word] unless incognito mode or the learning policy vetoes it. */
     fun learnIfAllowed(word: String) {
+        ensurePersonalWordsLoaded()
         if (shouldLearnWord(incognito(), word)) {
             engine.learn(word)
+            savePersonalWords(engine.personalWords())
         }
     }
 
     /** Discards learned frequency data (the Settings "clear typing data" action). */
     fun clearLearnedData() {
+        personalWordsLoaded = true
         engine.clearLearnedData()
+        savePersonalWords(emptyMap())
+    }
+
+    /** Re-reads the persisted personal words (a backup import may have replaced them). */
+    fun reloadPersonalWords() {
+        personalWordsLoaded = true
+        engine.restorePersonalWords(loadPersonalWords())
     }
 
     /** The engine's live dictionary, exposed for gesture matching over the same vocabulary. */
-    fun dictionarySnapshot(): Map<String, Int> = engine.dictionarySnapshot()
+    fun dictionarySnapshot(): Map<String, Int> {
+        ensurePersonalWordsLoaded()
+        return engine.dictionarySnapshot()
+    }
 }

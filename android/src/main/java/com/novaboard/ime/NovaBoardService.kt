@@ -30,6 +30,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.novaboard.ime.backup.PersonalDictionaryStore
 import com.novaboard.ime.clipboard.ClipType
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.clipboard.ClipboardItem
@@ -164,6 +165,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             },
             commitText = { text -> currentInputConnection?.commitText(text, 1) },
             incognito = { KeyboardPreferences.isIncognitoMode(this) },
+            loadPersonalWords = { PersonalDictionaryStore.load(this) },
+            savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
             render = { list ->
                 val views = listOf(suggestion1, suggestion2, suggestion3)
                 views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
@@ -177,6 +180,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 typing.reset()
                 refreshSuggestionsIfReady()
                 return@OnSharedPreferenceChangeListener
+            }
+            if (key == AppConfig.PERSONAL_DICTIONARY) {
+                // A backup import replaced the stored words; pick them up live.
+                suggestionController.reloadPersonalWords()
             }
             if (key == AppConfig.INCOGNITO_MODE && ::clipboardHistory.isInitialized) {
                 clipboardHistory.setCaptureEnabled(!KeyboardPreferences.isIncognitoMode(this))

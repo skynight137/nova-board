@@ -123,6 +123,18 @@
                 android:text="@string/clear_app_log" />
 
             <Button
+                android:id="@+id/btnExportBackup"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/export_backup" />
+
+            <Button
+                android:id="@+id/btnImportBackup"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/import_backup" />
+
+            <Button
                 android:id="@+id/btnCheckForUpdates"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"
