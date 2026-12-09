@@ -10,6 +10,48 @@ import org.junit.Test
 
 class EditorPolicyTest {
     @Test
+    fun passwordEditorsAreDetected() {
+        assertTrue(
+            isPasswordEditorInputType(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            )
+        )
+        assertTrue(
+            isPasswordEditorInputType(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            )
+        )
+        assertTrue(
+            isPasswordEditorInputType(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            )
+        )
+        assertTrue(
+            isPasswordEditorInputType(
+                InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            )
+        )
+    }
+
+    @Test
+    fun ordinaryEditorsAreNotPasswords() {
+        assertFalse(isPasswordEditorInputType(EditorInfo.TYPE_NULL))
+        assertFalse(isPasswordEditorInputType(InputType.TYPE_CLASS_TEXT))
+        assertFalse(
+            isPasswordEditorInputType(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_NORMAL
+            )
+        )
+        assertFalse(
+            isPasswordEditorInputType(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            )
+        )
+        assertFalse(isPasswordEditorInputType(InputType.TYPE_CLASS_NUMBER))
+        assertFalse(isPasswordEditorInputType(InputType.TYPE_CLASS_PHONE))
+    }
+
+    @Test
     fun typeNullEditorsAreDetected() {
         assertTrue(isTypeNullEditorInputType(EditorInfo.TYPE_NULL))
     }

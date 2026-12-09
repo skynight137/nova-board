@@ -94,6 +94,7 @@ object AppConfig {
     const val CURSOR_CONTROL = "cursor_control"
     const val QUICK_DELETE = "quick_delete"
     const val GESTURE_TYPING = "gesture_typing"
+    const val SHOW_SUGGESTIONS = "show_suggestions"
     const val DEDICATED_EMOJI_KEY = "dedicated_emoji_key"
     const val SOUND_ON_KEYPRESS = "sound_on_keypress"
     const val VIBRATION_ON_KEYPRESS = "vibration_on_keypress"

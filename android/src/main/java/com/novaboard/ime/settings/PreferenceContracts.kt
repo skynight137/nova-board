@@ -8,6 +8,7 @@ private val booleanPreferenceDefaults =
         "cursor_control" to true,
         "quick_delete" to true,
         "gesture_typing" to true,
+        "show_suggestions" to true,
         "dedicated_emoji_key" to true,
         "sound_on_keypress" to false,
         "vibration_on_keypress" to false,

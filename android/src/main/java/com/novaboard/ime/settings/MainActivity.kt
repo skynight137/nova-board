@@ -255,6 +255,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.gesture_typing_summary,
                         AppConfig.GESTURE_TYPING,
                     ),
+                    PreferenceSpec(
+                        R.string.show_suggestions,
+                        R.string.show_suggestions_summary,
+                        AppConfig.SHOW_SUGGESTIONS,
+                    ),
                 ),
             )
         }
