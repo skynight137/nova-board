@@ -18,6 +18,17 @@ name: IME smoke
 # both tried and changed nothing. So on CI this workflow guards the
 # setup / default-IME / keyboard-open path; the full chord checkpoints
 # remain guarded by the dev-emulator run. Any FAIL fails the job.
+#
+# Since the test-editor change, draft-quick-delete and terminal-ctrl-v are
+# asserted programmatically against the debug build's test editors
+# (scripts/ime-smoke.sh) instead of judged from screenshots. The
+# quick-delete hold goes through the main keyboard and the real
+# InputConnection, so it is expected to PASS on CI too. terminal-ctrl-v
+# still needs the injected Ctrl chord, which this image cannot execute:
+# when the editor records no key event at all, the checkpoint SKIP with
+# that reason (a SKIP, not a PASS claim) while the same chord PASSes on
+# the userdebug dev emulator. clipboard-dedupe still depends on the
+# chords and still SKIP on CI for the same proven reason.
 
 on:
   workflow_dispatch:
@@ -112,6 +123,7 @@ jobs:
             adb shell dumpsys clipboard || true
             adb shell run-as com.novaboard.ime.debug ls shared_prefs/ || true
             adb shell run-as com.novaboard.ime.debug cat shared_prefs/novaboard_clipboard.xml || true
+            adb shell run-as com.novaboard.ime.debug cat files/test-editor-state.txt || true
 
       - name: Upload smoke screenshots
         if: always()
