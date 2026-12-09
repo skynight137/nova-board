@@ -1,0 +1,136 @@
+name: IME smoke
+
+# The unit tests cannot reach the behaviors that broke in the field
+# (clipboard dedupe across real copies, draft quick-delete, Ctrl+V), so
+# scripts/ime-smoke.sh drives the real IME on an emulator. It used to run
+# only by hand on the dev emulator; this workflow makes its checkpoints a
+# guard on every PR that touches android/ instead of a test that runs
+# when someone remembers.
+#
+# Verified result on the GitHub AOSP image (run 48071323901 and the
+# diagnostic run 48070158665): setup PASS, 0 FAIL, and clipboard-dedupe /
+# draft-quick-delete / terminal SKIP. The terminal SKIP is by design
+# (no Termux). The other two SKIPs are a property of this image, proven
+# by the post-suite dumps below: `run-as` works but shared_prefs/ is
+# empty and `dumpsys clipboard` shows no clip — the Ctrl chords never
+# execute here, although the same suite passes clipboard-dedupe on the
+# dev emulator (userdebug image). Longer arm delays and held taps were
+# both tried and changed nothing. So on CI this workflow guards the
+# setup / default-IME / keyboard-open path; the full chord checkpoints
+# remain guarded by the dev-emulator run. Any FAIL fails the job.
+#
+# Since the test-editor change, draft-quick-delete and terminal-ctrl-v are
+# asserted programmatically against the debug build's test editors
+# (scripts/ime-smoke.sh) instead of judged from screenshots. The
+# quick-delete hold goes through the main keyboard and the real
+# InputConnection and asserts on CI too; where the injected taps
+# demonstrably miss on this image (read-back evidence), it SKIP with
+# that reason instead of failing on a tap artifact. terminal-ctrl-v
+# still needs the injected Ctrl chord, which this image cannot execute:
+# when the editor records no key event at all, the checkpoint SKIP with
+# that reason (a SKIP, not a PASS claim) while the same chord PASSes on
+# the userdebug dev emulator. clipboard-dedupe still depends on the
+# chords and still SKIP on CI for the same proven reason.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    # Same targets as the build workflow: dependabot PRs land on main and
+    # must not merge untested either.
+    branches:
+      - dev
+      - main
+    paths:
+      - "android/**"
+      - "scripts/ime-smoke.sh"
+      - ".github/workflows/ime_smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ime-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: IME smoke (emulator)
+    runs-on: ubuntu-latest
+    # A cold emulator boot plus the full tap sequence is slow; leave
+    # generous headroom so a slow boot is not reported as a failure.
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '24'
+          cache: gradle
+
+      - name: Build debug APK
+        # No secrets: PR workflows never see release secrets, and the
+        # debug build works with an empty KLIPY_API_KEY.
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run IME smoke suite on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # API 34 (Android 14) is the level the suite was developed and
+          # verified against on the dev emulator (3 PASS / 0 FAIL / 2 SKIP).
+          # Target is the AOSP image, like the dev emulator: the
+          # google_apis image's first-boot GMS setup re-asserts Gboard as
+          # the default IME after boot, and the suite's setup check then
+          # fails before any checkpoint runs (seen on the first CI run).
+          # The wm resize below also ANRs the launcher (Quickstep) on the
+          # cold, 2-core boot; its modal "isn't responding" dialog then
+          # blocks the suite's Settings taps (seen on the third CI run,
+          # witness screenshot settings-no-keyboard.png). The script
+          # therefore force-stops the launcher after the resize and lets
+          # the system settle before the suite starts.
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -cores 4
+          script: |
+            adb shell wm size 1080x1920
+            adb shell wm density 480
+            adb shell am force-stop com.android.launcher3
+            sleep 15
+            # Pre-arm NovaBoard as the default IME, with retries: on a
+            # cold boot the input-method service can lag the install, and
+            # the smoke script's own enable/set is silent on failure.
+            # Installing and selecting here also leaves log evidence if
+            # the selection still does not stick. NOTE: the runner
+            # executes each script line as its own `sh -c`, so the retry
+            # loop and its variables must stay on ONE line.
+            adb install -r android/build/outputs/apk/debug/NovaBoard-debug.apk
+            for i in 1 2 3 4 5 6; do adb shell ime enable com.novaboard.ime.debug/com.novaboard.ime.NovaBoardService || true; adb shell ime set com.novaboard.ime.debug/com.novaboard.ime.NovaBoardService || true; CUR=$(adb shell settings get secure default_input_method | tr -d '\r'); echo "ime attempt $i: default=$CUR"; [ "$CUR" = "com.novaboard.ime.debug/com.novaboard.ime.NovaBoardService" ] && break; sleep 10; done
+            adb shell ime list -s
+            chmod +x scripts/ime-smoke.sh
+            scripts/ime-smoke.sh android/build/outputs/apk/debug/NovaBoard-debug.apk
+            adb shell dumpsys clipboard || true
+            adb shell run-as com.novaboard.ime.debug ls shared_prefs/ || true
+            adb shell run-as com.novaboard.ime.debug cat shared_prefs/novaboard_clipboard.xml || true
+            adb shell run-as com.novaboard.ime.debug cat files/test-editor-state.txt || true
+
+      - name: Upload smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ime-smoke-shots
+          path: smoke-shots/
+          if-no-files-found: ignore
