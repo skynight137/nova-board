@@ -178,22 +178,25 @@ class EmojiPanel(
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(4), dp(4), dp(4))
             setBackgroundColor(ctx.getColor(R.color.kb_background))
-            EmojiCategory.DISPLAY_ORDER.forEach { cat ->
-                addView(
-                    TextView(ctx).apply {
-                        text = cat.icon
-                        textSize = 22f
-                        gravity = Gravity.CENTER
-                        setPadding(dp(8), dp(4), dp(8), dp(4))
-                        setTextColor(ctx.getColor(R.color.kb_toolbar_icon))
-                        tag = cat
-                        setOnClickListener { onCategorySelected(cat) }
-                    },
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        weight = 1f
-                    },
-                )
-            }
+            EmojiCategory.DISPLAY_ORDER.filter {
+                    EmojiSupport.supportedByCategory().containsKey(it)
+                }
+                .forEach { cat ->
+                    addView(
+                        TextView(ctx).apply {
+                            text = cat.icon
+                            textSize = 22f
+                            gravity = Gravity.CENTER
+                            setPadding(dp(8), dp(4), dp(8), dp(4))
+                            setTextColor(ctx.getColor(R.color.kb_toolbar_icon))
+                            tag = cat
+                            setOnClickListener { onCategorySelected(cat) }
+                        },
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                            weight = 1f
+                        },
+                    )
+                }
         }
 
     private fun createSearchKeyboard(): KeyboardView {
@@ -331,7 +334,7 @@ class EmojiPanel(
     private fun buildBrowseList() {
         val rows = mutableListOf<Row>()
         categoryPositions.clear()
-        val recents = EmojiRecents.get(ctx)
+        val recents = EmojiRecents.get(ctx).filter { EmojiSupport.isSupported(it) }
         if (recents.isNotEmpty()) {
             recentsPosition = rows.size
             rows.add(Row.Header(ctx.getString(R.string.emoji_category_recents)))
@@ -341,8 +344,9 @@ class EmojiPanel(
                 rows.add(Row.Emoji(item))
             }
         }
+        val byCategory = EmojiSupport.supportedByCategory()
         EmojiCategory.DISPLAY_ORDER.forEach { cat ->
-            val items = EMOJI_BY_CATEGORY[cat] ?: return@forEach
+            val items = byCategory[cat] ?: return@forEach
             categoryPositions[cat] = rows.size
             rows.add(Row.Header(categoryLabel(cat)))
             items.forEach { rows.add(Row.Emoji(it)) }
@@ -352,7 +356,7 @@ class EmojiPanel(
 
     private fun buildSearchList(query: String) {
         val q = query.lowercase()
-        val matches = EMOJI_ITEMS.filter { it.name.lowercase().contains(q) }
+        val matches = EmojiSupport.supportedItems().filter { it.name.lowercase().contains(q) }
         emojiAdapter?.submit(matches.map { Row.Emoji(it) })
     }
 
