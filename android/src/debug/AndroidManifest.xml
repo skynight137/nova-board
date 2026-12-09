@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Smoke-suite test editors (see the testeditor package). Debug builds only;
+             exported so the suite can start them with `am start`. -->
+        <activity
+            android:name="com.novaboard.ime.testeditor.TextEditorActivity"
+            android:exported="true"
+            android:label="NB Test Editor"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+        <activity
+            android:name="com.novaboard.ime.testeditor.TerminalEditorActivity"
+            android:exported="true"
+            android:label="NB Test Terminal"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+    </application>
+
+</manifest>
