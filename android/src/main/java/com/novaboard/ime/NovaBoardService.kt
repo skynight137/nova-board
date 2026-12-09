@@ -36,6 +36,7 @@ import com.novaboard.ime.clipboard.ClipboardItem
 import com.novaboard.ime.clipboard.ClipboardPanel
 import com.novaboard.ime.editing.DeletingEditor
 import com.novaboard.ime.editing.DeletionController
+import com.novaboard.ime.editing.InputSessionState
 import com.novaboard.ime.editing.QuickDeleteResult
 import com.novaboard.ime.editing.RepeatController
 import com.novaboard.ime.editing.RepeatToken
@@ -61,8 +62,7 @@ import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
-import com.novaboard.ime.suggestion.SuggestionEngine
-import com.novaboard.ime.suggestion.shouldLearnWord
+import com.novaboard.ime.suggestion.SuggestionController
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.typing.TypingController
 import com.novaboard.ime.util.AppLog
@@ -101,7 +101,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private var keyboardContext: Context? = null
 
     private lateinit var clipboardHistory: ClipboardHistoryManager
-    private val suggestionEngine = SuggestionEngine()
 
     /** Paste decisions live in the dispatcher; this service only wires its platform effects. */
     private val pasteDispatcher =
@@ -137,10 +136,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private var gifPanel: GifPanel? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var listening = false
-    private var inputSession = 0L
+
+    /** Session token + selection; async callbacks capture the token and check isCurrent. */
+    private val inputSession = InputSessionState()
     private var voiceRecognizerGeneration = 0L
-    private var selectionStart = -1
-    private var selectionEnd = -1
     private val cursorRepeatHandler = Handler(Looper.getMainLooper())
     private val suggestionRefreshHandler = Handler(Looper.getMainLooper())
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -154,10 +153,26 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         )
 
     private val typing = TypingController()
+
+    /** Suggestion decisions live in the controller; this service only wires its effects. */
+    private val suggestionController =
+        SuggestionController(
+            typing = typing,
+            editorAvailable = { currentInputConnection != null },
+            deleteSurroundingText = { count ->
+                currentInputConnection?.deleteSurroundingText(count, 0)
+            },
+            commitText = { text -> currentInputConnection?.commitText(text, 1) },
+            incognito = { KeyboardPreferences.isIncognitoMode(this) },
+            render = { list ->
+                val views = listOf(suggestion1, suggestion2, suggestion3)
+                views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
+            },
+        )
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
             if (key == AppConfig.CLEAR_TYPING_DATA) {
-                suggestionEngine.clearLearnedData()
+                suggestionController.clearLearnedData()
                 preferences.edit().remove(AppConfig.CLEAR_TYPING_DATA).apply()
                 typing.reset()
                 refreshSuggestionsIfReady()
@@ -209,7 +224,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         clipboardHistory.start()
         val preferences = getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
         if (preferences.getBoolean(AppConfig.CLEAR_TYPING_DATA, false)) {
-            suggestionEngine.clearLearnedData()
+            suggestionController.clearLearnedData()
             preferences.edit().remove(AppConfig.CLEAR_TYPING_DATA).apply()
         }
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
@@ -343,8 +358,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             candidatesStart,
             candidatesEnd,
         )
-        selectionStart = newSelStart
-        selectionEnd = newSelEnd
+        inputSession.updateSelection(newSelStart, newSelEnd)
         val textBeforeCursor =
             currentInputConnection?.getTextBeforeCursor(128, 0)?.toString().orEmpty()
         if (
@@ -368,7 +382,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun resetInputSession() {
         stopCursorRepeat()
-        inputSession++
+        inputSession.advance()
         if (::keyboardView.isInitialized) keyboardView.cancelInteractions()
         stopVoiceInput()
         clipboardPanel?.dismiss()
@@ -381,8 +395,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             overlayPanelContainer.removeAllViews()
             overlayPanelContainer.visibility = View.GONE
         }
-        selectionStart = -1
-        selectionEnd = -1
         resetTypingState()
         hotkeyController.disarm()
     }
@@ -811,7 +823,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
         dismissAllPanels()
         resetPanelSearchField()
-        val session = inputSession
+        val session = inputSession.token
         val panelHeight = computePanelHeight()
         enterPanelMode(getString(R.string.gif_search_hint))
         gifPanel =
@@ -820,7 +832,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 panelSearchController
                     ?: throw IllegalStateException("panel search chrome not initialized"),
                 onPick = { item ->
-                    if (session == inputSession) insertGif(item)
+                    if (inputSession.isCurrent(session)) insertGif(item)
                     exitPanelMode()
                 },
                 onClose = {
@@ -854,13 +866,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
         Toast.makeText(this, getString(R.string.gif_preparing), Toast.LENGTH_SHORT).show()
         runCatching {
-                val session = inputSession
+                val session = inputSession.token
                 gifShareExecutor.execute {
                     runCatching { downloadGif(item) }
                         .onSuccess { file ->
                             mainHandler.post {
                                 runCatching {
-                                        if (session == inputSession) {
+                                        if (inputSession.isCurrent(session)) {
                                             commitGifFile(item, file)
                                         } else {
                                             file.delete()
@@ -876,7 +888,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                         .onFailure { error ->
                             AppLog.w("NovaBoardService", "GIF download failed", error)
                             mainHandler.post {
-                                if (session == inputSession) {
+                                if (inputSession.isCurrent(session)) {
                                     Toast.makeText(
                                             this,
                                             getString(R.string.gif_download_failed),
@@ -1115,7 +1127,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun startCursorRepeat(code: Int) {
         stopCursorRepeat()
-        val session = inputSession
+        val session = inputSession.token
         val token = cursorRepeatController.start(session, code)
         sendDpad(code)
         val runnable =
@@ -1128,7 +1140,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                         cursorRepeatRunnable = null
                         return
                     }
-                    val next = cursorRepeatController.next(scheduledToken, inputSession)
+                    val next = cursorRepeatController.next(scheduledToken, inputSession.token)
                     if (next == null) {
                         cursorRepeatRunnable = null
                         return
@@ -1210,10 +1222,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         // back-to-back, and terminal emulators / foreign editors coalesce those
         // duplicate-timestamp events (so a burst deleted only one character — or nothing).
         // The session guard drops any event whose delivery straddles an input-switch.
-        val session = inputSession
+        val session = inputSession.token
         repeat(count) { i ->
             deleteKeyHandler.postDelayed(
-                { if (session == inputSession) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) },
+                { if (inputSession.isCurrent(session)) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) },
                 i * AppConfig.QUICK_DELETE_KEY_SPACING_MS,
             )
         }
@@ -1347,10 +1359,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun refreshSuggestions() {
-        val typed = typing.currentWord.toString()
-        val list = suggestionEngine.suggest(typed, typing.previousWord)
-        val views = listOf(suggestion1, suggestion2, suggestion3)
-        views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
+        suggestionController.refresh()
     }
 
     private fun scheduleSuggestionsRefresh() {
@@ -1362,16 +1371,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun pickSuggestion(word: String) {
-        if (word.isEmpty()) return
-        val ic = currentInputConnection ?: return
-        val deleteCount = typing.currentWord.length
-        typing.advanceTo(word)
-        if (deleteCount > 0) {
-            ic.deleteSurroundingText(deleteCount, 0)
-        }
-        ic.commitText("$word ", 1)
-        learnWordIfAllowed(word)
-        refreshSuggestions()
+        suggestionController.pick(word)
     }
 
     // ---- KeyboardView.OnKeyListener ----
@@ -1431,10 +1431,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
      * Learns and promotes the in-flight word (if any) — shared by the space and punctuation paths.
      */
     private fun commitPendingWord() {
-        if (typing.currentWord.isNotEmpty()) {
-            learnWordIfAllowed(typing.currentWord.toString())
-            typing.consumeCurrentWord()
-        }
+        suggestionController.commitPendingWord()
     }
 
     private fun refreshSuggestionsIfReady() {
@@ -1442,15 +1439,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     private fun learnWordIfAllowed(word: String) {
-        if (shouldLearnWord(KeyboardPreferences.isIncognitoMode(this), word)) {
-            suggestionEngine.learn(word)
-        }
+        suggestionController.learnIfAllowed(word)
     }
 
     override fun onBackspace() {
         AppLog.i(
             "NovaBoardDel",
-            "onBackspace tap owns=${typing.currentWord} sel=$selectionStart,$selectionEnd",
+            "onBackspace tap owns=${typing.currentWord} sel=${inputSession.selectionStart},${inputSession.selectionEnd}",
         )
         if (clipboardPanel?.handleBackspace() == true) return
         if (hotkeyController.isRecording()) {
@@ -1458,13 +1453,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             return
         }
         val controller = deletionController() ?: return
-        if (selectionStart >= 0 && selectionEnd > selectionStart) {
+        if (inputSession.hasSelection) {
             if (typeNullEditorActive()) {
                 sendKeyDeletes(1)
             } else {
                 currentInputConnection?.commitText("", 1)
             }
-            selectionStart = selectionEnd
+            inputSession.collapseSelectionToEnd()
             resetTypingState()
             scheduleSuggestionsRefresh()
             return
@@ -1583,7 +1578,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
         if (hotkeyController.isCtrlArmed() || hotkeyController.isAltArmed()) return false
         val ic = currentInputConnection ?: return false
-        val matcher = GestureMatcher(suggestionEngine.dictionarySnapshot())
+        val matcher = GestureMatcher(suggestionController.dictionarySnapshot())
         val matched = matcher.match(trail).firstOrNull()?.word
         val word = matched ?: matcher.literalFallback(trail)
         if (word.isEmpty()) return false
@@ -1641,7 +1636,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             return
         }
         stopVoiceInput()
-        val session = inputSession
+        val session = inputSession.token
         val recognizerGeneration = ++voiceRecognizerGeneration
         val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         speechRecognizer = recognizer
@@ -1661,7 +1656,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     if (
                         !acceptsInputSessionResult(
                             resultSession = session,
-                            activeSession = inputSession,
+                            activeSession = inputSession.token,
                             resultRecognizer = recognizerGeneration,
                             activeRecognizer = voiceRecognizerGeneration,
                         ) || recognizer !== speechRecognizer
@@ -1688,7 +1683,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     if (
                         !acceptsInputSessionResult(
                             resultSession = session,
-                            activeSession = inputSession,
+                            activeSession = inputSession.token,
                             resultRecognizer = recognizerGeneration,
                             activeRecognizer = voiceRecognizerGeneration,
                         ) || recognizer !== speechRecognizer
