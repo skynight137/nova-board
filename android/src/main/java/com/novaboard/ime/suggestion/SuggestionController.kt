@@ -39,6 +39,26 @@ class SuggestionController(
      * Loaded lazily for the same reason as the personal words.
      */
     private val loadLanguagePacks: () -> List<Map<String, Int>> = { emptyList() },
+    /**
+     * Loads the merged bigram table of the enabled languages (previous word -> next words).
+     * Loaded lazily together with the dictionaries.
+     */
+    private val loadLanguageBigrams: () -> Map<String, List<String>> = { emptyMap() },
+    /** Whether next-word suggestions are enabled in Settings. */
+    private val nextWordEnabled: () -> Boolean = { true },
+    /** Whether auto-correct is enabled in Settings (and allowed in this editor). */
+    private val autoCorrectEnabled: () -> Boolean = { false },
+    /** Whether emoji suggestions are enabled in Settings. */
+    private val emojiSuggestionsEnabled: () -> Boolean = { false },
+    /** The emoji to offer for a word, glyph-support already applied; null for none. */
+    private val emojiForWord: (String) -> String? = { null },
+    /** Whether spell-check underlining is enabled in Settings. */
+    private val spellCheckEnabled: () -> Boolean = { false },
+    /**
+     * Marks the just-committed word as misspelled in the editor; receives the word and
+     * the exact separator text that was committed after it.
+     */
+    private val markMisspelled: (String, String) -> Unit = { _, _ -> },
 ) {
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
@@ -48,6 +68,7 @@ class SuggestionController(
         if (!dictionariesLoaded) {
             dictionariesLoaded = true
             engine.setBaseDictionaries(loadLanguagePacks())
+            engine.setBaseBigrams(loadLanguageBigrams())
         }
     }
 
@@ -55,6 +76,7 @@ class SuggestionController(
     fun reloadDictionaries() {
         dictionariesLoaded = true
         engine.setBaseDictionaries(loadLanguagePacks())
+        engine.setBaseBigrams(loadLanguageBigrams())
     }
 
     private fun ensurePersonalWordsLoaded() {
@@ -68,7 +90,20 @@ class SuggestionController(
     fun refresh() {
         ensurePersonalWordsLoaded()
         ensureDictionariesLoaded()
-        render(engine.suggest(typing.currentWord.toString(), typing.previousWord))
+        val current = typing.currentWord.toString()
+        if (current.isEmpty() && !nextWordEnabled()) {
+            render(emptyList())
+            return
+        }
+        val base = engine.suggest(current, typing.previousWord)
+        if (current.isNotEmpty() && emojiSuggestionsEnabled()) {
+            val emoji = emojiForWord(current)
+            if (emoji != null && emoji !in base) {
+                render(listOf(emoji) + base.take(2))
+                return
+            }
+        }
+        render(base)
     }
 
     /**
@@ -78,6 +113,7 @@ class SuggestionController(
      */
     fun pick(word: String) {
         if (word.isEmpty() || !editorAvailable()) return
+        lastCorrection = null
         val deleteCount = typing.currentWord.length
         typing.advanceTo(word)
         if (deleteCount > 0) deleteSurroundingText(deleteCount)
@@ -85,6 +121,87 @@ class SuggestionController(
         learnIfAllowed(word)
         refresh()
     }
+
+    /** A just-applied auto-correction, kept so an immediate backspace can undo it. */
+    private data class LastCorrection(
+        val original: String,
+        val corrected: String,
+        val separator: String,
+    )
+
+    private var lastCorrection: LastCorrection? = null
+
+    /**
+     * Finishes the in-flight word for a word-boundary key. [commitSeparator] performs the
+     * service's separator commit (plain space, the ". " double-space conversion, comma,
+     * period) and returns the exact text it committed, which a correction needs in order
+     * to undo and redo the commit around the corrected word. With auto-correct enabled
+     * and a confident correction, the typed word is replaced by the correction (the typo
+     * itself is never learned); otherwise the word is learned and promoted as usual.
+     */
+    fun finishWord(commitSeparator: () -> String) {
+        ensurePersonalWordsLoaded()
+        ensureDictionariesLoaded()
+        val word = typing.currentWord.toString()
+        val correction =
+            if (word.isNotEmpty() && autoCorrectEnabled() && !incognito() && editorAvailable()) {
+                engine.findCorrection(word)?.let { preserveCase(word, it) }
+            } else {
+                null
+            }
+        val separator = commitSeparator()
+        if (correction == null || correction == word) {
+            lastCorrection = null
+            // Known-ness is judged before the commit learns the word: a first-time
+            // word is underlined even though it joins the personal dictionary now.
+            val wasKnown = engine.isKnownWord(word)
+            commitPendingWord()
+            if (
+                spellCheckEnabled() &&
+                    !incognito() &&
+                    word.length >= 3 &&
+                    word.all { it.isLetter() } &&
+                    !wasKnown
+            ) {
+                markMisspelled(word, separator)
+            }
+            return
+        }
+        deleteSurroundingText(word.length + separator.length)
+        commitText(correction + separator)
+        learnIfAllowed(correction)
+        typing.advanceTo(correction)
+        lastCorrection = LastCorrection(word, correction, separator)
+    }
+
+    /**
+     * Undoes the last auto-correction (the user backspaced immediately after it): the
+     * corrected word is replaced by what was originally typed. Returns false when there
+     * is nothing to undo — including once new characters have been typed.
+     */
+    fun undoLastCorrection(): Boolean {
+        val last = lastCorrection ?: return false
+        if (!editorAvailable() || typing.currentWord.isNotEmpty()) return false
+        lastCorrection = null
+        deleteSurroundingText(last.corrected.length + last.separator.length)
+        commitText(last.original + last.separator)
+        typing.advanceTo(last.original)
+        return true
+    }
+
+    /** Drops any pending correction-undo (the typing context was reset or replaced). */
+    fun invalidateCorrection() {
+        lastCorrection = null
+    }
+
+    /** Applies the original word's capitalisation pattern to a lowercase correction. */
+    private fun preserveCase(original: String, correction: String): String =
+        when {
+            original.length > 1 && original.all { it.isUpperCase() } -> correction.uppercase()
+            original.first().isUpperCase() ->
+                correction.replaceFirstChar { it.uppercase() }
+            else -> correction
+        }
 
     /** Learns and promotes the in-flight word (if any) — shared by the space and punctuation
      * paths that commit the typed word and advance to the next one. */

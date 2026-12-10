@@ -260,6 +260,36 @@ class MainActivity : AppCompatActivity() {
                         R.string.show_suggestions_summary,
                         AppConfig.SHOW_SUGGESTIONS,
                     ),
+                    PreferenceSpec(
+                        R.string.auto_capitalise,
+                        R.string.auto_capitalise_summary,
+                        AppConfig.AUTO_CAPITALISE,
+                    ),
+                    PreferenceSpec(
+                        R.string.double_space_period,
+                        R.string.double_space_period_summary,
+                        AppConfig.DOUBLE_SPACE_PERIOD,
+                    ),
+                    PreferenceSpec(
+                        R.string.next_word_suggestions,
+                        R.string.next_word_suggestions_summary,
+                        AppConfig.NEXT_WORD_SUGGESTIONS,
+                    ),
+                    PreferenceSpec(
+                        R.string.auto_correct,
+                        R.string.auto_correct_summary,
+                        AppConfig.AUTO_CORRECT,
+                    ),
+                    PreferenceSpec(
+                        R.string.emoji_suggestions,
+                        R.string.emoji_suggestions_summary,
+                        AppConfig.EMOJI_SUGGESTIONS,
+                    ),
+                    PreferenceSpec(
+                        R.string.spell_check,
+                        R.string.spell_check_summary,
+                        AppConfig.SPELL_CHECK,
+                    ),
                 ),
             )
         }
@@ -390,6 +420,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnLayoutSettings, R.drawable.ic_keyboard)
         setSettingsRowIcon(R.id.btnHotkeyOrder, R.drawable.ic_hotkeys)
         setSettingsRowIcon(R.id.btnTypingSettings, R.drawable.ic_typing)
+        setSettingsRowIcon(R.id.btnLanguageSettings, R.drawable.ic_language)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)

@@ -13,6 +13,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.speech.RecognitionListener
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.SuggestionSpan
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.KeyCharacterMap
@@ -47,7 +50,9 @@ import com.novaboard.ime.editing.shouldResetTrackedTyping
 import com.novaboard.ime.editor.enterEditorAction
 import com.novaboard.ime.editor.isConversationEditorInputType
 import com.novaboard.ime.editor.isPasswordEditorInputType
+import com.novaboard.ime.editor.isSentenceStart
 import com.novaboard.ime.editor.isTypeNullEditorInputType
+import com.novaboard.ime.editor.shouldConvertDoubleSpace
 import com.novaboard.ime.emoji.EmojiPanel
 import com.novaboard.ime.gesture.GestureMatcher
 import com.novaboard.ime.gif.GifItem
@@ -66,7 +71,10 @@ import com.novaboard.ime.panel.PanelSearchController
 import com.novaboard.ime.panel.PromptComposerPanel
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.settings.MainActivity
+import com.novaboard.ime.emoji.EmojiSupport
+import com.novaboard.ime.suggestion.BigramParser
 import com.novaboard.ime.suggestion.DictionaryParser
+import com.novaboard.ime.suggestion.EmojiSuggestions
 import com.novaboard.ime.suggestion.LanguagePack
 import com.novaboard.ime.suggestion.SuggestionController
 import com.novaboard.ime.theme.ThemeManager
@@ -170,6 +178,28 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             // Password fields count as incognito for learning: never learn a password.
             incognito = { KeyboardPreferences.isIncognitoMode(this) || passwordEditorActive() },
             loadLanguagePacks = { loadEnabledLanguagePacks() },
+            loadLanguageBigrams = { loadEnabledLanguageBigrams() },
+            nextWordEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.NEXT_WORD_SUGGESTIONS)
+            },
+            // Terminals ignore committed text and run commands verbatim: never correct there.
+            autoCorrectEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.AUTO_CORRECT) &&
+                    !typeNullEditorActive()
+            },
+            emojiSuggestionsEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.EMOJI_SUGGESTIONS)
+            },
+            emojiForWord = { word ->
+                EmojiSuggestions.forWord(word)?.takeIf { EmojiSupport.isSupported(it) }
+            },
+            // Terminals get no underline: the span round-trip assumes a rich editor.
+            spellCheckEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.SPELL_CHECK) &&
+                    !typeNullEditorActive() &&
+                    !passwordEditorActive()
+            },
+            markMisspelled = { word, separator -> applyMisspellingSpan(word, separator) },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
             render = { list ->
@@ -316,6 +346,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             .autoVisible(isTerminalEditor = typeNullEditorActive(), userToggled = hotkeysUserToggled)
             ?.let { show -> hotkeysScroller.visibility = if (show) View.VISIBLE else View.GONE }
         keyboardView.setShiftState(false)
+        updateAutoCapitalisation()
         scheduleSuggestionsRefresh()
     }
 
@@ -383,6 +414,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 newSelectionEnd = newSelEnd,
                 trackedWord = typing.currentWord.toString(),
                 textBeforeCursor = textBeforeCursor,
+                previousWord = typing.previousWord,
             )
         ) {
             resetTypingState()
@@ -392,6 +424,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun resetTypingState() {
         typing.reset()
+        suggestionController.invalidateCorrection()
     }
 
     private fun resetInputSession() {
@@ -1180,6 +1213,25 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun passwordEditorActive(): Boolean =
         currentInputEditorInfo?.let { isPasswordEditorInputType(it.inputType) } == true
 
+    /** Up to [n] characters immediately before the cursor (empty when unavailable). */
+    private fun textBeforeCursor(n: Int): String =
+        currentInputConnection?.getTextBeforeCursor(n, 0)?.toString().orEmpty()
+
+    /**
+     * Engages one-shot shift when the cursor is at a sentence start and auto-capitalise is
+     * enabled. Never disengages shift (the view drops one-shot shift itself after a letter,
+     * and a manual caps lock is the user's business), and never applies to password or
+     * terminal editors.
+     */
+    private fun updateAutoCapitalisation() {
+        if (!::keyboardView.isInitialized) return
+        if (!KeyboardPreferences.getBoolean(this, AppConfig.AUTO_CAPITALISE)) return
+        if (passwordEditorActive() || typeNullEditorActive()) return
+        if (isSentenceStart(textBeforeCursor(48))) {
+            keyboardView.setShiftState(true)
+        }
+    }
+
     /** Loads the dictionary asset of every language the user enabled on the Languages page. */
     private fun loadEnabledLanguagePacks(): List<Map<String, Int>> =
         LanguagePack.entries
@@ -1194,6 +1246,63 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     emptyMap()
                 }
             }
+
+    /**
+     * The merged bigram table of the enabled languages: previous word -> next words. When
+     * several enabled packs list the same previous word, their candidates are concatenated
+     * in pack order and de-duplicated (capped at five), so both languages keep a voice.
+     */
+    private fun loadEnabledLanguageBigrams(): Map<String, List<String>> {
+        val merged = mutableMapOf<String, MutableList<String>>()
+        LanguagePack.entries
+            .filter { KeyboardPreferences.getBoolean(this, it.preferenceKey) }
+            .forEach { pack ->
+                val table =
+                    try {
+                        assets.open(pack.bigramAssetPath).bufferedReader().use {
+                            BigramParser.parse(it.readText())
+                        }
+                    } catch (e: Exception) {
+                        AppLog.i("NovaBoardService", "bigrams ${pack.code} failed to load: $e")
+                        emptyMap()
+                    }
+                for ((prev, nexts) in table) {
+                    val list = merged.getOrPut(prev) { mutableListOf() }
+                    for (next in nexts) {
+                        if (next !in list && list.size < 5) list.add(next)
+                    }
+                }
+            }
+        return merged
+    }
+
+    /**
+     * Underlines the just-committed word as misspelled: the word plus its trailing
+     * separator are deleted and re-committed in one batch, the word carrying a
+     * FLAG_MISSPELLED [SuggestionSpan]. Only relative InputConnection operations are
+     * used — absolute cursor positions can be stale at this point in the key dispatch.
+     * Whether anything is actually drawn is the editor's business: native text fields
+     * render the red underline and offer tap corrections, other editors may ignore
+     * the span entirely.
+     */
+    private fun applyMisspellingSpan(word: String, separator: String) {
+        val ic = currentInputConnection ?: return
+        val spanned = SpannableString(word + separator)
+        spanned.setSpan(
+            SuggestionSpan(this, arrayOf<String>(), SuggestionSpan.FLAG_MISSPELLED),
+            0,
+            word.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        try {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(word.length + separator.length, 0)
+            ic.commitText(spanned, 1)
+            ic.endBatchEdit()
+        } catch (e: Exception) {
+            AppLog.i("NovaBoardService", "misspelling span failed: $e")
+        }
+    }
 
     /**
      * [sendDownUpKeyEvents] variant carrying a modifier metaState for Ctrl/Alt chords. Uses the
@@ -1426,34 +1535,43 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             KeyType.CHAR -> {
                 val isBoundary = outputChar.singleOrNull() in AppConfig.WORD_BOUNDARY_CHARS
                 if (isBoundary) {
-                    commitPendingWord()
-                }
-                ic.commitText(outputChar, 1)
-                // A boundary char is a separator, not the start of the next word: commit it but
-                // leave it out of the tracked word, mirroring how PERIOD/COMMA never append.
-                if (!isBoundary) {
+                    // A boundary char is a separator, not the start of the next word: it
+                    // finishes the tracked word exactly like the PERIOD key path does.
+                    suggestionController.finishWord {
+                        ic.commitText(outputChar, 1)
+                        outputChar
+                    }
+                } else {
+                    ic.commitText(outputChar, 1)
                     typing.append(outputChar)
                 }
             }
             KeyType.SPACE -> {
-                ic.commitText(" ", 1)
-                commitPendingWord()
+                suggestionController.finishWord {
+                    if (
+                        KeyboardPreferences.getBoolean(this, AppConfig.DOUBLE_SPACE_PERIOD) &&
+                            shouldConvertDoubleSpace(textBeforeCursor(2))
+                    ) {
+                        ic.deleteSurroundingText(1, 0)
+                        ic.commitText(". ", 1)
+                        ". "
+                    } else {
+                        ic.commitText(" ", 1)
+                        " "
+                    }
+                }
+                updateAutoCapitalisation()
             }
             KeyType.COMMA,
             KeyType.PERIOD -> {
-                ic.commitText(outputChar, 1)
-                commitPendingWord()
+                suggestionController.finishWord {
+                    ic.commitText(outputChar, 1)
+                    outputChar
+                }
             }
             else -> Unit
         }
         scheduleSuggestionsRefresh()
-    }
-
-    /**
-     * Learns and promotes the in-flight word (if any) — shared by the space and punctuation paths.
-     */
-    private fun commitPendingWord() {
-        suggestionController.commitPendingWord()
     }
 
     private fun refreshSuggestionsIfReady() {
@@ -1472,6 +1590,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (panels.clipboard?.handleBackspace() == true) return
         if (hotkeyController.isRecording()) {
             hotkeyController.recordStep { onBackspace() }
+            return
+        }
+        // A backspace immediately after an auto-correction restores the original word.
+        if (suggestionController.undoLastCorrection()) {
+            scheduleSuggestionsRefresh()
             return
         }
         val controller = deletionController() ?: return
@@ -1497,6 +1620,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             hotkeyController.recordStep { onEnter() }
             return
         }
+        suggestionController.invalidateCorrection()
         val ic = currentInputConnection ?: return
         if (typeNullEditorActive()) {
             // Terminals (Termux, etc.) honor IME-flagged ENTER key events, not committed text:
@@ -1509,6 +1633,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             ic.performEditorAction(action)
         } else {
             ic.commitText("\n", 1)
+            updateAutoCapitalisation()
         }
     }
 

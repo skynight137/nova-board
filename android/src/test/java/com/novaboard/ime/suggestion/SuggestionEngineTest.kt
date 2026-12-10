@@ -24,9 +24,52 @@ class SuggestionEngineTest {
 
     @Test
     fun emptyWordUsesPreviousWordBigramsBeforeFrequencyFillers() {
-        val suggestions = SuggestionEngine().suggest("", "I")
+        val engine =
+            SuggestionEngine().apply {
+                setBaseDictionaries(listOf(testPack()))
+                setBaseBigrams(mapOf("i" to listOf("am", "think", "know")))
+            }
 
-        assertEquals(listOf("am", "think", "know"), suggestions)
+        assertEquals(listOf("am", "think", "know"), engine.suggest("", "I"))
+    }
+
+    @Test
+    fun noLoadedBigramsMeansPredictionsFallBackToFrequentWords() {
+        val suggestions = engineWithPack().suggest("", "I")
+
+        assertEquals(listOf("the", "am", "think"), suggestions)
+    }
+
+    @Test
+    fun learningIgnoresPureSymbolStrings() {
+        val engine = engineWithPack()
+        engine.learn("❤️")
+        engine.learn("!!!")
+
+        assertFalse(engine.personalWords().keys.any { it.none { c -> c.isLetter() } })
+    }
+
+    @Test
+    fun correctionFindsTranspositionsAndSingleEdits() {
+        val engine = engineWithPack()
+
+        assertEquals("the", engine.findCorrection("teh"))
+        assertEquals("think", engine.findCorrection("thikn"))
+        assertEquals("coffee", engine.findCorrection("cofee"))
+        assertEquals("banana", engine.findCorrection("bananna"))
+    }
+
+    @Test
+    fun correctionRejectsKnownShortAndAlienWords() {
+        val engine = engineWithPack()
+
+        assertEquals(null, engine.findCorrection("the"))
+        assertEquals(null, engine.findCorrection("hospital"))
+        assertEquals(null, engine.findCorrection("am"))
+        assertEquals(null, engine.findCorrection("th3"))
+        assertEquals(null, engine.findCorrection("zzqq"))
+        // Without any enabled pack there is nothing to correct into.
+        assertEquals(null, SuggestionEngine().findCorrection("teh"))
     }
 
     @Test
@@ -63,7 +106,9 @@ class SuggestionEngineTest {
         engine.clearLearnedData()
 
         assertFalse(engine.suggest("nova", null).contains("novaboard"))
-        assertEquals(listOf("am", "think", "know"), engine.suggest("", "I"))
+        // No bigram table is loaded in this test, so predictions are the
+        // pack's most frequent words.
+        assertEquals(listOf("the", "am", "think"), engine.suggest("", "I"))
     }
 
     @Test

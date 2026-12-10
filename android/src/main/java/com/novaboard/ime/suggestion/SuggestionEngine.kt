@@ -64,19 +64,97 @@ class SuggestionEngine {
     /** Frequency added to the personal tally on each commit (recency/repeat reinforcement). */
     private val PERSONAL_LEARN_STEP = 5
 
-    // previous word -> likely next words, ordered by likelihood. Small seed set.
-    private val bigrams: Map<String, List<String>> =
-        mapOf(
-            "i" to listOf("am", "think", "know", "will", "have"),
-            "and" to listOf("the", "then", "which", "so", "but"),
-            "the" to listOf("best", "same", "first", "world", "way"),
-            "how" to listOf("are", "do", "to", "is", "much"),
-            "thank" to listOf("you", "you!", "you so"),
-            "let" to listOf("me", "us", "know"),
-        )
+    /** Minimum dictionary frequency for an auto-correct candidate (packs scale 1..100). */
+    private val MIN_CORRECTION_FREQUENCY = 15
+
+    /** Letters considered when generating single-edit correction variants. */
+    private val CORRECTION_ALPHABET = "abcdefghijklmnopqrstuvwxyz'"
+
+    /**
+     * Previous word -> likely next words, ordered by likelihood. Merged from the enabled
+     * language packs' bigram tables; empty when no language is enabled.
+     */
+    private var baseBigrams: Map<String, List<String>> = emptyMap()
+
+    /** Replaces the bigram table with the merged result of the enabled language packs. */
+    fun setBaseBigrams(merged: Map<String, List<String>>) {
+        baseBigrams = merged
+    }
+
+
+
+    /** Whether [word] is already vocabulary: in an enabled pack or personally learned. */
+    fun isKnownWord(word: String): Boolean {
+        val w = word.lowercase()
+        return w in wordFrequency || w in personalFrequency
+    }
+
+    /**
+     * The most likely intended word for a just-finished [word], or null when the word is
+     * already known or no confident correction exists. Adjacent-letter transpositions
+     * ("teh" -> "the") and single-edit typos resolve to the strongest dictionary
+     * candidate; words of seven or more letters also accept edit distance 2. Candidates
+     * must be reasonably common (or personally learned) so rare words never replace
+     * what the user typed.
+     */
+    fun findCorrection(word: String): String? {
+        val w = word.lowercase()
+        if (w.length < 3 || !w.all { it.isLetter() || it == '\'' }) return null
+        if (w in wordFrequency || w in personalFrequency) return null
+        val candidates = mutableSetOf<String>()
+        // Adjacent transpositions.
+        for (i in 0 until w.length - 1) {
+            val swapped = w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2)
+            if (swapped in wordFrequency || swapped in personalFrequency) candidates += swapped
+        }
+        // Single-edit variants (deletion, substitution, insertion).
+        if (candidates.isEmpty()) {
+            candidates +=
+                editVariants(w).filter { it in wordFrequency || it in personalFrequency }
+        }
+        val best =
+            candidates
+                .filter {
+                    it in personalFrequency ||
+                        (wordFrequency[it] ?: 0) >= MIN_CORRECTION_FREQUENCY
+                }
+                .maxByOrNull { rankScore(it) }
+        if (best != null) return best
+        if (w.length >= 7) {
+            return (wordFrequency.keys + personalFrequency.keys)
+                .filter {
+                    kotlin.math.abs(it.length - w.length) <= 2 && editDistance(it, w) == 2
+                }
+                .filter {
+                    it in personalFrequency ||
+                        (wordFrequency[it] ?: 0) >= MIN_CORRECTION_FREQUENCY
+                }
+                .maxByOrNull { rankScore(it) }
+        }
+        return null
+    }
+
+    /** All strings one deletion, substitution or insertion away from [w]. */
+    private fun editVariants(w: String): Set<String> {
+        val out = mutableSetOf<String>()
+        for (i in w.indices) {
+            out += w.substring(0, i) + w.substring(i + 1)
+            for (c in CORRECTION_ALPHABET) {
+                out += w.substring(0, i) + c + w.substring(i + 1)
+            }
+        }
+        for (i in 0..w.length) {
+            for (c in CORRECTION_ALPHABET) {
+                out += w.substring(0, i) + c + w.substring(i)
+            }
+        }
+        return out
+    }
 
     /** Call whenever the user commits a word, to bias future suggestions toward their habits. */
     fun learn(word: String) {
+        // Pure symbol strings (a picked emoji, punctuation) are not vocabulary.
+        if (word.none { it.isLetter() }) return
         val w = word.lowercase()
         if (w.length < 2) return
         wordFrequency[w] = (wordFrequency[w] ?: 0) + 3
@@ -175,7 +253,7 @@ class SuggestionEngine {
 
     private fun predictions(previousWord: String?): List<String> {
         val prev = previousWord?.lowercase()
-        val next = prev?.let { bigrams[it] } ?: emptyList()
+        val next = prev?.let { baseBigrams[it] } ?: emptyList()
         val personal =
             personalFrequency.keys.sortedWith(
                 compareByDescending<String> { personalFrequency[it] }

@@ -74,4 +74,21 @@ class EditingContractsTest {
         assertTrue(shouldResetTrackedTyping(2, 2, 3, 3, "hello", "say world"))
         assertFalse(shouldResetTrackedTyping(2, 2, 2, 2, "hello", "say world"))
     }
+
+    @Test
+    fun ownWordBoundaryCommitDoesNotWipeThePromotedPreviousWord() {
+        // Space, punctuation, double-space period and Enter commits all move the
+        // selection with an empty tracked word; the promoted previous word must
+        // survive while the cursor still sits right after it.
+        assertFalse(shouldResetTrackedTyping(5, 5, 6, 6, "", "hello ", "hello"))
+        assertFalse(shouldResetTrackedTyping(5, 5, 6, 6, "", "hello, ", "hello"))
+        assertFalse(shouldResetTrackedTyping(5, 5, 7, 7, "", "hello. ", "hello"))
+        assertFalse(shouldResetTrackedTyping(5, 5, 6, 6, "", "hello\n", "hello"))
+        // Backspace removing the separator again also keeps the context.
+        assertFalse(shouldResetTrackedTyping(6, 6, 5, 5, "", "hello", "hello"))
+        // Cursor moved somewhere unrelated: the tracked context is stale.
+        assertTrue(shouldResetTrackedTyping(5, 5, 6, 6, "", "say world ", "hello"))
+        // No promotion in flight: legacy behavior.
+        assertTrue(shouldResetTrackedTyping(5, 5, 6, 6, "", "hello ", null))
+    }
 }

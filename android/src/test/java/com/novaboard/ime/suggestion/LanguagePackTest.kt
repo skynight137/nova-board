@@ -7,6 +7,23 @@ import org.junit.Test
 class LanguagePackTest {
 
     @Test
+    fun parsesBigramLines() {
+        val parsed = BigramParser.parse("yang\tsama,sangat,paling\nterima\tkasih\n")
+
+        assertEquals(
+            mapOf("yang" to listOf("sama", "sangat", "paling"), "terima" to listOf("kasih")),
+            parsed,
+        )
+    }
+
+    @Test
+    fun bigramParserSkipsCommentsBlanksAndMalformedLines() {
+        val parsed = BigramParser.parse("# comment\n\nno-tab-here\nword\t\nok\tfine,good\n")
+
+        assertEquals(mapOf("ok" to listOf("fine", "good")), parsed)
+    }
+
+    @Test
     fun parsesWordFrequencyLines() {
         val parsed = DictionaryParser.parse("yang 97\ndan 96\nthe 100\n")
 

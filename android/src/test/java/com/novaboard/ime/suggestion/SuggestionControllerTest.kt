@@ -13,6 +13,12 @@ class SuggestionControllerTest {
         val typing = TypingController()
         var editorAvailable = true
         var incognito = false
+        var packs: List<Map<String, Int>> = emptyList()
+        var autoCorrect = true
+        var emojiOn = true
+        var emoji: String? = null
+        var spellOn = true
+        val misspelled = mutableListOf<Pair<String, String>>()
         val effects = mutableListOf<String>()
         var rendered: List<String>? = null
 
@@ -23,6 +29,12 @@ class SuggestionControllerTest {
                 deleteSurroundingText = { count -> effects += "delete:$count" },
                 commitText = { text -> effects += "commit:$text" },
                 incognito = { incognito },
+                loadLanguagePacks = { packs },
+                autoCorrectEnabled = { autoCorrect },
+                emojiSuggestionsEnabled = { emojiOn },
+                emojiForWord = { emoji },
+                spellCheckEnabled = { spellOn },
+                markMisspelled = { w, s -> misspelled += w to s },
                 render = { list ->
                     effects += "render"
                     rendered = list
@@ -109,6 +121,136 @@ class SuggestionControllerTest {
         h.controller.commitPendingWord()
 
         assertFalse(h.controller.dictionarySnapshot().containsKey("zanzibar"))
+    }
+
+    @Test
+    fun finishWordCorrectsATypoInsteadOfLearningIt() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100, "and" to 90))
+        h.type("teh")
+
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertEquals(listOf("commit: ", "delete:4", "commit:the "), h.effects)
+        assertEquals("the", h.typing.previousWord)
+        assertFalse(h.controller.dictionarySnapshot().containsKey("teh"))
+        assertTrue(h.controller.dictionarySnapshot().containsKey("the"))
+    }
+
+    @Test
+    fun finishWordWithAutoCorrectOffLearnsTheTypedWord() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100))
+        h.autoCorrect = false
+        h.type("teh")
+
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertEquals(listOf("commit: "), h.effects)
+        assertEquals("teh", h.typing.previousWord)
+    }
+
+    @Test
+    fun backspaceUndoRestoresTheOriginalWordAfterACorrection() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100))
+        h.type("teh")
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertTrue(h.controller.undoLastCorrection())
+
+        assertEquals(
+            listOf("commit: ", "delete:4", "commit:the ", "delete:4", "commit:teh "),
+            h.effects,
+        )
+        assertEquals("teh", h.typing.previousWord)
+        // A second backspace is a normal backspace again.
+        assertFalse(h.controller.undoLastCorrection())
+    }
+
+    @Test
+    fun undoIsUnavailableOnceNewCharactersAreTyped() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100))
+        h.type("teh")
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+        h.type("x")
+
+        assertFalse(h.controller.undoLastCorrection())
+    }
+
+    @Test
+    fun refreshPrependsTheEmojiSuggestionForTheCurrentWord() {
+        val h = Harness()
+        h.emoji = "❤️"
+        h.type("love")
+
+        h.controller.refresh()
+
+        assertEquals("❤️", h.rendered!!.first())
+        assertTrue(h.rendered!!.contains("love"))
+    }
+
+    @Test
+    fun refreshOmitsTheEmojiSuggestionWhenDisabled() {
+        val h = Harness()
+        h.emoji = "❤️"
+        h.emojiOn = false
+        h.type("love")
+
+        h.controller.refresh()
+
+        assertFalse(h.rendered!!.contains("❤️"))
+    }
+
+    @Test
+    fun finishWordMarksAnUnknownWordAsMisspelled() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100))
+        h.autoCorrect = false
+        h.type("blorp")
+
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertEquals(listOf("blorp" to " "), h.misspelled)
+    }
+
+    @Test
+    fun finishWordDoesNotMarkKnownWordsOrWhenSpellCheckIsOff() {
+        val known = Harness()
+        known.packs = listOf(mapOf("the" to 100))
+        known.autoCorrect = false
+        known.type("the")
+        known.controller.finishWord {
+            known.effects += "commit: "
+            " "
+        }
+        assertTrue(known.misspelled.isEmpty())
+
+        val off = Harness()
+        off.spellOn = false
+        off.autoCorrect = false
+        off.type("blorp")
+        off.controller.finishWord {
+            off.effects += "commit: "
+            " "
+        }
+        assertTrue(off.misspelled.isEmpty())
     }
 
     @Test
