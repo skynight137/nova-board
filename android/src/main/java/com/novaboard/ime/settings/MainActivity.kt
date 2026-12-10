@@ -33,6 +33,9 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.BuildConfig
 import com.novaboard.ime.R
@@ -237,7 +240,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (
             intent.getBooleanExtra(EXTRA_REQUEST_MICROPHONE, false) &&
-                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
                 checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
                     PackageManager.PERMISSION_GRANTED
         ) {
@@ -260,7 +262,7 @@ class MainActivity : AppCompatActivity() {
                 startActivity(
                     Intent(
                         Intent.ACTION_VIEW,
-                        Uri.parse(BuildConfig.RELEASE_PAGE_URL),
+                        BuildConfig.RELEASE_PAGE_URL.toUri(),
                     )
                 )
             } catch (_: ActivityNotFoundException) {
@@ -457,7 +459,7 @@ class MainActivity : AppCompatActivity() {
                         summary = getString(R.string.clipboard_max_items_summary),
                         valueLabel = { idx ->
                             val n = CLIPBOARD_SIZE_CHOICES[idx]
-                            getString(R.string.clipboard_max_items_value, n)
+                            resources.getQuantityString(R.plurals.clipboard_max_items_value, n, n)
                         },
                         currentIndex = { KeyboardPreferences.getClipboardMaxItems(this) },
                         maxIndex = CLIPBOARD_SIZE_CHOICES.lastIndex,
@@ -615,17 +617,14 @@ class MainActivity : AppCompatActivity() {
         val homeList = findViewById<LinearLayout>(R.id.settingsHomeList)
         for (i in 0 until homeList.childCount) {
             val child = homeList.getChildAt(i)
-            child.visibility =
+            child.isVisible =
                 when {
-                    child.id == R.id.settingsAppBar || child.id == R.id.editSettingsSearch ->
-                        View.VISIBLE
-                    child.id == R.id.settingsSearchResults ->
-                        if (filtering) View.VISIBLE else View.GONE
-                    filtering -> View.GONE
+                    child.id == R.id.settingsAppBar || child.id == R.id.editSettingsSearch -> true
+                    child.id == R.id.settingsSearchResults -> filtering
+                    filtering -> false
                     else -> {
                         val section = homeSections.firstOrNull { child.id in it.rowIds }
-                        if (section != null && section.key in collapsedSections) View.GONE
-                        else View.VISIBLE
+                        !(section != null && section.key in collapsedSections)
                     }
                 }
         }
@@ -638,8 +637,10 @@ class MainActivity : AppCompatActivity() {
                 else R.drawable.ic_chevron_up,
                 0,
             )
-            header.compoundDrawableTintList =
-                ColorStateList.valueOf(getColor(R.color.kb_toolbar_icon))
+            androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(
+                header,
+                ColorStateList.valueOf(getColor(R.color.kb_toolbar_icon)),
+            )
         }
     }
 
@@ -719,7 +720,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(buttonId).apply {
             setCompoundDrawablesWithIntrinsicBounds(drawableRes, 0, 0, 0)
             compoundDrawablePadding = dp(20)
-            compoundDrawableTintList = ColorStateList.valueOf(getColor(R.color.kb_toolbar_icon))
+            androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(
+                this,
+                ColorStateList.valueOf(getColor(R.color.kb_toolbar_icon)),
+            )
         }
     }
 
@@ -876,9 +880,37 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showImportBackupDialog(data: BackupData) {
+        val summary = BackupCodec.summarize(data)
+        val preview = StringBuilder()
+        if (summary.createdAtMillis > 0) {
+            val created =
+                java.text.DateFormat.getDateTimeInstance(
+                        java.text.DateFormat.MEDIUM,
+                        java.text.DateFormat.SHORT,
+                    )
+                    .format(java.util.Date(summary.createdAtMillis))
+            preview.append(
+                getString(R.string.backup_preview_created, created, summary.version)
+            )
+            preview.append("\n\n")
+        }
+        preview.append(
+            listOf(
+                    R.plurals.backup_preview_settings to summary.settingsCount,
+                    R.plurals.backup_preview_words to summary.personalWordsCount,
+                    R.plurals.backup_preview_pairs to summary.bigramPairsCount,
+                    R.plurals.backup_preview_snippets to summary.snippetsCount,
+                    R.plurals.backup_preview_blocked to summary.blockedWordsCount,
+                )
+                .joinToString("\n") { (plurals, count) ->
+                    resources.getQuantityString(plurals, count, count)
+                }
+        )
+        preview.append("\n\n")
+        preview.append(getString(R.string.backup_import_confirm_message))
         AlertDialog.Builder(this)
             .setTitle(R.string.backup_import_confirm_title)
-            .setMessage(R.string.backup_import_confirm_message)
+            .setMessage(preview.toString())
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 runCatching { BackupManager.applyBackup(this, data) }
                     .onSuccess { applied ->
@@ -886,8 +918,16 @@ class MainActivity : AppCompatActivity() {
                                 this,
                                 getString(
                                     R.string.backup_imported,
-                                    applied.settings.size,
-                                    applied.personalWords.size,
+                                    resources.getQuantityString(
+                                        R.plurals.backup_imported_settings,
+                                        applied.settings.size,
+                                        applied.settings.size,
+                                    ),
+                                    resources.getQuantityString(
+                                        R.plurals.backup_imported_words,
+                                        applied.personalWords.size,
+                                        applied.personalWords.size,
+                                    ),
                                 ),
                                 Toast.LENGTH_LONG,
                             )
@@ -1027,7 +1067,7 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 Toast.makeText(
                                         this@MainActivity,
-                                        getString(R.string.saved_image_clips_deleted, removed),
+                                        resources.getQuantityString(R.plurals.saved_image_clips_deleted, removed, removed),
                                         Toast.LENGTH_SHORT,
                                     )
                                     .show()
@@ -1043,9 +1083,9 @@ class MainActivity : AppCompatActivity() {
                     text = getString(R.string.clear_typing_data)
                     setOnClickListener {
                         getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
-                            .edit()
-                            .putBoolean(AppConfig.CLEAR_TYPING_DATA, true)
-                            .apply()
+                            .edit {
+                                putBoolean(AppConfig.CLEAR_TYPING_DATA, true)
+                            }
                         Toast.makeText(
                                 this@MainActivity,
                                 R.string.typing_data_cleared,
@@ -1354,7 +1394,9 @@ class MainActivity : AppCompatActivity() {
      * macro buttons, number/arrow rows, and height exactly as the live keyboard would appear. It is
      * deliberately non-interactive apart from the height slider, which resizes the preview live.
      */
+    @android.annotation.SuppressLint("InflateParams")
     private fun showLayoutPreview() {
+        // No parent exists yet; the preview is attached to the settings page below.
         val preview = LayoutInflater.from(this).inflate(R.layout.keyboard_container, null)
         val keyboard = preview.findViewById<KeyboardView>(R.id.keyboardView)
         keyboard.gestureTypingAllowed = false
@@ -1372,7 +1414,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 View.GONE
             }
-        preview.findViewById<View>(R.id.toolsBar).visibility = View.VISIBLE
+        preview.findViewById<View>(R.id.toolsBar).isVisible = true
 
         // Render the configured hotkey row with a display-only controller so the preview shows the
         // exact buttons (order, hidden keys, LOCK, saved macros) the live keyboard will show.
@@ -1389,7 +1431,7 @@ class MainActivity : AppCompatActivity() {
                 includeLock = KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_LOCK_ENABLED),
                 macros = HotkeyMacroStore.getMacros(this),
             )
-        preview.findViewById<View>(R.id.hotkeysScroller).visibility = View.VISIBLE
+        preview.findViewById<View>(R.id.hotkeysScroller).isVisible = true
 
         val content =
             LinearLayout(this).apply {

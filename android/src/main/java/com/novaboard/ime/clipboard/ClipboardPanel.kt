@@ -10,6 +10,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.isEmpty
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -285,7 +287,7 @@ class ClipboardPanel(
             ViewGroup.LayoutParams.MATCH_PARENT,
             rootHeight,
         )
-        target.visibility = View.VISIBLE
+        target.isVisible = true
         panel = root
         this.target = target
         // Lock the panel height to the IME window (keyboard) height so it never
@@ -374,8 +376,8 @@ class ClipboardPanel(
     private fun updatePanelState() {
         if (!::searchField.isInitialized) return
         val searching = state == PanelState.SEARCH
-        searchField.visibility = View.VISIBLE
-        searchKeyboardHost.visibility = if (searching) View.VISIBLE else View.GONE
+        searchField.isVisible = true
+        searchKeyboardHost.isVisible = searching
         val bottomMargin =
             if (searching) {
                 keyboardHeight +
@@ -408,9 +410,8 @@ class ClipboardPanel(
     // which hides the keyboard and shows the filtered results full-panel.
     private fun updateListVisibility() {
         val listVisible = state != PanelState.SEARCH
-        recycler.visibility = if (listVisible) View.VISIBLE else View.GONE
-        emptyLabel.visibility =
-            if (listVisible && adapter.itemCount == 0) View.VISIBLE else View.GONE
+        recycler.isVisible = listVisible
+        emptyLabel.isVisible = listVisible && adapter.itemCount == 0
     }
 
     private fun focusSearchFieldWithoutChangingState() {
@@ -443,7 +444,7 @@ class ClipboardPanel(
             } else {
                 context.getString(R.string.clipboard_no_matches)
             }
-        emptyLabel.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+        emptyLabel.isVisible = list.isEmpty()
     }
 
     /**
@@ -456,13 +457,13 @@ class ClipboardPanel(
         dismissItemDetail()
         // Hide the search keyboard so the detail action bar (anchored at the same bottom edge)
         // isn't covered by it.
-        if (::searchKeyboardHost.isInitialized) searchKeyboardHost.visibility = View.GONE
+        if (::searchKeyboardHost.isInitialized) searchKeyboardHost.isVisible = false
         val scrim =
             FrameLayout(context).apply {
                 setBackgroundColor(0x80000000.toInt())
                 setOnClickListener { dismissItemDetail() }
             }
-        val menu = LayoutInflater.from(context).inflate(R.layout.clipboard_item_menu, null, false)
+        val menu = LayoutInflater.from(context).inflate(R.layout.clipboard_item_menu, root, false)
         val preview = menu.findViewById<TextView>(R.id.menuPreview)
         val actionPaste = menu.findViewById<TextView>(R.id.actionPaste)
         val actionPin = menu.findViewById<TextView>(R.id.actionPin)
@@ -479,7 +480,7 @@ class ClipboardPanel(
         actionPin.setText(
             if (item.pinned) R.string.clipboard_action_unpin else R.string.clipboard_action_pin
         )
-        actionSearch.visibility = if (item.type == ClipType.TEXT) View.VISIBLE else View.GONE
+        actionSearch.isVisible = item.type == ClipType.TEXT
         menu.setOnClickListener { /* consume taps so the scrim does not dismiss */ }
         actionPaste.setOnClickListener {
             dismissItemDetail()
@@ -545,8 +546,8 @@ class ClipboardPanel(
             (view.parent as? ViewGroup)?.removeView(view)
         }
         panel = null
-        if (target?.childCount == 0) {
-            target?.visibility = View.GONE
+        if (target?.isEmpty() == true) {
+            target?.isVisible = false
         }
         target = null
     }

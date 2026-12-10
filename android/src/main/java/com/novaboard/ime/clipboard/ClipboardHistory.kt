@@ -6,6 +6,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.settings.KeyboardPreferences
 import java.io.File
@@ -93,7 +95,7 @@ class ClipboardHistoryManager(private val context: Context) {
             val raw = preferences.getString(KEY_ITEMS, null)
             if (raw == null) return 0
             val cleanup = ClipboardPersistence.removeImageEntries(raw) ?: return 0
-            preferences.edit().putString(KEY_ITEMS, cleanup.remainingJson).apply()
+            preferences.edit { putString(KEY_ITEMS, cleanup.remainingJson) }
             if (cleanup.removedCount > 0) {
                 File(context.filesDir, IMAGE_DIR).listFiles()?.forEach { it.delete() }
             }
@@ -156,12 +158,12 @@ class ClipboardHistoryManager(private val context: Context) {
             if (result == null) {
                 // Consecutive duplicate: content is already at the head of the history.
                 if (candidate.type == ClipType.IMAGE) {
-                    candidate.imageUri?.let { deleteImageFile(context, Uri.parse(it)) }
+                    candidate.imageUri?.let { deleteImageFile(context, it.toUri()) }
                 }
                 return candidate
             }
-            preferences.edit().putString(KEY_ITEMS, result.json).apply()
-            result.evictedImageUris.forEach { deleteImageFile(context, Uri.parse(it)) }
+            preferences.edit { putString(KEY_ITEMS, result.json) }
+            result.evictedImageUris.forEach { deleteImageFile(context, it.toUri()) }
             return result.storedItem
         }
 
@@ -181,7 +183,7 @@ class ClipboardHistoryManager(private val context: Context) {
                             hashing
                         }
                     CopiedImage(
-                        Uri.parse("content://$OWN_AUTHORITY/${file.name}"),
+                        "content://$OWN_AUTHORITY/${file.name}".toUri(),
                         ImageContentHash.hexDigest(digest),
                     )
                 }
@@ -459,9 +461,9 @@ class ClipboardHistoryManager(private val context: Context) {
     private fun save() {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_ITEMS, ClipboardPersistence.encode(items))
-            .apply()
+            .edit {
+                putString(KEY_ITEMS, ClipboardPersistence.encode(items))
+            }
     }
 
     private fun load() {
@@ -482,7 +484,7 @@ class ClipboardHistoryManager(private val context: Context) {
 
     private fun migrateImage(item: ClipboardItem): ClipboardItem? {
         val rawUri = item.imageUri ?: return null
-        val uri = Uri.parse(rawUri)
+        val uri = rawUri.toUri()
         return if (uri.authority == OWN_AUTHORITY) {
             item.takeIf {
                 File(File(context.filesDir, IMAGE_DIR), uri.lastPathSegment.orEmpty()).isFile

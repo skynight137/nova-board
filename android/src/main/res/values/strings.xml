@@ -14,13 +14,8 @@
     <string name="clipboard_empty">No clipboard items yet</string>
     <string name="clipboard_no_matches">No clipboard items match your search</string>
     <string name="clipboard_search_hint">Search clipboard</string>
-    <string name="clipboard_back_to_keyboard">Back to keyboard</string>
-    <string name="clipboard_title">Clipboard</string>
-    <string name="clipboard_search">Search clipboard</string>
-    <string name="clipboard_search_results">Search results</string>
     <string name="clipboard_image_content_description">Clipboard image</string>
     <string name="clipboard_item_actions">Clipboard item actions</string>
-    <string name="clipboard_preview_title">Preview</string>
     <string name="clipboard_action_paste">Paste</string>
     <string name="clipboard_action_pin">Pin</string>
     <string name="clipboard_action_unpin">Unpin</string>
@@ -29,7 +24,10 @@
     <string name="clipboard_search_web_unavailable">Search web is only available for text clips</string>
     <string name="clipboard_max_items">Max saved clips</string>
     <string name="clipboard_max_items_summary">Unpinned clips beyond this count are dropped, oldest first</string>
-    <string name="clipboard_max_items_value">%1$d clips</string>
+    <plurals name="clipboard_max_items_value">
+        <item quantity="one">%1$d clip</item>
+        <item quantity="other">%1$d clips</item>
+    </plurals>
     <string name="clipboard_max_age">Keep clips for</string>
     <string name="clipboard_max_age_summary">Unpinned clips older than this are deleted even if never pasted again</string>
     <string name="clipboard_max_age_forever">Forever</string>
@@ -37,7 +35,6 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
-    <string name="cd_tools">Tools</string>
     <string name="cd_expand_tools">Expand tools</string>
     <string name="cd_one_handed_expand">Exit one-handed mode</string>
     <string name="cd_one_handed_switch">Switch one-handed side</string>
@@ -50,9 +47,7 @@
     <string name="cd_hotkeys">Hotkeys</string>
     <string name="cd_voice">Voice typing</string>
     <string name="cd_gif">GIF</string>
-    <string name="gif_title">GIFs by KLIPY</string>
     <string name="gif_search_hint">Search KLIPY GIFs</string>
-    <string name="gif_trending">Trending</string>
     <string name="gif_loading">Loading GIFs…</string>
     <string name="gif_loading_more">Loading more GIFs…</string>
     <string name="gif_empty">No GIFs found</string>
@@ -64,16 +59,11 @@
     <string name="gif_editor_unsupported">This app does not support GIF insertion</string>
     <string name="gif_link_fallback">GIF insertion is not supported here; pasted the GIF link instead</string>
     <string name="gif_link_only">This app inserts GIFs as a link</string>
-    <string name="gif_close">Close GIF panel</string>
     <string name="cd_close_tools">Close keyboard tools</string>
-    <string name="tool_gif">GIF</string>
     <string name="cd_emoji">Emoji</string>
-    <string name="emoji_panel_close">Close emoji panel</string>
     <string name="emoji_search_hint">Search emojis</string>
     <string name="emoji_item">Emoji %1$s</string>
-    <string name="emoji_category_all">All emojis</string>
     <string name="emoji_category_smileys">Smileys</string>
-    <string name="emoji_category_gestures">Gestures</string>
     <string name="emoji_category_objects">Objects</string>
     <string name="emoji_category_symbols">Symbols</string>
     <string name="emoji_category_people">People</string>
@@ -108,7 +98,15 @@
     <string name="backup_export_failed">Unable to export backup</string>
     <string name="backup_import_failed">Unable to import backup</string>
     <string name="backup_invalid_file">That file is not a NovaBoard backup</string>
-    <string name="backup_imported">Backup restored: %1$d settings, %2$d learned words</string>
+    <string name="backup_imported">Backup restored: %1$s, %2$s</string>
+    <plurals name="backup_imported_settings">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <plurals name="backup_imported_words">
+        <item quantity="one">%1$d learned word</item>
+        <item quantity="other">%1$d learned words</item>
+    </plurals>
     <string name="backup_export_plain">Plain backup (readable file)</string>
     <string name="backup_export_encrypted">Encrypted backup (passphrase)</string>
     <string name="backup_passphrase">Passphrase</string>
@@ -122,9 +120,33 @@
     <string name="backup_decrypt_action">Decrypt</string>
     <string name="backup_import_confirm_title">Restore backup?</string>
     <string name="backup_import_confirm_message">This replaces your current settings and learned words with the backup\'s contents.</string>
+    <string name="backup_preview_created">Created %1$s · format v%2$d</string>
+    <plurals name="backup_preview_settings">
+        <item quantity="one">• %1$d setting</item>
+        <item quantity="other">• %1$d settings</item>
+    </plurals>
+    <plurals name="backup_preview_words">
+        <item quantity="one">• %1$d learned word</item>
+        <item quantity="other">• %1$d learned words</item>
+    </plurals>
+    <plurals name="backup_preview_pairs">
+        <item quantity="one">• %1$d learned word pair</item>
+        <item quantity="other">• %1$d learned word pairs</item>
+    </plurals>
+    <plurals name="backup_preview_snippets">
+        <item quantity="one">• %1$d text snippet</item>
+        <item quantity="other">• %1$d text snippets</item>
+    </plurals>
+    <plurals name="backup_preview_blocked">
+        <item quantity="one">• %1$d blocked word</item>
+        <item quantity="other">• %1$d blocked words</item>
+    </plurals>
     <string name="share_target_label">Save to NovaBoard clipboard</string>
     <string name="share_saved_to_clipboard">Saved to NovaBoard clipboard</string>
-    <string name="share_saved_to_clipboard_count">Saved %1$d items to NovaBoard clipboard</string>
+    <plurals name="share_saved_to_clipboard_count">
+        <item quantity="one">Saved %1$d item to NovaBoard clipboard</item>
+        <item quantity="other">Saved %1$d items to NovaBoard clipboard</item>
+    </plurals>
     <string name="share_save_failed">Unable to save shared content to clipboard</string>
     <string name="share_blocked_incognito">Incognito mode is on — shared content was not saved</string>
     <string name="check_for_updates">Check for updates</string>
@@ -146,7 +168,10 @@
     <string name="personal_dictionary">Personal dictionary</string>
     <string name="text_expansion">Text expansion</string>
     <string name="text_expansion_empty">No snippets yet. Add a shortcut — for example @@email — and it will expand to its full text whenever you type it followed by a space or punctuation.</string>
-    <string name="text_expansion_count">%1$d snippets</string>
+    <plurals name="text_expansion_count">
+        <item quantity="one">%1$d snippet</item>
+        <item quantity="other">%1$d snippets</item>
+    </plurals>
     <string name="snippet_add">Add snippet</string>
     <string name="snippet_code">Shortcut (e.g. @@email)</string>
     <string name="snippet_expansion">Expands to</string>
@@ -154,21 +179,30 @@
     <string name="snippet_code_invalid">Shortcut needs at least 2 characters, with no spaces or punctuation like . ! ? ,</string>
     <string name="snippet_expansion_empty">Expansion text cannot be empty</string>
     <string name="personal_dictionary_empty">No learned words yet. Words you type are learned automatically and will appear here.</string>
-    <string name="personal_dictionary_word_count">%1$d learned words</string>
+    <plurals name="personal_dictionary_word_count">
+        <item quantity="one">%1$d learned word</item>
+        <item quantity="other">%1$d learned words</item>
+    </plurals>
     <string name="delete_word">Delete word</string>
     <string name="delete_all_words">Delete all words</string>
     <string name="delete_all_words_confirmation">Remove every learned word? They will no longer be suggested.</string>
     <string name="personal_dictionary_cleared">Personal dictionary cleared</string>
     <string name="blocked_words">Blocked words</string>
     <string name="blocked_words_empty">No blocked words yet. Long-press a suggestion to block it, or add a word here, and it will never be suggested again.</string>
-    <string name="blocked_word_count">%1$d blocked words</string>
+    <plurals name="blocked_word_count">
+        <item quantity="one">%1$d blocked word</item>
+        <item quantity="other">%1$d blocked words</item>
+    </plurals>
     <string name="unblock_word">Unblock word</string>
     <string name="unblock_all_words">Unblock all</string>
     <string name="unblock_all_words_confirmation">Unblock every word? They can be suggested again.</string>
     <string name="blocked_words_cleared">Blocked words cleared</string>
     <string name="personal_bigrams">Personal bigrams</string>
     <string name="personal_bigrams_empty">No learned word pairs yet. Pairs you type are learned automatically and improve next-word predictions.</string>
-    <string name="personal_bigram_count">%1$d learned pairs</string>
+    <plurals name="personal_bigram_count">
+        <item quantity="one">%1$d learned pair</item>
+        <item quantity="other">%1$d learned pairs</item>
+    </plurals>
     <string name="delete_pair">Delete pair</string>
     <string name="delete_all_pairs">Delete all pairs</string>
     <string name="delete_all_pairs_confirmation">Remove every learned word pair? Next-word predictions will fall back to the dictionary.</string>
@@ -248,16 +282,16 @@
     <string name="delete_saved_image_clips">Delete saved image clips</string>
     <string name="delete_saved_image_clips_summary">Remove stored image clipboard items and private files; text clips are kept</string>
     <string name="delete_saved_image_clips_confirmation">This removes saved image clipboard items from NovaBoard. Text clipboard history will remain.</string>
-    <string name="saved_image_clips_deleted">Deleted %1$d saved image clips</string>
+    <plurals name="saved_image_clips_deleted">
+        <item quantity="one">Deleted %1$d saved image clip</item>
+        <item quantity="other">Deleted %1$d saved image clips</item>
+    </plurals>
     <string name="delete">Delete</string>
     <string name="cursor_control_summary">Tap and hold the spacebar to move the cursor</string>
     <string name="quick_delete_summary">Slide from the delete key to delete the previous word</string>
     <string name="gesture_typing_summary">Slide across the letter keys to type a whole word</string>
     <string name="show_suggestions_summary">Show the word suggestion strip above the keyboard (always hidden in password fields)</string>
     <string name="dedicated_emoji_key_summary">Show the emoji button on the toolbar (next to clipboard and GIF)</string>
-    <string name="emoji_font">Emoji font</string>
-    <string name="system_emoji">Default system emoji typeface</string>
-    <string name="sans_serif_emoji">Sans-serif emoji typeface</string>
     <string name="keypress_sound">Keypress sound</string>
     <string name="keypress_sound_summary">Play a sound when tapping keyboard keys</string>
     <string name="keypress_vibration">Keypress vibration</string>

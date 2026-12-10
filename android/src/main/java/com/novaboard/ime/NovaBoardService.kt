@@ -31,6 +31,10 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import androidx.core.view.contains
+import androidx.core.view.isVisible
 import com.novaboard.ime.backup.PersonalDictionaryStore
 import com.novaboard.ime.backup.WordSetStore
 import com.novaboard.ime.clipboard.ClipType
@@ -273,7 +277,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
             if (key == AppConfig.CLEAR_TYPING_DATA) {
                 suggestionController.clearLearnedData()
-                preferences.edit().remove(AppConfig.CLEAR_TYPING_DATA).apply()
+                preferences.edit { remove(AppConfig.CLEAR_TYPING_DATA) }
                 typing.reset()
                 refreshSuggestionsIfReady()
                 return@OnSharedPreferenceChangeListener
@@ -357,7 +361,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val preferences = getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
         if (preferences.getBoolean(AppConfig.CLEAR_TYPING_DATA, false)) {
             suggestionController.clearLearnedData()
-            preferences.edit().remove(AppConfig.CLEAR_TYPING_DATA).apply()
+            preferences.edit { remove(AppConfig.CLEAR_TYPING_DATA) }
         }
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
     }
@@ -375,9 +379,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         super.onDestroy()
     }
 
+    @android.annotation.SuppressLint("InflateParams")
     override fun onCreateInputView(): View {
         val themedContext = ThemeManager.keyboardContext(this)
         keyboardContext = themedContext
+        // The IME root view has no parent to inflate against.
         val root = LayoutInflater.from(themedContext).inflate(R.layout.keyboard_container, null)
 
         keyboardView = root.findViewById(R.id.keyboardView)
@@ -430,7 +436,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         // session; their choice wins (HotkeyVisibilityPolicy).
         com.novaboard.ime.hotkeys.HotkeyVisibilityPolicy
             .autoVisible(isTerminalEditor = typeNullEditorActive(), userToggled = hotkeysUserToggled)
-            ?.let { show -> hotkeysScroller.visibility = if (show) View.VISIBLE else View.GONE }
+            ?.let { show -> hotkeysScroller.isVisible = show }
         keyboardView.setShiftState(false)
         updateAutoCapitalisation()
         updateClipboardChip()
@@ -456,8 +462,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         panels.dismissAll()
         exitPanelMode()
         resetPanelSearchField()
-        overlayPanelContainer.visibility = View.GONE
-        emojiPanelContainer.visibility = View.GONE
+        overlayPanelContainer.isVisible = false
+        emojiPanelContainer.isVisible = false
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -524,7 +530,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         panels.dismissGif()
         if (::overlayPanelContainer.isInitialized) {
             overlayPanelContainer.removeAllViews()
-            overlayPanelContainer.visibility = View.GONE
+            overlayPanelContainer.isVisible = false
         }
         resetTypingState()
         hotkeyController.disarm()
@@ -615,7 +621,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun updateIncognitoBanner() {
         if (!::incognitoBanner.isInitialized) return
         val enabled = KeyboardPreferences.isIncognitoMode(this)
-        incognitoBanner.visibility = if (enabled) View.VISIBLE else View.GONE
+        incognitoBanner.isVisible = enabled
         if (enabled) {
             incognitoBanner.text = getString(R.string.incognito_on)
             incognitoBanner.contentDescription = getString(R.string.incognito_exit)
@@ -629,7 +635,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         toolsToggleFromSuggestions = fromChevron
         fromChevron.contentDescription = getString(R.string.cd_expand_tools)
         fromChevron.setOnClickListener {
-            if (toolsBar.visibility == View.VISIBLE) {
+            if (toolsBar.isVisible) {
                 showSuggestionStrip()
             } else {
                 showToolsStrip()
@@ -652,22 +658,22 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             panelModeActive ||
                 (KeyboardPreferences.getBoolean(this, AppConfig.SHOW_SUGGESTIONS) &&
                     !passwordEditorActive())
-        suggestionBar.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show && ::toolsBar.isInitialized) toolsBar.visibility = View.VISIBLE
+        suggestionBar.isVisible = show
+        if (!show && ::toolsBar.isInitialized) toolsBar.isVisible = true
     }
 
     private fun showSuggestionStrip() {
-        toolsBar.visibility = View.GONE
-        suggestionBar.visibility = View.VISIBLE
-        toolsToggleFromSuggestions.visibility = View.VISIBLE
+        toolsBar.isVisible = false
+        suggestionBar.isVisible = true
+        toolsToggleFromSuggestions.isVisible = true
         toolsToggleFromSuggestions.setImageResource(R.drawable.ic_chevron_up)
         toolsToggleFromSuggestions.contentDescription = getString(R.string.cd_expand_tools)
     }
 
     private fun showToolsStrip() {
-        toolsBar.visibility = View.VISIBLE
-        suggestionBar.visibility = View.VISIBLE
-        toolsToggleFromSuggestions.visibility = View.VISIBLE
+        toolsBar.isVisible = true
+        suggestionBar.isVisible = true
+        toolsToggleFromSuggestions.isVisible = true
         toolsToggleFromSuggestions.setImageResource(R.drawable.ic_chevron_down)
         toolsToggleFromSuggestions.contentDescription = getString(R.string.cd_collapse_tools)
     }
@@ -727,7 +733,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 .mapNotNull { key ->
                     TOOLBAR_ITEM_IDS[key]?.let { toolsBar.findViewById<View>(it) }
                 }
-                .filter { toolsBar.indexOfChild(it) >= 0 }
+                .filter { it in toolsBar }
                 .toMutableList()
         for (i in 0 until toolsBar.childCount) {
             val child = toolsBar.getChildAt(i)
@@ -752,6 +758,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
      * Long-press a toolbar tool and drag to reorder it. A short tap still fires the tool's normal
      * click; only a confirmed long-press (and subsequent drag) is consumed here.
      */
+    // Short taps are not consumed, so the tools' normal click (and accessibility
+    // performClick) path stays intact; only a confirmed long-press drag is handled here.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun enableToolbarReorder() {
         val parent = toolsBar
         val density = resources.displayMetrics.density
@@ -800,7 +809,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                                 center,
                                 { i -> parent.getChildAt(i).left.toFloat() },
                                 { i -> parent.getChildAt(i).width },
-                                { i -> parent.getChildAt(i).visibility == View.VISIBLE },
+                                { i -> parent.getChildAt(i).isVisible },
                             )
                         if (target != cur) {
                             val otherWidth = parent.getChildAt(target).width
@@ -836,7 +845,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         keyboardSurface.height.takeIf { it > 0 }
             ?: run {
                     val kb = keyboardView?.height?.takeIf { it > 0 } ?: return@run 0
-                    kb + if (cursorRow.visibility == View.VISIBLE) cursorRow.height else 0
+                    kb + if (cursorRow.isVisible) cursorRow.height else 0
                 }
                 .takeIf { it > 0 }
             ?: (resources.displayMetrics.heightPixels * 2 / 3)
@@ -870,7 +879,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 ThemeManager.keyboardContext(this),
                 computePanelHeight(),
                 mainKeyboardHeightPx(),
-                hotkeysVisible = hotkeysScroller.visibility == View.VISIBLE,
+                hotkeysVisible = hotkeysScroller.isVisible,
                 onInsert = { text -> insertDraftText(text) },
                 onClose = { closeDraft() },
             )
@@ -929,7 +938,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         panels.attachClipboard(panel)
         panel.searchKeyboardHeightOverride = mainKeyboardHeightPx()
         panel.show(overlayPanelContainer)
-        panel.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
+        panel.setHotkeysVisible(hotkeysScroller.isVisible)
         // Pick up items stored by other components (e.g. the share target) while the IME was
         // alive. Enqueued after show() so the panel's change listener is already registered
         // and refreshes the list once the reload completes.
@@ -968,7 +977,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         panels.attachGif(panel)
         panel.searchKeyboardHeightOverride = mainKeyboardHeightPx()
         panel.show(overlayPanelContainer)
-        panel.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
+        panel.setHotkeysVisible(hotkeysScroller.isVisible)
     }
 
     private fun primaryClipSnapshot():
@@ -999,7 +1008,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val intent =
             Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}"),
+                "https://www.google.com/search?q=${Uri.encode(query)}".toUri(),
             )
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { startActivity(intent) }
@@ -1049,8 +1058,8 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     private fun toggleHotkeys() {
         hotkeysUserToggled = true
-        val visible = hotkeysScroller.visibility != View.VISIBLE
-        hotkeysScroller.visibility = if (visible) View.VISIBLE else View.GONE
+        val visible = !hotkeysScroller.isVisible
+        hotkeysScroller.isVisible = visible
         panels.setHotkeysVisible(visible)
     }
 
@@ -1063,6 +1072,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         wireCursorButton(root.findViewById(R.id.btnCursorDown), KeyEvent.KEYCODE_DPAD_DOWN)
     }
 
+    // Hold-to-repeat lives in the touch listener; the click listener remains the
+    // accessibility performClick path.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun wireCursorButton(button: ImageButton, code: Int) {
         var suppressClick = false
         button.setOnClickListener {
@@ -1509,7 +1521,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 background = null
                 setTextColor(ctx.getColor(R.color.kb_key_text))
                 setHintTextColor(dimColor(ctx, R.color.kb_key_text))
-                visibility = View.GONE
+                isVisible = false
             }
         panelCloseButton =
             android.widget.ImageButton(ctx).apply {
@@ -1520,7 +1532,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
                 minimumWidth = (56 * density).toInt()
                 minimumHeight = (56 * density).toInt()
-                visibility = View.GONE
+                isVisible = false
             }
         suggestionBar.addView(
             panelCloseButton,
@@ -1544,20 +1556,20 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         panelSearchController?.detach()
         panelSearchField.hint = hint
         listOf(suggestion1, suggestion2, suggestion3, toolsToggleFromSuggestions).forEach {
-            it.visibility = View.GONE
+            it.isVisible = false
         }
-        panelSearchField.visibility = View.VISIBLE
-        panelCloseButton.visibility = View.VISIBLE
+        panelSearchField.isVisible = true
+        panelCloseButton.isVisible = true
     }
 
     private fun exitPanelMode() {
         panelModeActive = false
         applySuggestionBarVisibility()
         panelSearchController?.detach()
-        panelSearchField.visibility = View.GONE
-        panelCloseButton.visibility = View.GONE
+        panelSearchField.isVisible = false
+        panelCloseButton.isVisible = false
         listOf(suggestion1, suggestion2, suggestion3, toolsToggleFromSuggestions).forEach {
-            it.visibility = View.VISIBLE
+            it.isVisible = true
         }
     }
 
@@ -1798,7 +1810,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     override fun onSwitchToLetters() = Unit
 
     override fun onEmoji() {
-        if (emojiPanelContainer.visibility == View.VISIBLE) {
+        if (emojiPanelContainer.isVisible) {
             panels.dismissEmoji()
             exitPanelMode()
             return
@@ -1827,7 +1839,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             AppLog.i("NovaBoardService", "Emoji panel opened")
             panel.searchKeyboardHeightOverride = mainKeyboardHeightPx()
             panel.show(emojiPanelContainer)
-            panel.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
+            panel.setHotkeysVisible(hotkeysScroller.isVisible)
         } catch (t: Throwable) {
             AppLog.e("NovaBoardService", "Emoji panel open failed", t)
             runCatching { panels.dismissEmoji() }

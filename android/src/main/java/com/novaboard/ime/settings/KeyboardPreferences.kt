@@ -1,6 +1,7 @@
 package com.novaboard.ime.settings
 
 import android.content.Context
+import androidx.core.content.edit
 import com.novaboard.ime.AppConfig
 
 /** User-selectable row budgets (index = stored value). Default index 2 = 40 (historical cap). */
@@ -29,12 +30,12 @@ object KeyboardPreferences {
     fun setClipboardMaxItemsIndex(context: Context, index: Int) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(
-                AppConfig.CLIPBOARD_MAX_ITEMS,
-                index.coerceIn(0, CLIPBOARD_SIZE_CHOICES.lastIndex),
-            )
-            .apply()
+            .edit {
+                putInt(
+            AppConfig.CLIPBOARD_MAX_ITEMS,
+            index.coerceIn(0, CLIPBOARD_SIZE_CHOICES.lastIndex),
+        )
+            }
     }
 
     /** One-handed docking: [AppConfig.ONE_HANDED_OFF] / LEFT / RIGHT. */
@@ -48,9 +49,9 @@ object KeyboardPreferences {
     fun setOneHandedMode(context: Context, mode: Int) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(AppConfig.ONE_HANDED_MODE, normalizeOneHandedMode(mode))
-            .apply()
+            .edit {
+                putInt(AppConfig.ONE_HANDED_MODE, normalizeOneHandedMode(mode))
+            }
     }
 
     /** Collapsed Settings-home section keys; null when the user never toggled a section. */
@@ -62,9 +63,9 @@ object KeyboardPreferences {
     fun setCollapsedSections(context: Context, collapsed: Set<String>) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putStringSet(AppConfig.SETTINGS_COLLAPSED_SECTIONS, collapsed)
-            .apply()
+            .edit {
+                putStringSet(AppConfig.SETTINGS_COLLAPSED_SECTIONS, collapsed)
+            }
     }
 
     /** Days an unpinned clip survives untouched; stored as index into [CLIPBOARD_AGE_CHOICES]. */
@@ -77,20 +78,20 @@ object KeyboardPreferences {
     fun setClipboardMaxAgeIndex(context: Context, index: Int) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(
-                AppConfig.CLIPBOARD_MAX_AGE_DAYS,
-                index.coerceIn(0, CLIPBOARD_AGE_CHOICES.lastIndex),
-            )
-            .apply()
+            .edit {
+                putInt(
+            AppConfig.CLIPBOARD_MAX_AGE_DAYS,
+            index.coerceIn(0, CLIPBOARD_AGE_CHOICES.lastIndex),
+        )
+            }
     }
 
     fun setBoolean(context: Context, key: String, value: Boolean) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(key, value)
-            .apply()
+            .edit {
+                putBoolean(key, value)
+            }
     }
 
     fun getKeyboardHeightScale(context: Context): Int =
@@ -115,17 +116,17 @@ object KeyboardPreferences {
     fun setToolbarOrder(context: Context, order: List<String>) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(AppConfig.TOOLBAR_ORDER, order.joinToString(","))
-            .apply()
+            .edit {
+                putString(AppConfig.TOOLBAR_ORDER, order.joinToString(","))
+            }
     }
 
     fun setKeyboardHeightScale(context: Context, value: Int) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(AppConfig.KEYBOARD_HEIGHT_SCALE, value.coerceIn(80, 120))
-            .apply()
+            .edit {
+                putInt(AppConfig.KEYBOARD_HEIGHT_SCALE, value.coerceIn(80, 120))
+            }
     }
 
     fun getEmojiFont(context: Context): String =
@@ -138,9 +139,9 @@ object KeyboardPreferences {
     fun setEmojiFont(context: Context, value: String) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(AppConfig.EMOJI_FONT, normalizeEmojiFont(value))
-            .apply()
+            .edit {
+                putString(AppConfig.EMOJI_FONT, normalizeEmojiFont(value))
+            }
     }
 
     fun isIncognitoMode(context: Context): Boolean =
@@ -151,13 +152,13 @@ object KeyboardPreferences {
     fun setIncognitoMode(context: Context, enabled: Boolean) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(AppConfig.INCOGNITO_MODE, enabled)
-            .apply()
+            .edit {
+                putBoolean(AppConfig.INCOGNITO_MODE, enabled)
+            }
     }
 
     fun reset(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { clear() }
     }
 
     /** Every stored entry, for backup export (callers filter out transient keys). */
@@ -173,25 +174,25 @@ object KeyboardPreferences {
     fun applySettings(context: Context, values: Map<String, Any?>) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val existing = prefs.all
-        val editor = prefs.edit()
-        for ((key, value) in values) {
-            when (value) {
-                is Boolean -> editor.putBoolean(key, value)
-                is String -> editor.putString(key, value)
-                is Int -> editor.putInt(key, value)
-                is Long ->
-                    if (existing[key] is Int) editor.putInt(key, value.toInt())
-                    else editor.putLong(key, value)
-                is Float -> editor.putFloat(key, value)
-                is Double ->
-                    if (existing[key] is Float) editor.putFloat(key, value.toFloat())
-                    else if (existing[key] is Int) editor.putInt(key, value.toInt())
-                    else if (existing[key] is Long) editor.putLong(key, value.toLong())
-                    else editor.putFloat(key, value.toFloat())
-                else -> Unit
+        prefs.edit {
+            for ((key, value) in values) {
+                when (value) {
+                    is Boolean -> putBoolean(key, value)
+                    is String -> putString(key, value)
+                    is Int -> putInt(key, value)
+                    is Long ->
+                        if (existing[key] is Int) putInt(key, value.toInt())
+                        else putLong(key, value)
+                    is Float -> putFloat(key, value)
+                    is Double ->
+                        if (existing[key] is Float) putFloat(key, value.toFloat())
+                        else if (existing[key] is Int) putInt(key, value.toInt())
+                        else if (existing[key] is Long) putLong(key, value.toLong())
+                        else putFloat(key, value.toFloat())
+                    else -> Unit
+                }
             }
         }
-        editor.apply()
     }
 
     /** Saved show/hide + left-to-right order of the standard hotkey buttons (excludes LOCK). */
@@ -203,9 +204,9 @@ object KeyboardPreferences {
     fun setHotkeyOrder(context: Context, value: String) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(AppConfig.HOTKEY_ORDER, value)
-            .apply()
+            .edit {
+                putString(AppConfig.HOTKEY_ORDER, value)
+            }
     }
 
     /**
@@ -219,8 +220,8 @@ object KeyboardPreferences {
     fun setHotkeyMacros(context: Context, value: String) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(AppConfig.HOTKEY_MACROS, value)
-            .apply()
+            .edit {
+                putString(AppConfig.HOTKEY_MACROS, value)
+            }
     }
 }

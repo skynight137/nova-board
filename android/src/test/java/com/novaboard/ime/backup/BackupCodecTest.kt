@@ -96,6 +96,59 @@ class BackupCodecTest {
     }
 
     @Test
+    fun decodeCarriesCreatedAtAndVersionForPreview() {
+        val decoded =
+            BackupCodec.decode(BackupCodec.encode(BackupData(emptyMap(), emptyMap()), 123456L))
+
+        assertEquals(123456L, decoded.createdAtMillis)
+        assertEquals(1, decoded.version)
+    }
+
+    @Test
+    fun summarizeCountsEverySection() {
+        val data =
+            BackupData(
+                settings =
+                    mapOf(
+                        "theme" to "dark",
+                        com.novaboard.ime.AppConfig.SNIPPETS to "{\"omw\":\"on my way\"}",
+                        com.novaboard.ime.AppConfig.BLOCKED_WORDS to "[\"spam\",\"junk\"]",
+                    ),
+                personalWords = mapOf("halo" to 5, "dunia" to 3),
+                personalBigrams = mapOf("selamat" to mapOf("pagi" to 3, "malam" to 1)),
+                createdAtMillis = 99L,
+                version = 1,
+            )
+
+        val summary = BackupCodec.summarize(data)
+
+        assertEquals(3, summary.settingsCount)
+        assertEquals(2, summary.personalWordsCount)
+        assertEquals(2, summary.bigramPairsCount)
+        assertEquals(1, summary.snippetsCount)
+        assertEquals(2, summary.blockedWordsCount)
+        assertEquals(99L, summary.createdAtMillis)
+    }
+
+    @Test
+    fun summarizeToleratesMalformedEmbeddedJson() {
+        val data =
+            BackupData(
+                settings =
+                    mapOf(
+                        com.novaboard.ime.AppConfig.SNIPPETS to "not json",
+                        com.novaboard.ime.AppConfig.BLOCKED_WORDS to 42,
+                    ),
+                personalWords = emptyMap(),
+            )
+
+        val summary = BackupCodec.summarize(data)
+
+        assertEquals(0, summary.snippetsCount)
+        assertEquals(0, summary.blockedWordsCount)
+    }
+
+    @Test
     fun decodeToleratesMissingSections() {
         val decoded = BackupCodec.decode("{\"format\":\"novaboard-backup\",\"version\":1}")
 

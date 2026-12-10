@@ -10,6 +10,9 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.toColorInt
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.novaboard.ime.AppConfig
@@ -136,7 +139,7 @@ class EmojiPanel(
         content.addView(tabBar)
 
         searchKeyboard = createSearchKeyboard()
-        searchKeyboardHost?.visibility = View.GONE
+        searchKeyboardHost?.isVisible = false
         content.addView(
             searchKeyboardHost,
             LinearLayout.LayoutParams(
@@ -149,7 +152,7 @@ class EmojiPanel(
 
         popupLayer =
             FrameLayout(ctx).apply {
-                visibility = View.GONE
+                isVisible = false
                 isClickable = true
                 isFocusable = true
             }
@@ -168,7 +171,7 @@ class EmojiPanel(
             ViewGroup.LayoutParams.MATCH_PARENT,
             rootHeight,
         )
-        target.visibility = View.VISIBLE
+        target.isVisible = true
         container = target
         panel = root
         buildBrowseList()
@@ -317,9 +320,9 @@ class EmojiPanel(
 
     private fun updateEmojiSearchUi() {
         val searching = searchState == EmojiSearchState.SEARCH
-        recycler?.visibility = if (searching) View.GONE else View.VISIBLE
-        tabBar?.visibility = if (searching) View.GONE else View.VISIBLE
-        searchKeyboardHost?.visibility = if (searching) View.VISIBLE else View.GONE
+        recycler?.isVisible = !searching
+        tabBar?.isVisible = !searching
+        searchKeyboardHost?.isVisible = searching
         if (!searching) refresh()
     }
 
@@ -384,14 +387,14 @@ class EmojiPanel(
         layer.removeAllViews()
         val scrim =
             FrameLayout(ctx).apply {
-                setBackgroundColor(Color.parseColor("#80000000"))
+                setBackgroundColor("#80000000".toColorInt())
                 setOnClickListener { hidePopup() }
             }
         val card =
             LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = ColorDrawable(ctx.getColor(R.color.kb_background))
+                background = ctx.getColor(R.color.kb_background).toDrawable()
                 val params =
                     FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -425,19 +428,19 @@ class EmojiPanel(
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        layer.visibility = View.VISIBLE
+        layer.isVisible = true
     }
 
     private fun hidePopup() {
         popupLayer?.removeAllViews()
-        popupLayer?.visibility = View.GONE
+        popupLayer?.isVisible = false
     }
 
     override fun dismiss() {
         searchController.detach()
         hidePopup()
         panel?.let { container?.removeView(it) }
-        container?.visibility = View.GONE
+        container?.isVisible = false
         panel = null
         container = null
         recycler = null

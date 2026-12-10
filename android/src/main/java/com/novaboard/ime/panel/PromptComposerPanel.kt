@@ -11,6 +11,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.isEmpty
+import androidx.core.view.isVisible
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.model.Key
@@ -148,7 +150,7 @@ class PromptComposerPanel(
         panel = root
         // The overlay container is GONE by default (like ClipboardPanel, each panel owns its
         // visibility while open).
-        target.visibility = View.VISIBLE
+        target.isVisible = true
         parentTarget = target
         target.addView(panel)
         editor.requestFocus()
@@ -159,7 +161,7 @@ class PromptComposerPanel(
             (view.parent as? ViewGroup)?.removeView(view)
         }
         panel = null
-        (parentTarget?.takeIf { it.childCount == 0 })?.visibility = View.GONE
+        (parentTarget?.takeIf { it.isEmpty() })?.isVisible = false
         parentTarget = null
     }
 

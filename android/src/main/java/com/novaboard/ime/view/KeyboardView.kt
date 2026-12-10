@@ -535,7 +535,14 @@ constructor(
                             .filter { it.key.type != KeyType.BACKSPACE }
                             .forEach { handleKeyUp(it.key) }
                     } else if (!heldDelete) {
-                        pressedHit?.let { handleKeyUp(it.key) }
+                        // performClick() is the accessibility entry point and handles
+                        // the same key-up, except backspace which it deliberately
+                        // skips; a physical backspace tap still deletes here.
+                        if (pressedHit?.key?.type == KeyType.BACKSPACE) {
+                            pressedHit?.let { handleKeyUp(it.key) }
+                        } else {
+                            performClick()
+                        }
                     }
                     pressedHit = null
                     pointerHits.clear()

@@ -12,6 +12,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.isEmpty
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.novaboard.ime.AppConfig
@@ -89,7 +91,7 @@ class GifPanel(
                 override fun onFocusChanged(hasFocus: Boolean) {
                     if (hasFocus) {
                         searchActive = true
-                        content.visibility = View.GONE
+                        content.isVisible = false
                         setSearchKeyboardVisible(true)
                     }
                 }
@@ -106,7 +108,7 @@ class GifPanel(
                         search.setText("")
                         searchActive = false
                         load("", true)
-                        content.visibility = View.VISIBLE
+                        content.isVisible = true
                         setSearchKeyboardVisible(false)
                         search.clearFocus()
                     } else {
@@ -253,7 +255,7 @@ class GifPanel(
         target.removeAllViews()
         val panelH = if (panelHeight > 0) panelHeight else -1
         target.addView(panel, -1, panelH)
-        target.visibility = View.VISIBLE
+        target.isVisible = true
         root = panel
         load("", true)
     }
@@ -273,10 +275,10 @@ class GifPanel(
             currentPage = 1
             adapter.clear()
             status.text = context.getString(R.string.gif_loading)
-            status.visibility = View.VISIBLE
+            status.isVisible = true
         } else {
             status.text = context.getString(R.string.gif_loading_more)
-            status.visibility = View.VISIBLE
+            status.isVisible = true
         }
         val id = requestId.incrementAndGet()
         val page = currentPage
@@ -286,9 +288,9 @@ class GifPanel(
                 postIfCurrent(id) {
                     if (reset && result.items.isEmpty()) {
                         status.text = context.getString(R.string.gif_empty)
-                        status.visibility = View.VISIBLE
+                        status.isVisible = true
                     } else {
-                        status.visibility = View.GONE
+                        status.isVisible = false
                     }
                     adapter.addAll(result.items)
                     hasMore = result.hasMore
@@ -299,21 +301,21 @@ class GifPanel(
             } catch (error: GifClientException.NotConfigured) {
                 postIfCurrent(id) {
                     status.text = context.getString(R.string.gif_not_configured)
-                    status.visibility = View.VISIBLE
+                    status.isVisible = true
                     loading = false
                 }
             } catch (error: GifClientException.RateLimited) {
                 postIfCurrent(id) {
                     AppLog.w(gifTag, "GIF load rate limited; surfacing retry message")
                     status.text = context.getString(R.string.gif_rate_limited)
-                    status.visibility = View.VISIBLE
+                    status.isVisible = true
                     loading = false
                 }
             } catch (error: Exception) {
                 AppLog.w(gifTag, "GIF load failed: $error")
                 postIfCurrent(id) {
                     status.text = context.getString(R.string.gif_error)
-                    status.visibility = View.VISIBLE
+                    status.isVisible = true
                     loading = false
                 }
             }
@@ -362,7 +364,7 @@ class GifPanel(
         executor?.shutdownNow()
         executor = null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        target?.let { if (it.childCount == 0) it.visibility = View.GONE }
+        target?.let { if (it.isEmpty()) it.isVisible = false }
         root = null
         target = null
         loading = false
@@ -376,14 +378,14 @@ class GifPanel(
     // Reveal search results: grid back, embedded keyboard hidden.
     private fun showGifResults() {
         searchActive = true
-        content.visibility = View.VISIBLE
+        content.isVisible = true
         setSearchKeyboardVisible(false)
     }
 
     // Toggle the embedded search keyboard. When hidden, the grid reclaims the
     // bottom space so browsing uses the full panel height.
     private fun setSearchKeyboardVisible(visible: Boolean) {
-        searchKeyboardHost.visibility = if (visible) View.VISIBLE else View.GONE
+        searchKeyboardHost.isVisible = visible
         (content.layoutParams as FrameLayout.LayoutParams).bottomMargin =
             if (visible) {
                 keyboardHeight +
@@ -399,7 +401,7 @@ class GifPanel(
     override fun setHotkeysVisible(visible: Boolean) {
         if (!::searchKeyboardHost.isInitialized) return
         searchKeyboardHost.setHotkeysVisible(visible)
-        if (searchKeyboardHost.visibility == View.VISIBLE) {
+        if (searchKeyboardHost.isVisible) {
             (content.layoutParams as FrameLayout.LayoutParams).bottomMargin =
                 keyboardHeight +
                     searchKeyboardHost.arrowRowExtraHeight() +

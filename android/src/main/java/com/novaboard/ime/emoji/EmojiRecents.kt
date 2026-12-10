@@ -2,6 +2,7 @@ package com.novaboard.ime.emoji
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /** Recently picked emojis, persisted per-install in SharedPreferences. */
 object EmojiRecents {
@@ -23,6 +24,6 @@ object EmojiRecents {
         val list = get(ctx).toMutableList()
         list.remove(emoji)
         list.add(0, emoji)
-        prefs(ctx).edit().putString(KEY, list.take(MAX).joinToString(SEP)).apply()
+        prefs(ctx).edit { putString(KEY, list.take(MAX).joinToString(SEP)) }
     }
 }

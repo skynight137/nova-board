@@ -10,6 +10,8 @@ import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.novaboard.ime.R
 import java.util.concurrent.Executors
@@ -39,18 +41,18 @@ class ClipboardAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
         if (item.type == ClipType.IMAGE) {
-            holder.image.visibility = View.VISIBLE
-            holder.text.visibility = View.GONE
+            holder.image.isVisible = true
+            holder.text.isVisible = false
             holder.image.contentDescription =
                 holder.itemView.context.getString(R.string.clipboard_image_content_description)
             loadImage(holder.image, item.imageUri.orEmpty())
         } else {
-            holder.image.visibility = View.GONE
+            holder.image.isVisible = false
             holder.image.contentDescription = null
             // Release any previous bitmap and cancel a pending load for this row.
             holder.image.tag = null
             holder.image.setImageBitmap(null)
-            holder.text.visibility = View.VISIBLE
+            holder.text.isVisible = true
             // BOUND the text handed to layout. The row TextView measures its ENTIRE text before
             // the maxLines=2 cap applies; a megabyte-long clip (a copied log dump — the 2026-09-23
             // device report of the clipboard panel "sticking while scrolling" after big copies)
@@ -58,7 +60,7 @@ class ClipboardAdapter(
             // past what 2 lines can show; the full text stays in history for pasting.
             holder.text.text = item.text?.take(ROW_TEXT_LIMIT)
         }
-        holder.pin.visibility = if (item.pinned) View.VISIBLE else View.GONE
+        holder.pin.isVisible = item.pinned
         holder.pin.contentDescription =
             if (item.pinned) {
                 holder.itemView.context.getString(R.string.cd_unpin)
@@ -118,7 +120,7 @@ class ClipboardAdapter(
 
     private fun loadImage(view: ImageView, uriString: String) {
         val uri =
-            runCatching { Uri.parse(uriString) }.getOrNull()
+            runCatching { uriString.toUri() }.getOrNull()
                 ?: run {
                     view.setImageBitmap(null)
                     return

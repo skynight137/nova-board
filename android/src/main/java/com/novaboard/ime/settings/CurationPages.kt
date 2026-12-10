@@ -112,7 +112,7 @@ internal fun MainActivity.showPersonalDictionaryPage() {
             }
         header.addView(
             TextView(this).apply {
-                text = getString(R.string.personal_dictionary_word_count, words.size)
+                text = resources.getQuantityString(R.plurals.personal_dictionary_word_count, words.size, words.size)
                 textSize = 13f
                 setTextColor(getColor(R.color.kb_toolbar_icon))
                 layoutParams =
@@ -437,7 +437,7 @@ internal fun MainActivity.showBlockedWordsPage() {
             }
         header.addView(
             TextView(this).apply {
-                text = getString(R.string.blocked_word_count, words.size)
+                text = resources.getQuantityString(R.plurals.blocked_word_count, words.size, words.size)
                 textSize = 13f
                 setTextColor(getColor(R.color.kb_toolbar_icon))
                 layoutParams =
@@ -559,7 +559,7 @@ internal fun MainActivity.showPersonalBigramsPage() {
             }
         header.addView(
             TextView(this).apply {
-                text = getString(R.string.personal_bigram_count, entries.size)
+                text = resources.getQuantityString(R.plurals.personal_bigram_count, entries.size, entries.size)
                 textSize = 13f
                 setTextColor(getColor(R.color.kb_toolbar_icon))
                 layoutParams =
@@ -672,7 +672,7 @@ internal fun MainActivity.showSnippetsPage() {
             }
         header.addView(
             TextView(this).apply {
-                text = getString(R.string.text_expansion_count, snippets.size)
+                text = resources.getQuantityString(R.plurals.text_expansion_count, snippets.size, snippets.size)
                 textSize = 13f
                 setTextColor(getColor(R.color.kb_toolbar_icon))
                 layoutParams =
