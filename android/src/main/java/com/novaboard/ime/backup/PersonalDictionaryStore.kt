@@ -56,6 +56,26 @@ object PersonalDictionaryStore {
             .getOrDefault(emptyMap())
     }
 
+    /**
+     * Count given to a word added manually on the management screen: like a word
+     * typed ten times, so an explicit add outranks incidental learning.
+     */
+    const val MANUAL_ADD_COUNT = 50
+
+    /** [words] with [word] added (or boosted to at least the manual-add count). */
+    fun addWord(words: Map<String, Int>, word: String): Map<String, Int> =
+        words + (word to maxOf(words[word] ?: 0, MANUAL_ADD_COUNT))
+
+    /** [bigrams] with every pair involving [word] removed (blocking a word purges it). */
+    fun purgeFromBigrams(
+        bigrams: Map<String, Map<String, Int>>,
+        word: String,
+    ): Map<String, Map<String, Int>> =
+        bigrams
+            .filterKeys { it != word }
+            .mapValues { (_, nexts) -> nexts - word }
+            .filterValues { it.isNotEmpty() }
+
     /** Display order for the management screen: most-used words first, ties alphabetical. */
     fun sortedEntries(words: Map<String, Int>): List<Pair<String, Int>> =
         words.entries
