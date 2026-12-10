@@ -62,4 +62,11 @@ class LanguagePackTest {
 
         assertTrue(parsed.containsKey("thank you"))
     }
+
+    @Test
+    fun wordListParserSkipsCommentsAndLowercases() {
+        val parsed = WordListParser.parse("# header\nCoffee\n\n  banana \n#tail\n")
+
+        assertEquals(setOf("coffee", "banana"), parsed)
+    }
 }

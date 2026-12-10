@@ -94,6 +94,24 @@ class SuggestionEngine {
     /** The pack-bigram next words recorded for [previous] (empty when none). */
     fun baseBigramNexts(previous: String): List<String> = baseBigrams[previous] ?: emptyList()
 
+    /**
+     * Words that must never be suggested or learned: the user's own blocklist plus,
+     * when the offensive-blocking toggle is on, the bundled offensive list. The
+     * controller computes the effective set; typing a blocked word manually still
+     * works — blocking only governs what the keyboard offers and remembers.
+     */
+    private var blockedWords: Set<String> = emptySet()
+
+    /** Replaces the effective blocked-word set (stored lowercase). */
+    fun setBlockedWords(words: Set<String>) {
+        blockedWords = words.mapTo(mutableSetOf()) { it.lowercase() }
+    }
+
+    fun isBlocked(word: String): Boolean = word.lowercase() in blockedWords
+
+    /** Whether [word] is in the learned personal dictionary. */
+    fun isPersonalWord(word: String): Boolean = word.lowercase() in personalFrequency
+
 
 
     /** Whether [word] is already vocabulary: in an enabled pack or personally learned. */
@@ -113,6 +131,7 @@ class SuggestionEngine {
     fun findCorrection(word: String): String? {
         val w = word.lowercase()
         if (w.length < 3 || !w.all { it.isLetter() || it == '\'' }) return null
+        if (w in blockedWords) return null // typed deliberately; never "fix" it away
         if (w in wordFrequency || w in personalFrequency) return null
         val candidates = mutableSetOf<String>()
         // Adjacent transpositions.
@@ -127,6 +146,7 @@ class SuggestionEngine {
         }
         val best =
             candidates
+                .filter { it !in blockedWords }
                 .filter {
                     it in personalFrequency ||
                         (wordFrequency[it] ?: 0) >= MIN_CORRECTION_FREQUENCY
@@ -135,6 +155,7 @@ class SuggestionEngine {
         if (best != null) return best
         if (w.length >= 7) {
             return (wordFrequency.keys + personalFrequency.keys)
+                .filter { it !in blockedWords }
                 .filter {
                     kotlin.math.abs(it.length - w.length) <= 2 && editDistance(it, w) == 2
                 }
@@ -169,7 +190,7 @@ class SuggestionEngine {
         // Pure symbol strings (a picked emoji, punctuation) are not vocabulary.
         if (word.none { it.isLetter() }) return
         val w = word.lowercase()
-        if (w.length < 2) return
+        if (w.length < 2 || w in blockedWords) return
         wordFrequency[w] = (wordFrequency[w] ?: 0) + 3
         personalFrequency[w] = (personalFrequency[w] ?: 0) + PERSONAL_LEARN_STEP
         if (personalFrequency.size > PERSONAL_MAX_SIZE) {
@@ -223,6 +244,7 @@ class SuggestionEngine {
         val prev = previous.lowercase()
         val nxt = next.lowercase()
         if (prev.length < 2 || nxt.length < 2 || nxt.none { it.isLetter() }) return
+        if (prev in blockedWords || nxt in blockedWords) return
         val nexts = personalBigrams.getOrPut(prev) { mutableMapOf() }
         nexts[nxt] = (nexts[nxt] ?: 0) + 1
         if (personalBigrams.size > PERSONAL_BIGRAM_MAX_PREVIOUS) {
@@ -281,6 +303,8 @@ class SuggestionEngine {
         for ((word, count) in personalFrequency) {
             merged[word] = (merged[word] ?: 0) + count
         }
+        // Gesture matching must not offer blocked words either.
+        for (word in blockedWords) merged.remove(word)
         return merged
     }
 
@@ -306,7 +330,7 @@ class SuggestionEngine {
 
     private fun completions(prefix: String): List<String> {
         val lower = prefix.lowercase()
-        val candidates = wordFrequency.keys + personalFrequency.keys
+        val candidates = (wordFrequency.keys + personalFrequency.keys) - blockedWords
         val prefixMatches =
             candidates
                 .filter { it.startsWith(lower) }
@@ -351,7 +375,10 @@ class SuggestionEngine {
                 compareByDescending<String> { personalFrequency[it] }
                     .thenByDescending { wordFrequency[it] }
             )
-        return (learnedNext + next + personal + topBaseWords).distinct().take(3)
+        return (learnedNext + next + personal + topBaseWords)
+            .filter { it !in blockedWords }
+            .distinct()
+            .take(3)
     }
 
     private fun editDistance(a: String, b: String): Int {

@@ -42,6 +42,14 @@ class SuggestionController(
     private val personalBigramLearningEnabled: () -> Boolean = { true },
     /** Looks up the expansion for a finished word (text-expansion snippets), if any. */
     private val snippetFor: (String) -> String? = { null },
+    /** Loads the words the user explicitly blocked from suggestions. */
+    private val loadUserBlockedWords: () -> Set<String> = { emptySet() },
+    /** Persists the user's blocked words whenever they change. */
+    private val saveUserBlockedWords: (Set<String>) -> Unit = {},
+    /** Loads the bundled offensive-word list. */
+    private val loadOffensiveWords: () -> Set<String> = { emptySet() },
+    /** Whether the bundled offensive list is enforced (Settings toggle, default off). */
+    private val offensiveBlockingEnabled: () -> Boolean = { false },
     /**
      * Loads the dictionary packs of the languages the user enabled (empty when none are).
      * Loaded lazily for the same reason as the personal words.
@@ -71,6 +79,33 @@ class SuggestionController(
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
     private var dictionariesLoaded = false
+    private var blockedWordsLoaded = false
+    private var userBlockedWords: Set<String> = emptySet()
+
+    private fun ensureBlockedWordsLoaded() {
+        if (!blockedWordsLoaded) {
+            blockedWordsLoaded = true
+            userBlockedWords = loadUserBlockedWords()
+            applyBlockedWords()
+        }
+    }
+
+    /**
+     * Pushes the effective blocked set into the engine: the user's own blocklist is
+     * always enforced (blocking a word is a deliberate act); the bundled offensive
+     * list joins it only while its Settings toggle is on.
+     */
+    private fun applyBlockedWords() {
+        val offensive = if (offensiveBlockingEnabled()) loadOffensiveWords() else emptySet()
+        engine.setBlockedWords(userBlockedWords + offensive)
+    }
+
+    /** Re-reads the blocklist and toggle (Settings changed them); re-renders via caller. */
+    fun reloadBlockedWords() {
+        blockedWordsLoaded = true
+        userBlockedWords = loadUserBlockedWords()
+        applyBlockedWords()
+    }
 
     private fun ensureDictionariesLoaded() {
         if (!dictionariesLoaded) {
@@ -98,6 +133,7 @@ class SuggestionController(
     /** Recomputes suggestions for the current typing state and renders them. */
     fun refresh() {
         ensurePersonalWordsLoaded()
+        ensureBlockedWordsLoaded()
         ensureDictionariesLoaded()
         val current = typing.currentWord.toString()
         if (current.isEmpty() && !nextWordEnabled()) {
@@ -152,6 +188,7 @@ class SuggestionController(
      */
     fun finishWord(commitSeparator: () -> String) {
         ensurePersonalWordsLoaded()
+        ensureBlockedWordsLoaded()
         ensureDictionariesLoaded()
         val word = typing.currentWord.toString()
         // Snippet lookup falls back to the lowercase form: auto-capitalisation may have
@@ -255,6 +292,7 @@ class SuggestionController(
      */
     private fun learnBigramIfAllowed(previous: String?, next: String) {
         ensurePersonalWordsLoaded()
+        ensureBlockedWordsLoaded()
         if (previous == null || !personalBigramLearningEnabled()) return
         if (!shouldLearnWord(incognito(), previous) || !shouldLearnWord(incognito(), next)) return
         engine.learnBigram(previous, next)
@@ -264,6 +302,7 @@ class SuggestionController(
     /** Learns [word] unless incognito mode or the learning policy vetoes it. */
     fun learnIfAllowed(word: String) {
         ensurePersonalWordsLoaded()
+        ensureBlockedWordsLoaded()
         if (shouldLearnWord(incognito(), word)) {
             engine.learn(word)
             savePersonalWords(engine.personalWords())
@@ -273,9 +312,55 @@ class SuggestionController(
     /** Forgets one learned word and persists the removal (Settings dictionary page). */
     fun removePersonalWord(word: String) {
         ensurePersonalWordsLoaded()
+        ensureBlockedWordsLoaded()
         engine.removePersonalWord(word)
         savePersonalWords(engine.personalWords())
         savePersonalBigrams(engine.personalBigrams())
+    }
+
+    /**
+     * Blocks [word] from suggestions at the user's request: it joins the persisted
+     * blocklist and is purged from the learned words and pairs, so it cannot resurface
+     * through any suggestion path. Manageable later in Settings -> Blocked words.
+     */
+    fun blockWord(word: String) {
+        ensurePersonalWordsLoaded()
+        ensureBlockedWordsLoaded()
+        val w = word.lowercase()
+        userBlockedWords = userBlockedWords + w
+        saveUserBlockedWords(userBlockedWords)
+        engine.removePersonalWord(w)
+        savePersonalWords(engine.personalWords())
+        savePersonalBigrams(engine.personalBigrams())
+        applyBlockedWords()
+    }
+
+    /** What a long-press on a strip suggestion would do; null when it offers nothing. */
+    enum class LongPressAction { DELETE_LEARNED, BLOCK }
+
+    /**
+     * The curation action for long-pressing [word] in the strip: a learned word is
+     * forgotten, any other word is blocked. Emoji and multi-word suggestions offer
+     * neither. The service confirms with the user before [performLongPressAction].
+     */
+    fun longPressActionFor(word: String): LongPressAction? {
+        ensurePersonalWordsLoaded()
+        ensureBlockedWordsLoaded()
+        val w = word.trim().lowercase()
+        if (w.length < 2 || w.any { it.isWhitespace() } || w.none { it.isLetter() }) return null
+        return if (engine.isPersonalWord(w)) LongPressAction.DELETE_LEARNED
+        else LongPressAction.BLOCK
+    }
+
+    /** Executes the long-press curation action for [word] and re-renders the strip. */
+    fun performLongPressAction(word: String): LongPressAction? {
+        val action = longPressActionFor(word) ?: return null
+        when (action) {
+            LongPressAction.DELETE_LEARNED -> removePersonalWord(word)
+            LongPressAction.BLOCK -> blockWord(word)
+        }
+        refresh()
+        return action
     }
 
     /** Discards learned frequency data (the Settings "clear typing data" action). */
@@ -296,6 +381,7 @@ class SuggestionController(
     /** The engine's live dictionary, exposed for gesture matching over the same vocabulary. */
     fun dictionarySnapshot(): Map<String, Int> {
         ensurePersonalWordsLoaded()
+        ensureBlockedWordsLoaded()
         ensureDictionariesLoaded()
         return engine.dictionarySnapshot()
     }

@@ -43,6 +43,7 @@ import com.novaboard.ime.backup.BackupDecryptException
 import com.novaboard.ime.backup.BackupFormatException
 import com.novaboard.ime.backup.BackupManager
 import com.novaboard.ime.backup.PersonalDictionaryStore
+import com.novaboard.ime.backup.WordSetStore
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.hotkeys.HotkeyController
 import com.novaboard.ime.hotkeys.HotkeyLayoutStore
@@ -380,6 +381,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.spell_check_summary,
                         AppConfig.SPELL_CHECK,
                     ),
+                    PreferenceSpec(
+                        R.string.block_offensive_words,
+                        R.string.block_offensive_words_summary,
+                        AppConfig.BLOCK_OFFENSIVE_WORDS,
+                    ),
                 ),
             )
         }
@@ -414,6 +420,7 @@ class MainActivity : AppCompatActivity() {
             showPersonalDictionaryPage()
         }
         findViewById<Button>(R.id.btnSnippets).setOnClickListener { showSnippetsPage() }
+        findViewById<Button>(R.id.btnBlockedWords).setOnClickListener { showBlockedWordsPage() }
         findViewById<Button>(R.id.btnEmojiSettings).setOnClickListener {
             showPreferencePage(
                 R.string.emoji,
@@ -517,6 +524,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnLanguageSettings, R.drawable.ic_language)
         setSettingsRowIcon(R.id.btnPersonalDictionary, R.drawable.ic_personal_dictionary)
         setSettingsRowIcon(R.id.btnSnippets, R.drawable.ic_snippets)
+        setSettingsRowIcon(R.id.btnBlockedWords, R.drawable.ic_blocked_words)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
@@ -547,6 +555,7 @@ class MainActivity : AppCompatActivity() {
                     R.id.btnLanguageSettings,
                     R.id.btnPersonalDictionary,
                     R.id.btnSnippets,
+                    R.id.btnBlockedWords,
                     R.id.btnEmojiSettings,
                     R.id.btnClipboardSettings,
                     R.id.btnSoundSettings,
@@ -641,6 +650,7 @@ class MainActivity : AppCompatActivity() {
                 settingsDestination(R.id.btnLanguageSettings, "dictionary english indonesian bahasa packs"),
                 settingsDestination(R.id.btnPersonalDictionary, "learned words vocabulary"),
                 settingsDestination(R.id.btnSnippets, "text expansion abbreviations shortcuts"),
+                settingsDestination(R.id.btnBlockedWords, "blocked blacklist offensive filter banned"),
                 settingsDestination(R.id.btnEmojiSettings, "emoji"),
                 settingsDestination(R.id.btnClipboardSettings, "history clips saved"),
                 settingsDestination(R.id.btnSoundSettings, "voice microphone vibration audio"),
@@ -1222,6 +1232,118 @@ class MainActivity : AppCompatActivity() {
         }
         rebuild()
         showSettingsContentPage(R.string.personal_dictionary, content, includePreview = false)
+    }
+
+    /**
+     * The words the user blocked from suggestions (long-press in the strip), with
+     * per-word unblock and unblock-all. Writes go through [WordSetStore]; the service
+     * watches the key and applies changes live, no IME restart needed.
+     */
+    private fun showBlockedWordsPage() {
+        val content =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(8), dp(16), dp(24))
+            }
+        fun rebuild() {
+            content.removeAllViews()
+            val words = WordSetStore.load(this, AppConfig.BLOCKED_WORDS)
+            if (words.isEmpty()) {
+                content.addView(
+                    TextView(this).apply {
+                        text = getString(R.string.blocked_words_empty)
+                        textSize = 14f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                        setPadding(0, dp(8), 0, 0)
+                    }
+                )
+                return
+            }
+            val header =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(8))
+                }
+            header.addView(
+                TextView(this).apply {
+                    text = getString(R.string.blocked_word_count, words.size)
+                    textSize = 13f
+                    setTextColor(getColor(R.color.kb_toolbar_icon))
+                    layoutParams =
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+            )
+            header.addView(
+                Button(this).apply {
+                    text = getString(R.string.unblock_all_words)
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(R.string.unblock_all_words)
+                            .setMessage(R.string.unblock_all_words_confirmation)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.delete) { _, _ ->
+                                WordSetStore.save(
+                                    this@MainActivity,
+                                    AppConfig.BLOCKED_WORDS,
+                                    emptySet(),
+                                )
+                                Toast.makeText(
+                                        this@MainActivity,
+                                        R.string.blocked_words_cleared,
+                                        Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
+                                rebuild()
+                            }
+                            .show()
+                    }
+                }
+            )
+            content.addView(header)
+            for (word in words.sorted()) {
+                val row =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(6), 0, dp(6))
+                    }
+                row.addView(
+                    TextView(this).apply {
+                        text = word
+                        textSize = 16f
+                        setTextColor(getColor(R.color.kb_key_text))
+                        layoutParams =
+                            LinearLayout.LayoutParams(
+                                0,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                1f,
+                            )
+                    }
+                )
+                row.addView(
+                    ImageButton(this).apply {
+                        setImageResource(R.drawable.ic_delete)
+                        contentDescription = getString(R.string.unblock_word)
+                        setBackgroundColor(Color.TRANSPARENT)
+                        setColorFilter(getColor(R.color.kb_toolbar_icon))
+                        minimumWidth = dp(40)
+                        minimumHeight = dp(40)
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                        setOnClickListener {
+                            val updated =
+                                WordSetStore.load(this@MainActivity, AppConfig.BLOCKED_WORDS) -
+                                    word
+                            WordSetStore.save(this@MainActivity, AppConfig.BLOCKED_WORDS, updated)
+                            rebuild()
+                        }
+                    }
+                )
+                content.addView(row)
+            }
+        }
+        rebuild()
+        showSettingsContentPage(R.string.blocked_words, content, includePreview = false)
     }
 
     /**
