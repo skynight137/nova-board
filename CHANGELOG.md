@@ -1,3 +1,13 @@
+# [1.11.0](https://github.com/skynight137/nova-board/compare/v1.10.0...v1.11.0) (2026-12-10)
+
+
+### Features
+
+* **gesture:** rank swipe candidates with bigram and personal context ([0204721](https://github.com/skynight137/nova-board/commit/0204721d053408f4e60f23ac31610987dedb3dfb))
+* **settings:** add search to the Settings home page ([514c29f](https://github.com/skynight137/nova-board/commit/514c29f8f99c8b6d83cc02b6a941ac2fa3cf4fc3))
+* **settings:** make home sections expandable and collapsible ([187065b](https://github.com/skynight137/nova-board/commit/187065baa80cd04d0bc38d3071607772718b208f))
+* **voice:** follow enabled languages and show live transcription ([5f959c5](https://github.com/skynight137/nova-board/commit/5f959c54723df000e01e7703ef260bdd58afbb76))
+
 # [1.10.0](https://github.com/skynight137/nova-board/compare/v1.9.0...v1.10.0) (2026-12-10)
 
 
