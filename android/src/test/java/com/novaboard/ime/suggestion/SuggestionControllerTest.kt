@@ -18,6 +18,7 @@ class SuggestionControllerTest {
         var emojiOn = true
         var emoji: String? = null
         var spellOn = true
+        var snippets: Map<String, String> = emptyMap()
         val misspelled = mutableListOf<Pair<String, String>>()
         val effects = mutableListOf<String>()
         var rendered: List<String>? = null
@@ -34,6 +35,7 @@ class SuggestionControllerTest {
                 emojiSuggestionsEnabled = { emojiOn },
                 emojiForWord = { emoji },
                 spellCheckEnabled = { spellOn },
+                snippetFor = { snippets[it] },
                 markMisspelled = { w, s -> misspelled += w to s },
                 render = { list ->
                     effects += "render"
@@ -251,6 +253,60 @@ class SuggestionControllerTest {
             " "
         }
         assertTrue(off.misspelled.isEmpty())
+    }
+
+    @Test
+    fun finishingASnippetCodeExpandsItInsteadOfLearningIt() {
+        val h = Harness()
+        h.snippets = mapOf("@@email" to "me@example.com")
+        h.type("@@email")
+
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertEquals(listOf("delete:7", "commit:me@example.com", "commit: ", "render"), h.effects)
+        assertEquals("me@example.com", h.typing.previousWord)
+        assertFalse(h.controller.dictionarySnapshot().containsKey("@@email"))
+    }
+
+    @Test
+    fun snippetLookupToleratesSentenceStartCapitalisation() {
+        val h = Harness()
+        h.snippets = mapOf("eml" to "me@example.com")
+        h.type("Eml")
+
+        h.controller.finishWord { " " }
+
+        assertTrue(h.effects.contains("commit:me@example.com"))
+        assertEquals("me@example.com", h.typing.previousWord)
+    }
+
+    @Test
+    fun snippetsDoNotExpandWhileIncognito() {
+        val h = Harness()
+        h.snippets = mapOf("@@email" to "me@example.com")
+        h.incognito = true
+        h.type("@@email")
+
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertEquals(listOf("commit: "), h.effects)
+    }
+
+    @Test
+    fun multiWordExpansionResumesTrackingFromItsLastWord() {
+        val h = Harness()
+        h.snippets = mapOf("@@addr" to "Jalan Merdeka 10")
+        h.type("@@addr")
+
+        h.controller.finishWord { " " }
+
+        assertEquals("10", h.typing.previousWord)
     }
 
     @Test

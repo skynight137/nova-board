@@ -40,6 +40,8 @@ class SuggestionController(
     private val savePersonalBigrams: (Map<String, Map<String, Int>>) -> Unit = {},
     /** Whether learning the user's word pairs is enabled in Settings. */
     private val personalBigramLearningEnabled: () -> Boolean = { true },
+    /** Looks up the expansion for a finished word (text-expansion snippets), if any. */
+    private val snippetFor: (String) -> String? = { null },
     /**
      * Loads the dictionary packs of the languages the user enabled (empty when none are).
      * Loaded lazily for the same reason as the personal words.
@@ -152,6 +154,27 @@ class SuggestionController(
         ensurePersonalWordsLoaded()
         ensureDictionariesLoaded()
         val word = typing.currentWord.toString()
+        // Snippet lookup falls back to the lowercase form: auto-capitalisation may have
+        // shifted the first letter of the code at a sentence start.
+        val expansion =
+            if (word.isNotEmpty() && !incognito() && editorAvailable()) {
+                snippetFor(word) ?: snippetFor(word.lowercase())
+            } else {
+                null
+            }
+        if (expansion != null) {
+            // A snippet code expands instead of being learned or corrected: the code is
+            // replaced by its expansion, then the separator lands after the expansion.
+            // Word tracking resumes from the expansion's last word, if it has one.
+            lastCorrection = null
+            deleteSurroundingText(word.length)
+            commitText(expansion)
+            commitSeparator()
+            val lastWord = expansion.split(' ').lastOrNull { it.isNotEmpty() }
+            if (lastWord != null) typing.advanceTo(lastWord) else typing.reset()
+            refresh()
+            return
+        }
         val correction =
             if (word.isNotEmpty() && autoCorrectEnabled() && !incognito() && editorAvailable()) {
                 engine.findCorrection(word)?.let { preserveCase(word, it) }

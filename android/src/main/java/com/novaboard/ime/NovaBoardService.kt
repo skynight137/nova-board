@@ -207,6 +207,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             personalBigramLearningEnabled = {
                 KeyboardPreferences.getBoolean(this, AppConfig.PERSONAL_BIGRAM_LEARNING)
             },
+            snippetFor = { code ->
+                com.novaboard.ime.snippets.SnippetStore.load(this)[code]
+            },
             render = { list ->
                 val views = listOf(suggestion1, suggestion2, suggestion3)
                 views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }

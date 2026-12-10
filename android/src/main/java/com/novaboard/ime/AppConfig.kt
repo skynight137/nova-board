@@ -109,6 +109,7 @@ object AppConfig {
     const val EMOJI_FONT = "emoji_font"
     const val CLEAR_TYPING_DATA = "clear_typing_data"
     const val PERSONAL_DICTIONARY = "personal_dictionary_v1"
+    const val SNIPPETS = "text_snippets_v1"
     const val PERSONAL_BIGRAMS = "personal_bigrams_v1"
     const val PERSONAL_BIGRAM_LEARNING = "personal_bigram_learning"
     const val INCOGNITO_MODE = "incognito_mode"

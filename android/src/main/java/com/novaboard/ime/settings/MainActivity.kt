@@ -394,6 +394,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnPersonalDictionary).setOnClickListener {
             showPersonalDictionaryPage()
         }
+        findViewById<Button>(R.id.btnSnippets).setOnClickListener { showSnippetsPage() }
         findViewById<Button>(R.id.btnEmojiSettings).setOnClickListener {
             showPreferencePage(
                 R.string.emoji,
@@ -496,6 +497,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnTypingSettings, R.drawable.ic_typing)
         setSettingsRowIcon(R.id.btnLanguageSettings, R.drawable.ic_language)
         setSettingsRowIcon(R.id.btnPersonalDictionary, R.drawable.ic_personal_dictionary)
+        setSettingsRowIcon(R.id.btnSnippets, R.drawable.ic_snippets)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
@@ -1036,6 +1038,149 @@ class MainActivity : AppCompatActivity() {
         }
         rebuild()
         showSettingsContentPage(R.string.personal_dictionary, content, includePreview = false)
+    }
+
+    /**
+     * The text-expansion management page: every snippet (shortcut -> expansion) with a
+     * delete button per item, plus an add dialog. Writes go through
+     * [com.novaboard.ime.snippets.SnippetStore]; the IME reads the store when a word is
+     * finished, so edits apply to the next typed shortcut immediately.
+     */
+    private fun showSnippetsPage() {
+        val content =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(8), dp(16), dp(24))
+            }
+        fun rebuild() {
+            content.removeAllViews()
+            val snippets = com.novaboard.ime.snippets.SnippetStore.load(this)
+            val header =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(8))
+                }
+            header.addView(
+                TextView(this).apply {
+                    text = getString(R.string.text_expansion_count, snippets.size)
+                    textSize = 13f
+                    setTextColor(getColor(R.color.kb_toolbar_icon))
+                    layoutParams =
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+            )
+            header.addView(
+                Button(this).apply {
+                    text = getString(R.string.snippet_add)
+                    setOnClickListener { showAddSnippetDialog { rebuild() } }
+                }
+            )
+            content.addView(header)
+            if (snippets.isEmpty()) {
+                content.addView(
+                    TextView(this).apply {
+                        text = getString(R.string.text_expansion_empty)
+                        textSize = 14f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                        setPadding(0, dp(8), 0, 0)
+                    }
+                )
+                return
+            }
+            for ((code, expansion) in com.novaboard.ime.snippets.SnippetStore.sortedEntries(snippets)) {
+                val row =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(6), 0, dp(6))
+                    }
+                val labels =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams =
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                labels.addView(
+                    TextView(this).apply {
+                        text = code
+                        textSize = 16f
+                        setTextColor(getColor(R.color.kb_key_text))
+                    }
+                )
+                labels.addView(
+                    TextView(this).apply {
+                        text = expansion
+                        textSize = 13f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                    }
+                )
+                row.addView(labels)
+                row.addView(
+                    ImageButton(this).apply {
+                        setImageResource(R.drawable.ic_delete)
+                        contentDescription = getString(R.string.snippet_delete)
+                        setBackgroundColor(Color.TRANSPARENT)
+                        setColorFilter(getColor(R.color.kb_toolbar_icon))
+                        minimumWidth = dp(40)
+                        minimumHeight = dp(40)
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                        setOnClickListener {
+                            val updated =
+                                com.novaboard.ime.snippets.SnippetStore.load(this@MainActivity)
+                                    .toMutableMap()
+                            updated.remove(code)
+                            com.novaboard.ime.snippets.SnippetStore.save(this@MainActivity, updated)
+                            rebuild()
+                        }
+                    }
+                )
+                content.addView(row)
+            }
+        }
+        rebuild()
+        showSettingsContentPage(R.string.text_expansion, content, includePreview = false)
+    }
+
+    /** Collects a shortcut + expansion pair and stores it after validation. */
+    private fun showAddSnippetDialog(onSaved: () -> Unit) {
+        val codeField =
+            EditText(this).apply {
+                hint = getString(R.string.snippet_code)
+                setSingleLine(true)
+            }
+        val expansionField =
+            EditText(this).apply { hint = getString(R.string.snippet_expansion) }
+        val container =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), 0)
+                addView(codeField)
+                addView(expansionField)
+            }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.snippet_add)
+            .setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val code = codeField.text.toString().trim()
+                val expansion = expansionField.text.toString().trim()
+                when {
+                    !com.novaboard.ime.snippets.SnippetStore.isValidCode(code) ->
+                        Toast.makeText(this, R.string.snippet_code_invalid, Toast.LENGTH_LONG).show()
+                    expansion.isEmpty() ->
+                        Toast.makeText(this, R.string.snippet_expansion_empty, Toast.LENGTH_LONG)
+                            .show()
+                    else -> {
+                        val updated =
+                            com.novaboard.ime.snippets.SnippetStore.load(this).toMutableMap()
+                        updated[code] = expansion
+                        com.novaboard.ime.snippets.SnippetStore.save(this, updated)
+                        onSaved()
+                    }
+                }
+            }
+            .show()
     }
 
     /**
