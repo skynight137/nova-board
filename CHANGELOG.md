@@ -1,3 +1,16 @@
+# [1.13.0](https://github.com/skynight137/nova-board/compare/v1.12.0...v1.13.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ime:** guard getSurroundingText to API 31+, app:tint in clipboard item ([3837db4](https://github.com/skynight137/nova-board/commit/3837db47b4dd9e04c6ca2edd29beee971a2936aa))
+
+
+### Features
+
+* **clipboard:** one-tap paste chip in suggestion strip, opt-in ([fed279a](https://github.com/skynight137/nova-board/commit/fed279ade64fb867a7294a73566717aa85cf4a53))
+* **settings:** manual add on curation pages, exceptions list page ([143a4ff](https://github.com/skynight137/nova-board/commit/143a4ff9fe344facfc399bb3f8feb7be3373e692))
+
 # [1.12.0](https://github.com/skynight137/nova-board/compare/v1.11.0...v1.12.0) (2026-12-10)
 
 
