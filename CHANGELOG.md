@@ -1,3 +1,12 @@
+# [1.14.0](https://github.com/skynight137/nova-board/compare/v1.13.0...v1.14.0) (2026-12-10)
+
+
+### Features
+
+* **backup:** preview backup contents before restore ([441a563](https://github.com/skynight137/nova-board/commit/441a563f0de2f3f185a6ef45f06da2452e1fd449))
+* **icon:** dark glossy N-over-keyboard launcher icon ([e201cf2](https://github.com/skynight137/nova-board/commit/e201cf27ecae2d3b2d95d9db8a21f16233d8b00e))
+* **icon:** real adaptive launcher icon with monochrome layer ([eb9f16e](https://github.com/skynight137/nova-board/commit/eb9f16e62b482292c09ae6dec5fc88e3cdf56b68))
+
 # [1.13.0](https://github.com/skynight137/nova-board/compare/v1.12.0...v1.13.0) (2026-12-10)
 
 
