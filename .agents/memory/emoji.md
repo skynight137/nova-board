@@ -1,7 +1,7 @@
 # Emoji panel
 
 ## Dataset is generated, not hand-maintained
-- `emoji/EmojiData.kt` is **generated** from the official Unicode `emoji-test.txt` (currently 15.1) by a Python script (same approach as the session that built it: download `emoji-test.txt`, parse `fully-qualified`/`minimally-qualified` lines, map Unicode groups to the 9 `EmojiCategory` values, skip `component`/`unqualified`/explicit skin-tone-variant lines). Regenerate by re-running the generator against a newer `emoji-test.txt` — do not hand-edit the 2295-entry list.
+- `emoji/EmojiData.kt` is **generated** from the official Unicode `emoji-test.txt` (currently 16.0) by a Python script (same approach as the session that built it: download `emoji-test.txt`, parse `fully-qualified`/`minimally-qualified` lines, map Unicode groups to the 9 `EmojiCategory` values, skip `component`/`unqualified`/explicit skin-tone-variant lines). Regenerate by re-running the generator against a newer `emoji-test.txt` — do not hand-edit the 2303-entry list.
 - Each `EmojiItem(emoji, name, category, supportsTone)`. `name` is the English CLDR name (used for substring search); there is no richer keyword taxonomy.
 - `supportsTone` is true when the source data contained a skin-tone variant of that base (accurate, derived from the data, not a hardcoded group heuristic).
 

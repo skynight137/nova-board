@@ -13,10 +13,20 @@ enum class LanguagePack(
     val assetPath: String,
     val bigramAssetPath: String,
     val preferenceKey: String,
+    /** BCP-47 tag used when this pack's language drives voice recognition. */
+    val localeTag: String,
 ) {
-    ENGLISH("en", "dict/en.txt", "dict/en_bigrams.txt", AppConfig.LANGUAGE_ENGLISH),
-    INDONESIAN("id", "dict/id.txt", "dict/id_bigrams.txt", AppConfig.LANGUAGE_INDONESIAN),
+    ENGLISH("en", "dict/en.txt", "dict/en_bigrams.txt", AppConfig.LANGUAGE_ENGLISH, "en-US"),
+    INDONESIAN("id", "dict/id.txt", "dict/id_bigrams.txt", AppConfig.LANGUAGE_INDONESIAN, "id-ID"),
 }
+
+/**
+ * The voice-recognition language for the enabled packs: the first enabled pack's locale
+ * tag (a recognition session takes exactly one language), or null when no language is
+ * enabled — the recognizer then stays at the device default.
+ */
+fun preferredVoiceLanguageTag(enabled: List<LanguagePack>): String? =
+    enabled.firstOrNull()?.localeTag
 
 /**
  * Parses a generated bigram asset: one entry per line,

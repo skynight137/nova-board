@@ -10,6 +10,24 @@ class GestureMatcherTest {
     private fun matcherOf(vararg entries: Pair<String, Int>) = GestureMatcher(mapOf(*entries))
 
     @Test
+    fun `context boost lifts the contextual word above a frequent rival`() {
+        // The trail "tiome" traces both "time" (freq 90) and "tome" (freq 40) with one
+        // skip each, so frequency decides until a context boost closes the gap.
+        val plain = GestureMatcher(mapOf("time" to 90, "tome" to 40))
+        assertEquals("time", plain.match("tiome").first().word)
+
+        val boosted = GestureMatcher(mapOf("time" to 90, "tome" to 40), mapOf("tome" to 80))
+        assertEquals("tome", boosted.match("tiome").first().word)
+    }
+
+    @Test
+    fun `context boost does not rescue a word the trail cannot trace`() {
+        val matcher = GestureMatcher(mapOf("zebra" to 10), mapOf("zebra" to 500))
+
+        assertTrue(matcher.match("these").isEmpty())
+    }
+
+    @Test
     fun `exact trail matches the word`() {
         val matches = matcherOf("this" to 67).match("this")
 

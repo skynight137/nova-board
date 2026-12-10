@@ -47,6 +47,16 @@ class LanguagePackTest {
     }
 
     @Test
+    fun voiceLanguageTagFollowsTheFirstEnabledPack() {
+        assertEquals(
+            "en-US",
+            preferredVoiceLanguageTag(listOf(LanguagePack.ENGLISH, LanguagePack.INDONESIAN)),
+        )
+        assertEquals("id-ID", preferredVoiceLanguageTag(listOf(LanguagePack.INDONESIAN)))
+        assertEquals(null, preferredVoiceLanguageTag(emptyList()))
+    }
+
+    @Test
     fun keepsMultiWordTokensIntact() {
         val parsed = DictionaryParser.parse("thank you 55\n")
 

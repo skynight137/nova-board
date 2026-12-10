@@ -15,7 +15,16 @@ import com.novaboard.ime.AppConfig
  * Kept free of Android types so matching can be unit-tested without an InputMethodService,
  * mirroring the narrow-slice pattern used by [com.novaboard.ime.typing.TypingController].
  */
-class GestureMatcher(private val dictionary: Map<String, Int>) {
+class GestureMatcher(
+    private val dictionary: Map<String, Int>,
+    /**
+     * Extra score per word (lowercase keys) for candidates that fit the typing context —
+     * e.g. words likely to follow the previous word. Context can break ties and lift a
+     * contextually-right word above a merely frequent one, but the path bonuses keep a
+     * clearly better-traced word ahead.
+     */
+    private val contextBoosts: Map<String, Int> = emptyMap(),
+) {
 
     data class Match(val word: String, val score: Int)
 
@@ -33,8 +42,8 @@ class GestureMatcher(private val dictionary: Map<String, Int>) {
             val w = word.lowercase()
             if (w.length < 2) continue
             if (w.first() != t.first()) continue
-            val score = scoreMatch(w, t, collapsedTrail, frequency) ?: continue
-            scored += Match(word, score)
+            val pathScore = scoreMatch(w, t, collapsedTrail, frequency) ?: continue
+            scored += Match(word, pathScore + (contextBoosts[w] ?: 0))
         }
         return scored
             .sortedWith(compareByDescending<Match> { it.score }.thenBy { it.word.length })

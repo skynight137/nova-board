@@ -122,6 +122,9 @@ object AppConfig {
     const val DEFAULT_CLIPBOARD_MAX_AGE_INDEX = 0 // 0 = keep forever (historical behavior)
     const val KEYBOARD_HEIGHT_SCALE = "keyboard_height_scale"
     const val ONE_HANDED_MODE = "one_handed_mode"
+
+    /** Settings home: keys of the sections the user collapsed (StringSet). */
+    const val SETTINGS_COLLAPSED_SECTIONS = "settings_collapsed_sections"
     const val ONE_HANDED_OFF = 0
     const val ONE_HANDED_LEFT = 1
     const val ONE_HANDED_RIGHT = 2

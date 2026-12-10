@@ -53,6 +53,20 @@ object KeyboardPreferences {
             .apply()
     }
 
+    /** Collapsed Settings-home section keys; null when the user never toggled a section. */
+    fun getCollapsedSections(context: Context): Set<String>? =
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(AppConfig.SETTINGS_COLLAPSED_SECTIONS, null)
+
+    fun setCollapsedSections(context: Context, collapsed: Set<String>) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(AppConfig.SETTINGS_COLLAPSED_SECTIONS, collapsed)
+            .apply()
+    }
+
     /** Days an unpinned clip survives untouched; stored as index into [CLIPBOARD_AGE_CHOICES]. */
     fun getClipboardMaxAgeDays(context: Context): Int =
         context

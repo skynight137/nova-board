@@ -299,4 +299,33 @@ class SuggestionController(
         ensureDictionariesLoaded()
         return engine.dictionarySnapshot()
     }
+
+    /**
+     * Extra gesture-matching score for words that plausibly follow the previous word:
+     * pack bigrams by rank (when next-word suggestions are on), learned personal pairs
+     * by observation count (stronger — they reflect this user's own habits). Empty when
+     * there is no previous word or both sources are toggled off.
+     */
+    fun gestureContextBoosts(): Map<String, Int> {
+        val previous = typing.previousWord?.lowercase()?.takeIf { it.isNotEmpty() } ?: return emptyMap()
+        val boosts = mutableMapOf<String, Int>()
+        if (nextWordEnabled()) {
+            ensureDictionariesLoaded()
+            engine.baseBigramNexts(previous).forEachIndexed { index, next ->
+                boosts[next] = (5 - index).coerceAtLeast(1) * GESTURE_PACK_BIGRAM_UNIT
+            }
+        }
+        if (personalBigramLearningEnabled()) {
+            ensurePersonalWordsLoaded()
+            engine.personalBigrams()[previous]?.forEach { (next, count) ->
+                boosts[next] = (boosts[next] ?: 0) + count * GESTURE_PERSONAL_BIGRAM_UNIT
+            }
+        }
+        return boosts
+    }
+
+    private companion object {
+        const val GESTURE_PACK_BIGRAM_UNIT = 6
+        const val GESTURE_PERSONAL_BIGRAM_UNIT = 20
+    }
 }

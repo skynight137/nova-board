@@ -4,7 +4,6 @@ import android.content.ClipDescription
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
@@ -12,12 +11,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.speech.RecognitionListener
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.SuggestionSpan
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -57,6 +53,7 @@ import com.novaboard.ime.emoji.EmojiPanel
 import com.novaboard.ime.gesture.GestureMatcher
 import com.novaboard.ime.gif.GifItem
 import com.novaboard.ime.gif.GifPanel
+import com.novaboard.ime.gif.GifInsertionController
 import com.novaboard.ime.gif.supportsGifContent
 import com.novaboard.ime.hotkeys.HotkeyController
 import com.novaboard.ime.hotkeys.HotkeyLayoutStore
@@ -76,16 +73,13 @@ import com.novaboard.ime.suggestion.BigramParser
 import com.novaboard.ime.suggestion.DictionaryParser
 import com.novaboard.ime.suggestion.EmojiSuggestions
 import com.novaboard.ime.suggestion.LanguagePack
+import com.novaboard.ime.suggestion.preferredVoiceLanguageTag
 import com.novaboard.ime.suggestion.SuggestionController
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.typing.TypingController
+import com.novaboard.ime.voice.VoiceTypingController
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.view.KeyboardView
-import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.UUID
 import java.util.concurrent.Executors
 
 class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
@@ -151,12 +145,51 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         )
     /** Panel references and their lifecycle; this service constructs panels and routes input. */
     private val panels = PanelManager<ClipboardPanel, EmojiPanel, GifPanel, PromptComposerPanel>()
-    private var speechRecognizer: SpeechRecognizer? = null
-    private var listening = false
+
+    /** Voice-typing state machine; the service supplies editor/strip effects as lambdas. */
+    private val voiceTyping: VoiceTypingController by
+        lazy(LazyThreadSafetyMode.NONE) {
+            VoiceTypingController(
+                context = this,
+                activeSessionToken = { inputSession.token },
+                commitText = { text -> currentInputConnection?.commitText(text, 1) },
+                showPartial = { text -> showVoicePartial(text) },
+                onStopped = { refreshSuggestionsIfReady() },
+                languageTag = {
+                    preferredVoiceLanguageTag(
+                        LanguagePack.entries.filter {
+                            KeyboardPreferences.getBoolean(this, it.preferenceKey)
+                        }
+                    )
+                },
+                requestMicrophoneAccess = {
+                    startActivity(
+                        Intent(this, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            .putExtra(MainActivity.EXTRA_REQUEST_MICROPHONE, true)
+                    )
+                },
+            )
+        }
+
+    /** GIF insertion pipeline (download, commitContent, link fallback). */
+    private val gifInsertion: GifInsertionController by
+        lazy(LazyThreadSafetyMode.NONE) {
+            GifInsertionController(
+                context = this,
+                executor = gifShareExecutor,
+                mainHandler = mainHandler,
+                inputConnection = { currentInputConnection },
+                editorInfo = { currentInputEditorInfo },
+                isFullscreenMode = { isFullscreenMode() },
+                sessionToken = { inputSession.token },
+                isSessionCurrent = { inputSession.isCurrent(it) },
+                dismissPanel = { panels.dismissGif() },
+            )
+        }
 
     /** Session token + selection; async callbacks capture the token and check isCurrent. */
     private val inputSession = InputSessionState()
-    private var voiceRecognizerGeneration = 0L
     private val cursorRepeatHandler = Handler(Looper.getMainLooper())
     private val suggestionRefreshHandler = Handler(Looper.getMainLooper())
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -302,7 +335,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         panels.dismissEmoji()
         panels.dismissGif()
         clipboardHistory.stop()
-        speechRecognizer?.destroy()
         gifShareExecutor.shutdownNow()
         getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
             .unregisterOnSharedPreferenceChangeListener(preferenceListener)
@@ -452,7 +484,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         stopCursorRepeat()
         inputSession.advance()
         if (::keyboardView.isInitialized) keyboardView.cancelInteractions()
-        stopVoiceInput()
+        voiceTyping.stop()
         panels.dismissClipboard()
         panels.dismissEmoji()
         panels.dismissGif()
@@ -890,7 +922,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 panelSearchController
                     ?: throw IllegalStateException("panel search chrome not initialized"),
                 onPick = { item ->
-                    if (inputSession.isCurrent(session)) insertGif(item)
+                    if (inputSession.isCurrent(session)) gifInsertion.insert(item)
                     exitPanelMode()
                 },
                 onClose = {
@@ -905,165 +937,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         panel.setHotkeysVisible(hotkeysScroller.visibility == View.VISIBLE)
     }
 
-    private fun insertGif(item: GifItem) {
-        panels.dismissGif()
-        val inputConnection = currentInputConnection
-        if (inputConnection == null) return
-        val editorInfo = currentInputEditorInfo
-        if (
-            isFullscreenMode() ||
-                (!isConversationEditor(editorInfo) &&
-                    !supportsGifContent(editorInfo?.contentMimeTypes))
-        ) {
-            if (isFullscreenMode()) {
-                AppLog.i("NovaBoardService", "GIF falls back to link in fullscreen editor")
-            }
-            sendGifLinkFallback(item, inputConnection)
-            return
-        }
-        Toast.makeText(this, getString(R.string.gif_preparing), Toast.LENGTH_SHORT).show()
-        runCatching {
-                val session = inputSession.token
-                gifShareExecutor.execute {
-                    runCatching { downloadGif(item) }
-                        .onSuccess { file ->
-                            mainHandler.post {
-                                runCatching {
-                                        if (inputSession.isCurrent(session)) {
-                                            commitGifFile(item, file)
-                                        } else {
-                                            file.delete()
-                                        }
-                                    }
-                                    .onFailure { error ->
-                                        AppLog.w("NovaBoardService", "GIF commit failed", error)
-                                        runCatching { sendGifLinkFallback(item, inputConnection) }
-                                        file.delete()
-                                    }
-                            }
-                        }
-                        .onFailure { error ->
-                            AppLog.w("NovaBoardService", "GIF download failed", error)
-                            mainHandler.post {
-                                if (inputSession.isCurrent(session)) {
-                                    Toast.makeText(
-                                            this,
-                                            getString(R.string.gif_download_failed),
-                                            Toast.LENGTH_SHORT,
-                                        )
-                                        .show()
-                                }
-                            }
-                        }
-                }
-            }
-            .onFailure { error ->
-                AppLog.w("NovaBoardService", "GIF insertion was cancelled", error)
-            }
-    }
-
-    private fun downloadGif(item: GifItem): File {
-        val root = File(cacheDir, AppConfig.GIF_CACHE_DIRECTORY).apply { mkdirs() }
-        val expirationTime = System.currentTimeMillis() - AppConfig.GIF_RETENTION_MS
-        root
-            .listFiles()
-            ?.filter { it.isFile && it.lastModified() < expirationTime }
-            ?.forEach(File::delete)
-        val destination = File(root, "${UUID.randomUUID()}.gif")
-        val connection =
-            (URL(item.contentUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 20_000
-                requestMethod = "GET"
-                setRequestProperty("Accept", "image/gif")
-            }
-        try {
-            check(connection.responseCode in 200..299) {
-                "GIF download returned HTTP ${connection.responseCode}"
-            }
-            check(
-                connection.contentLengthLong <= AppConfig.MAX_GIF_BYTES ||
-                    connection.contentLengthLong < 0
-            ) {
-                "GIF exceeds the temporary share size limit"
-            }
-            FileOutputStream(destination).use { output ->
-                connection.inputStream.use { input ->
-                    val buffer = ByteArray(AppConfig.DOWNLOAD_BUFFER_SIZE)
-                    var total = 0L
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        check(total <= AppConfig.MAX_GIF_BYTES) {
-                            "GIF exceeds the temporary share size limit"
-                        }
-                        output.write(buffer, 0, count)
-                    }
-                }
-            }
-            return destination
-        } catch (error: Exception) {
-            destination.delete()
-            throw error
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun commitGifFile(item: GifItem, file: File) {
-        runCatching {
-                val gifUri = Uri.parse("content://${AppConfig.GIF_SHARE_AUTHORITY}/${file.name}")
-                val inputConnection = currentInputConnection
-                if (inputConnection == null) {
-                    file.delete()
-                    return@runCatching
-                }
-                val inserted =
-                    runCatching {
-                            val contentInfo =
-                                InputContentInfo(
-                                    gifUri,
-                                    ClipDescription(item.title, arrayOf("image/gif")),
-                                    null,
-                                )
-                            contentInfo.requestPermission()
-                            inputConnection.commitContent(
-                                contentInfo,
-                                InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
-                                null,
-                            )
-                        }
-                        .getOrDefault(false)
-                if (inserted) {
-                    mainHandler.postDelayed({ file.delete() }, AppConfig.GIF_RETENTION_MS)
-                } else {
-                    file.delete()
-                    sendGifLinkFallback(item, inputConnection)
-                }
-            }
-            .onFailure { error ->
-                AppLog.w("NovaBoardService", "GIF commit crashed; falling back to link", error)
-                runCatching { sendGifLinkFallback(item, currentInputConnection) }
-                file.delete()
-            }
-    }
-
-    private fun sendGifLinkFallback(item: GifItem, inputConnection: InputConnection) {
-        val fallbackSent =
-            runCatching { inputConnection.commitText(item.contentUrl, 1) }.getOrDefault(false)
-        Toast.makeText(
-                this,
-                getString(
-                    if (fallbackSent) R.string.gif_link_fallback
-                    else R.string.gif_editor_unsupported
-                ),
-                Toast.LENGTH_SHORT,
-            )
-            .show()
-    }
-
-    /** Reads the system clipboard's first item into the dispatcher's platform-free shape. */
     private fun primaryClipSnapshot():
         com.novaboard.ime.clipboard.ClipboardPasteDispatcher.ClipSnapshot? {
         val clipboard =
@@ -1823,7 +1696,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (hotkeyController.isCtrlArmed() || hotkeyController.isAltArmed()) return false
         if (passwordEditorActive()) return false
         val ic = currentInputConnection ?: return false
-        val matcher = GestureMatcher(suggestionController.dictionarySnapshot())
+        val matcher =
+            GestureMatcher(
+                suggestionController.dictionarySnapshot(),
+                suggestionController.gestureContextBoosts(),
+            )
         val matched = matcher.match(trail).firstOrNull()?.word
         val word = matched ?: matcher.literalFallback(trail)
         if (word.isEmpty()) return false
@@ -1849,146 +1726,15 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     // ---- voice typing ----
 
     private fun toggleVoiceInput() {
-        if (listening) stopVoiceInput() else startVoiceInput()
+        voiceTyping.toggle()
     }
 
-    private fun startVoiceInput() {
-        if (
-            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
-                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
-                    PackageManager.PERMISSION_GRANTED
-        ) {
-            Toast.makeText(
-                    this,
-                    "Grant microphone access in NovaBoard settings first",
-                    Toast.LENGTH_LONG,
-                )
-                .show()
-            startActivity(
-                Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(MainActivity.EXTRA_REQUEST_MICROPHONE, true)
-            )
-            return
-        }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(
-                    this,
-                    "Speech recognition isn't available on this device",
-                    Toast.LENGTH_SHORT,
-                )
-                .show()
-            return
-        }
-        stopVoiceInput()
-        val session = inputSession.token
-        val recognizerGeneration = ++voiceRecognizerGeneration
-        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        speechRecognizer = recognizer
-        recognizer.setRecognitionListener(
-            object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {}
-
-                override fun onBeginningOfSpeech() {}
-
-                override fun onRmsChanged(rmsdB: Float) {}
-
-                override fun onBufferReceived(buffer: ByteArray?) {}
-
-                override fun onEndOfSpeech() {}
-
-                override fun onError(error: Int) {
-                    if (
-                        !acceptsInputSessionResult(
-                            resultSession = session,
-                            activeSession = inputSession.token,
-                            resultRecognizer = recognizerGeneration,
-                            activeRecognizer = voiceRecognizerGeneration,
-                        ) || recognizer !== speechRecognizer
-                    ) {
-                        recognizer.destroy()
-                        return
-                    }
-                    listening = false
-                    speechRecognizer = null
-                    recognizer.destroy()
-                    val message =
-                        if (
-                            error == SpeechRecognizer.ERROR_NO_MATCH ||
-                                error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                        ) {
-                            "No speech detected — tap the microphone and speak"
-                        } else {
-                            "Voice typing stopped (${voiceErrorMessage(error)})"
-                        }
-                    Toast.makeText(this@NovaBoardService, message, Toast.LENGTH_SHORT).show()
-                }
-
-                override fun onResults(results: Bundle?) {
-                    if (
-                        !acceptsInputSessionResult(
-                            resultSession = session,
-                            activeSession = inputSession.token,
-                            resultRecognizer = recognizerGeneration,
-                            activeRecognizer = voiceRecognizerGeneration,
-                        ) || recognizer !== speechRecognizer
-                    ) {
-                        recognizer.destroy()
-                        return
-                    }
-                    val text =
-                        results
-                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull()
-                    if (!text.isNullOrBlank()) currentInputConnection?.commitText("$text ", 1)
-                    listening = false
-                    recognizer.destroy()
-                    speechRecognizer = null
-                }
-
-                override fun onPartialResults(partialResults: Bundle?) {}
-
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            }
-        )
-        val intent =
-            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(
-                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                )
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            }
-        runCatching { recognizer.startListening(intent) }
-            .onSuccess { listening = true }
-            .onFailure {
-                AppLog.w("NovaBoardService", "Voice recognition could not start", it)
-                stopVoiceInput()
-                Toast.makeText(this, "Voice typing could not start", Toast.LENGTH_SHORT).show()
-            }
+    private fun showVoicePartial(text: String) {
+        if (!::suggestion2.isInitialized) return
+        suggestion1.text = ""
+        suggestion2.text = text
+        suggestion3.text = ""
     }
-
-    private fun stopVoiceInput() {
-        voiceRecognizerGeneration++
-        speechRecognizer?.stopListening()
-        speechRecognizer?.destroy()
-        speechRecognizer = null
-        listening = false
-    }
-
-    private fun voiceErrorMessage(error: Int): String =
-        when (error) {
-            SpeechRecognizer.ERROR_AUDIO -> "audio error"
-            SpeechRecognizer.ERROR_CLIENT -> "client error"
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "microphone permission required"
-            SpeechRecognizer.ERROR_NETWORK,
-            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network unavailable"
-            SpeechRecognizer.ERROR_NO_MATCH -> "no speech detected"
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "recognizer busy"
-            SpeechRecognizer.ERROR_SERVER -> "recognition server error"
-            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "speech timeout"
-            else -> "error $error"
-        }
 
     private fun isConversationEditor(info: EditorInfo?): Boolean {
         return info?.inputType?.let(::isConversationEditorInputType) == true

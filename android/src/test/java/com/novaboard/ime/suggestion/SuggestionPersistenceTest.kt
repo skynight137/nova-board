@@ -81,6 +81,54 @@ class SuggestionPersistenceTest {
     }
 
     @Test
+    fun gestureBoostsCombinePackRankAndPersonalCounts() {
+        val typing = TypingController()
+        val controller =
+            SuggestionController(
+                typing = typing,
+                editorAvailable = { true },
+                deleteSurroundingText = {},
+                commitText = {},
+                incognito = { false },
+                render = {},
+                loadPersonalWords = { emptyMap() },
+                savePersonalWords = {},
+                loadPersonalBigrams = { emptyMap() },
+                savePersonalBigrams = {},
+                loadLanguageBigrams = { mapOf("selamat" to listOf("kasih", "pagi")) },
+            )
+
+        typing.append("selamat")
+        controller.commitPendingWord()
+        typing.append("pagi")
+        controller.commitPendingWord()
+        typing.append("selamat")
+        controller.commitPendingWord()
+
+        // Previous word is "selamat": pack rank gives kasih 30 and pagi 24; the learned
+        // pair selamat->pagi (+20) lifts pagi above kasih.
+        val boosts = controller.gestureContextBoosts()
+        assertEquals(30, boosts["kasih"])
+        assertEquals(24 + 20, boosts["pagi"])
+    }
+
+    @Test
+    fun gestureBoostsEmptyWithoutPreviousWord() {
+        val controller =
+            SuggestionController(
+                typing = TypingController(),
+                editorAvailable = { true },
+                deleteSurroundingText = {},
+                commitText = {},
+                incognito = { false },
+                render = {},
+                loadLanguageBigrams = { mapOf("selamat" to listOf("pagi")) },
+            )
+
+        assertTrue(controller.gestureContextBoosts().isEmpty())
+    }
+
+    @Test
     fun pairLearningRespectsTheToggleAndIncognito() {
         fun run(enabled: Boolean, incognito: Boolean): List<Map<String, Map<String, Int>>> {
             val typing = TypingController()
