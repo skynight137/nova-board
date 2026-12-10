@@ -25,6 +25,9 @@ import android.view.inputmethod.InputMethodManager
  * state file: paste and key chords become exact, assertable data.
  */
 class TerminalEditorView(context: Context, private val onChanged: () -> Unit) : View(context) {
+
+    constructor(context: Context) : this(context, {})
+
     val buffer = TerminalTextBuffer()
 
     private val paint =

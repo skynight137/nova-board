@@ -658,6 +658,9 @@ class HotkeyController(
      * timeout = repeat takes over. The touch listener consumes the gesture, so no synthesized click
      * double-fires.
      */
+    // The action fires on ACTION_DOWN for key feel and the touch listener consumes
+    // the gesture; the click listener below is the accessibility performClick path.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun holdRepeatButton(
         context: Context,
         label: String,
@@ -671,6 +674,7 @@ class HotkeyController(
         return TextView(context)
             .apply { text = label }
             .also { view ->
+                view.setOnClickListener { onAction(action) }
                 val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
                 var downX = 0f
                 var downY = 0f

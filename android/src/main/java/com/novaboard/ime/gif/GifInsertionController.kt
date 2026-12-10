@@ -8,6 +8,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import android.widget.Toast
+import androidx.core.net.toUri
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.R
@@ -147,7 +148,7 @@ class GifInsertionController(
 
     private fun commitFile(item: GifItem, file: File) {
         runCatching {
-                val gifUri = Uri.parse("content://${AppConfig.GIF_SHARE_AUTHORITY}/${file.name}")
+                val gifUri = "content://${AppConfig.GIF_SHARE_AUTHORITY}/${file.name}".toUri()
                 val connection = inputConnection()
                 if (connection == null) {
                     file.delete()

@@ -9,6 +9,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.core.view.isVisible
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.hotkeys.HotkeyAction
@@ -32,6 +33,10 @@ class PanelSearchKeyboard(
     private val keyboardHeightPx: Int,
     showArrowKeys: Boolean = KeyboardPreferences.getBoolean(context, AppConfig.SHOW_ARROW_KEYS),
 ) : LinearLayout(context) {
+
+    /** Tools/preview constructor; the live keyboard is always built with a search field. */
+    constructor(context: Context) : this(context, EditText(context), 0)
+
     val keyboardView: KeyboardView
     private val hotkeysScroller: HorizontalScrollView
     private val searchHotkeyController: HotkeyController
@@ -47,7 +52,7 @@ class PanelSearchKeyboard(
                         (AppConfig.HOTKEYS_HEIGHT_DP * resources.displayMetrics.density).toInt(),
                     )
                 isHorizontalScrollBarEnabled = false
-                visibility = View.GONE
+                isVisible = false
             }
         val hotkeysRow =
             LinearLayout(context).apply {
@@ -97,10 +102,10 @@ class PanelSearchKeyboard(
 
     /** Show/hide the hotkeys bar, mirroring the main keyboard's hotkeys visibility. */
     fun setHotkeysVisible(visible: Boolean) {
-        hotkeysScroller.visibility = if (visible) View.VISIBLE else View.GONE
+        hotkeysScroller.isVisible = visible
     }
 
-    fun isHotkeysVisible() = hotkeysScroller.visibility == View.VISIBLE
+    fun isHotkeysVisible() = hotkeysScroller.isVisible
 
     /** Override the key area height (e.g. to mirror the measured main keyboard exactly). */
     fun setKeyboardHeight(px: Int) {
@@ -110,7 +115,7 @@ class PanelSearchKeyboard(
     }
 
     fun hotkeysRowExtraHeight(): Int =
-        if (hotkeysScroller.visibility == View.VISIBLE) {
+        if (hotkeysScroller.isVisible) {
             (AppConfig.HOTKEYS_HEIGHT_DP * resources.displayMetrics.density).toInt()
         } else {
             0

@@ -29,7 +29,7 @@ class ShareReceiverActivity : Activity() {
         val saved = storeSharedContent(intent)
         val message =
             when {
-                saved > 1 -> getString(R.string.share_saved_to_clipboard_count, saved)
+                saved > 1 -> resources.getQuantityString(R.plurals.share_saved_to_clipboard_count, saved, saved)
                 saved == 1 -> getString(R.string.share_saved_to_clipboard)
                 else -> getString(R.string.share_save_failed)
             }

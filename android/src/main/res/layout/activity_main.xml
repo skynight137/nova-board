@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FrameLayout root hosts the layout-preview FAB over the scrolling list. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    tools:ignore="MergeRootFrame">
 
     <ScrollView
         android:layout_width="match_parent"
@@ -47,6 +50,7 @@
                 android:layout_marginStart="@dimen/nb_space_6"
                 android:layout_marginEnd="@dimen/nb_space_6"
                 android:layout_marginTop="@dimen/nb_space_4"
+                android:autofillHints="none"
                 android:hint="@string/settings_search_hint"
                 android:imeOptions="actionSearch"
                 android:inputType="text"
@@ -85,6 +89,7 @@
                 android:gravity="center_vertical"
                 android:paddingTop="@dimen/nb_space_2"
                 android:paddingBottom="@dimen/nb_space_2"
+                android:paddingStart="0dp"
                 android:paddingEnd="@dimen/nb_space_6"
                 android:text="@string/keyboard_preferences" />
 
@@ -174,6 +179,7 @@
                 android:gravity="center_vertical"
                 android:paddingTop="@dimen/nb_space_2"
                 android:paddingBottom="@dimen/nb_space_2"
+                android:paddingStart="0dp"
                 android:paddingEnd="@dimen/nb_space_6"
                 android:text="@string/settings_section_app" />
 
