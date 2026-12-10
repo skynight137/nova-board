@@ -1824,7 +1824,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         if (hotkeyController.isCtrlArmed() || hotkeyController.isAltArmed()) return false
         if (passwordEditorActive()) return false
         val ic = currentInputConnection ?: return false
-        val matcher = GestureMatcher(suggestionController.dictionarySnapshot())
+        val matcher =
+            GestureMatcher(
+                suggestionController.dictionarySnapshot(),
+                suggestionController.gestureContextBoosts(),
+            )
         val matched = matcher.match(trail).firstOrNull()?.word
         val word = matched ?: matcher.literalFallback(trail)
         if (word.isEmpty()) return false

@@ -91,6 +91,9 @@ class SuggestionEngine {
         baseBigrams = merged
     }
 
+    /** The pack-bigram next words recorded for [previous] (empty when none). */
+    fun baseBigramNexts(previous: String): List<String> = baseBigrams[previous] ?: emptyList()
+
 
 
     /** Whether [word] is already vocabulary: in an enabled pack or personally learned. */
