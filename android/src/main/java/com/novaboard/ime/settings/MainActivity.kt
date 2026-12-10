@@ -445,7 +445,12 @@ class MainActivity : AppCompatActivity() {
                         R.string.image_clipboard_history,
                         R.string.image_clipboard_history_summary,
                         AppConfig.IMAGE_CLIPBOARD_HISTORY,
-                    )
+                    ),
+                    PreferenceSpec(
+                        R.string.clipboard_suggestion,
+                        R.string.clipboard_suggestion_summary,
+                        AppConfig.CLIPBOARD_SUGGESTION,
+                    ),
                 ),
                 onContent = { content ->
                     addChoiceRow(

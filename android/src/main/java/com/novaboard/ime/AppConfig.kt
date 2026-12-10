@@ -121,6 +121,7 @@ object AppConfig {
     const val AUTOCORRECT_EXCEPTIONS = "autocorrect_exceptions_v1"
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
+    const val CLIPBOARD_SUGGESTION = "clipboard_suggestion"
     /** Total non-pinned clipboard rows kept (text AND images). See ClipboardHistoryManager. */
     const val CLIPBOARD_MAX_ITEMS = "clipboard_max_items"
     /** Days an unpinned clip survives untouched before expiry. 0 = never expire. */

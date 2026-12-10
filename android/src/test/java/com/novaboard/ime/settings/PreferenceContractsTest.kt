@@ -21,6 +21,7 @@ class PreferenceContractsTest {
         assertEquals(true, defaultBooleanPreference(AppConfig.EMOJI_SUGGESTIONS))
         assertEquals(false, defaultBooleanPreference(AppConfig.SPELL_CHECK))
         assertEquals(false, defaultBooleanPreference(AppConfig.BLOCK_OFFENSIVE_WORDS))
+        assertEquals(false, defaultBooleanPreference(AppConfig.CLIPBOARD_SUGGESTION))
         assertEquals(true, defaultBooleanPreference(AppConfig.PERSONAL_BIGRAM_LEARNING))
         assertEquals(false, defaultBooleanPreference(AppConfig.IMAGE_CLIPBOARD_HISTORY))
         assertEquals(null, defaultBooleanPreference(AppConfig.CLEAR_TYPING_DATA))

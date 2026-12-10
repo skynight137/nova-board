@@ -243,6 +243,8 @@
     <string name="arrow_keys_summary">Show arrow keys on the keyboard</string>
     <string name="key_popups_summary">Show a pop-up when tapping a key</string>
     <string name="image_clipboard_history_summary">Keep copied images in private NovaBoard storage; disabled by default</string>
+    <string name="clipboard_suggestion">Clipboard suggestion</string>
+    <string name="clipboard_suggestion_summary">Offer freshly copied text in the suggestion strip for one-tap paste (long-press dismisses it)</string>
     <string name="delete_saved_image_clips">Delete saved image clips</string>
     <string name="delete_saved_image_clips_summary">Remove stored image clipboard items and private files; text clips are kept</string>
     <string name="delete_saved_image_clips_confirmation">This removes saved image clipboard items from NovaBoard. Text clipboard history will remain.</string>
