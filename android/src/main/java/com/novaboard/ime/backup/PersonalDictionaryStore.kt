@@ -61,4 +61,52 @@ object PersonalDictionaryStore {
         words.entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .map { it.key to it.value }
+
+    fun loadBigrams(context: Context): Map<String, Map<String, Int>> =
+        decodeBigrams(
+            KeyboardPreferences.snapshotSettings(context)[AppConfig.PERSONAL_BIGRAMS] as? String
+        )
+
+    fun saveBigrams(context: Context, bigrams: Map<String, Map<String, Int>>) {
+        KeyboardPreferences.applySettings(
+            context,
+            mapOf(AppConfig.PERSONAL_BIGRAMS to encodeBigrams(bigrams)),
+        )
+    }
+
+    /** Serialises learned word pairs as {"previous":{"next":count,...},...}. */
+    fun encodeBigrams(bigrams: Map<String, Map<String, Int>>): String {
+        val json = JSONObject()
+        for ((previous, nexts) in bigrams) {
+            val inner = JSONObject()
+            for ((next, count) in nexts) inner.put(next, count)
+            json.put(previous, inner)
+        }
+        return json.toString()
+    }
+
+    /** Parses stored word pairs; malformed or unusable entries are dropped like in [decode]. */
+    fun decodeBigrams(raw: String?): Map<String, Map<String, Int>> {
+        if (raw == null) return emptyMap()
+        return runCatching {
+                val json = JSONObject(raw)
+                buildMap {
+                    val previousKeys = json.keys()
+                    while (previousKeys.hasNext()) {
+                        val previous = previousKeys.next()
+                        val inner = json.optJSONObject(previous) ?: continue
+                        val nexts = buildMap {
+                            val nextKeys = inner.keys()
+                            while (nextKeys.hasNext()) {
+                                val next = nextKeys.next()
+                                val count = inner.optInt(next, 0)
+                                if (next.length >= 2 && count > 0) put(next, count)
+                            }
+                        }
+                        if (previous.length >= 2 && nexts.isNotEmpty()) put(previous, nexts)
+                    }
+                }
+            }
+            .getOrDefault(emptyMap())
+    }
 }

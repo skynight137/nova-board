@@ -20,8 +20,18 @@ class PreferenceContractsTest {
         assertEquals(false, defaultBooleanPreference(AppConfig.AUTO_CORRECT))
         assertEquals(true, defaultBooleanPreference(AppConfig.EMOJI_SUGGESTIONS))
         assertEquals(false, defaultBooleanPreference(AppConfig.SPELL_CHECK))
+        assertEquals(true, defaultBooleanPreference(AppConfig.PERSONAL_BIGRAM_LEARNING))
         assertEquals(false, defaultBooleanPreference(AppConfig.IMAGE_CLIPBOARD_HISTORY))
         assertEquals(null, defaultBooleanPreference(AppConfig.CLEAR_TYPING_DATA))
+    }
+
+    @Test
+    fun oneHandedModeNormalizesToTheThreeDockingValues() {
+        assertEquals(0, normalizeOneHandedMode(0))
+        assertEquals(1, normalizeOneHandedMode(1))
+        assertEquals(2, normalizeOneHandedMode(2))
+        assertEquals(0, normalizeOneHandedMode(3))
+        assertEquals(0, normalizeOneHandedMode(-1))
     }
 
     @Test

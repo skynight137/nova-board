@@ -90,6 +90,12 @@
                 android:text="@string/personal_dictionary" />
 
             <Button
+                android:id="@+id/btnSnippets"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/text_expansion" />
+
+            <Button
                 android:id="@+id/btnEmojiSettings"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"

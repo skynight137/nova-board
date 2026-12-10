@@ -55,6 +55,63 @@ class SuggestionPersistenceTest {
     }
 
     @Test
+    fun finishingTwoWordsPersistsTheirPair() {
+        val typing = TypingController()
+        val bigramSaves = mutableListOf<Map<String, Map<String, Int>>>()
+        val controller =
+            SuggestionController(
+                typing = typing,
+                editorAvailable = { true },
+                deleteSurroundingText = {},
+                commitText = {},
+                incognito = { false },
+                render = {},
+                loadPersonalWords = { emptyMap() },
+                savePersonalWords = {},
+                loadPersonalBigrams = { emptyMap() },
+                savePersonalBigrams = { bigramSaves.add(it) },
+            )
+
+        typing.append("selamat")
+        controller.commitPendingWord()
+        typing.append("pagi")
+        controller.commitPendingWord()
+
+        assertEquals(mapOf("selamat" to mapOf("pagi" to 1)), bigramSaves.last())
+    }
+
+    @Test
+    fun pairLearningRespectsTheToggleAndIncognito() {
+        fun run(enabled: Boolean, incognito: Boolean): List<Map<String, Map<String, Int>>> {
+            val typing = TypingController()
+            val saves = mutableListOf<Map<String, Map<String, Int>>>()
+            val controller =
+                SuggestionController(
+                    typing = typing,
+                    editorAvailable = { true },
+                    deleteSurroundingText = {},
+                    commitText = {},
+                    incognito = { incognito },
+                    render = {},
+                    loadPersonalWords = { emptyMap() },
+                    savePersonalWords = {},
+                    loadPersonalBigrams = { emptyMap() },
+                    savePersonalBigrams = { saves.add(it) },
+                    personalBigramLearningEnabled = { enabled },
+                )
+            typing.append("selamat")
+            controller.commitPendingWord()
+            typing.append("pagi")
+            controller.commitPendingWord()
+            return saves
+        }
+
+        assertTrue(run(enabled = false, incognito = false).isEmpty())
+        assertTrue(run(enabled = true, incognito = true).isEmpty())
+        assertTrue(run(enabled = true, incognito = false).isNotEmpty())
+    }
+
+    @Test
     fun removingAPersonalWordPersistsTheRemoval() {
         val store = mutableMapOf("selamat" to 40, "pagi" to 10)
         val saves = mutableListOf<Map<String, Int>>()

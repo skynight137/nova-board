@@ -109,6 +109,9 @@ object AppConfig {
     const val EMOJI_FONT = "emoji_font"
     const val CLEAR_TYPING_DATA = "clear_typing_data"
     const val PERSONAL_DICTIONARY = "personal_dictionary_v1"
+    const val SNIPPETS = "text_snippets_v1"
+    const val PERSONAL_BIGRAMS = "personal_bigrams_v1"
+    const val PERSONAL_BIGRAM_LEARNING = "personal_bigram_learning"
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
     /** Total non-pinned clipboard rows kept (text AND images). See ClipboardHistoryManager. */
@@ -118,6 +121,13 @@ object AppConfig {
     const val DEFAULT_CLIPBOARD_MAX_ITEMS_INDEX = 2 // 40 rows — the historical cap
     const val DEFAULT_CLIPBOARD_MAX_AGE_INDEX = 0 // 0 = keep forever (historical behavior)
     const val KEYBOARD_HEIGHT_SCALE = "keyboard_height_scale"
+    const val ONE_HANDED_MODE = "one_handed_mode"
+    const val ONE_HANDED_OFF = 0
+    const val ONE_HANDED_LEFT = 1
+    const val ONE_HANDED_RIGHT = 2
+
+    /** Width the keyboard occupies in one-handed mode, as a percent of the screen width. */
+    const val ONE_HANDED_WIDTH_PERCENT = 78
     const val TOOLBAR_ORDER = "toolbar_order"
     const val HOTKEY_LOCK_ENABLED = "hotkey_lock_enabled"
     const val HOTKEY_ORDER = "hotkey_order"

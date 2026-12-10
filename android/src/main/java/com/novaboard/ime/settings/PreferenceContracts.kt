@@ -14,6 +14,7 @@ private val booleanPreferenceDefaults =
         "auto_capitalise" to true,
         "double_space_period" to true,
         "next_word_suggestions" to true,
+        "personal_bigram_learning" to true,
         "auto_correct" to false,
         "emoji_suggestions" to true,
         "spell_check" to false,
@@ -29,3 +30,6 @@ fun defaultBooleanPreference(key: String): Boolean? = booleanPreferenceDefaults[
 
 /** Stored emoji font values are intentionally limited to the two renderers the app supports. */
 fun normalizeEmojiFont(value: String?): String = if (value == "google") "google" else "system"
+
+/** One-handed mode values: 0 = off, 1 = docked left, 2 = docked right; anything else is off. */
+fun normalizeOneHandedMode(value: Int): Int = if (value in 0..2) value else 0

@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -34,7 +35,9 @@ import com.novaboard.ime.AppConfig
 import com.novaboard.ime.BuildConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.backup.BackupCodec
+import com.novaboard.ime.backup.BackupCrypto
 import com.novaboard.ime.backup.BackupData
+import com.novaboard.ime.backup.BackupDecryptException
 import com.novaboard.ime.backup.BackupFormatException
 import com.novaboard.ime.backup.BackupManager
 import com.novaboard.ime.backup.PersonalDictionaryStore
@@ -58,6 +61,9 @@ class MainActivity : AppCompatActivity() {
                 if (granted) R.string.voice_permission_granted else R.string.voice_permission_denied
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
+    /** Passphrase for an in-flight encrypted export; consumed (and cleared) by [createBackup]. */
+    private var pendingExportPassphrase: String? = null
+
     private val createBackup =
         registerForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.CreateDocument(
@@ -66,7 +72,11 @@ class MainActivity : AppCompatActivity() {
         ) { destination ->
             if (destination == null) return@registerForActivityResult
             runCatching {
-                val json = BackupManager.createBackup(this)
+                val plain = BackupManager.createBackup(this)
+                val passphrase = pendingExportPassphrase
+                pendingExportPassphrase = null
+                val json =
+                    if (passphrase != null) BackupCrypto.encrypt(plain, passphrase) else plain
                 contentResolver.openOutputStream(destination)?.use { stream ->
                     stream.write(json.toByteArray(Charsets.UTF_8))
                 } ?: error("no output stream")
@@ -85,19 +95,74 @@ class MainActivity : AppCompatActivity() {
         ) { source ->
             if (source == null) return@registerForActivityResult
             runCatching {
-                val text =
-                    contentResolver.openInputStream(source)?.bufferedReader()?.readText()
-                        ?: error("no input stream")
-                BackupCodec.decode(text)
+                contentResolver.openInputStream(source)?.bufferedReader()?.readText()
+                    ?: error("no input stream")
             }
-                .onSuccess { data -> showImportBackupDialog(data) }
+                .onSuccess { text ->
+                    if (BackupCrypto.isEncrypted(text)) {
+                        showDecryptBackupDialog(text)
+                    } else {
+                        decodeAndConfirmBackup(text)
+                    }
+                }
                 .onFailure {
                     AppLog.e("MainActivity", "Failed to read backup", it)
-                    val message =
-                        if (it is BackupFormatException) R.string.backup_invalid_file
-                        else R.string.backup_import_failed
-                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, R.string.backup_import_failed, Toast.LENGTH_LONG).show()
                 }
+        }
+
+    /** Decodes a plain backup document and asks for confirmation before applying it. */
+    private fun decodeAndConfirmBackup(text: String) {
+        runCatching { BackupCodec.decode(text) }
+            .onSuccess { data -> showImportBackupDialog(data) }
+            .onFailure {
+                AppLog.e("MainActivity", "Failed to decode backup", it)
+                val message =
+                    if (it is BackupFormatException) R.string.backup_invalid_file
+                    else R.string.backup_import_failed
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+    }
+
+    /** Asks for the passphrase of an encrypted backup, then continues as a plain import. */
+    private fun showDecryptBackupDialog(envelopeText: String) {
+        val field = passphraseField(getString(R.string.backup_passphrase))
+        val container =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), 0)
+                addView(field)
+            }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.backup_encrypted_title)
+            .setMessage(R.string.backup_encrypted_prompt)
+            .setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.backup_decrypt_action) { _, _ ->
+                runCatching { BackupCodec.decode(BackupCrypto.decrypt(envelopeText, field.text.toString())) }
+                    .onSuccess { data -> showImportBackupDialog(data) }
+                    .onFailure {
+                        AppLog.e("MainActivity", "Failed to open encrypted backup", it)
+                        val message =
+                            when (it) {
+                                is BackupDecryptException -> R.string.backup_wrong_passphrase
+                                is BackupFormatException -> R.string.backup_invalid_file
+                                else -> R.string.backup_import_failed
+                            }
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    }
+            }
+            .show()
+    }
+
+    /** A password-style text field for the backup passphrase dialogs. */
+    private fun passphraseField(hint: String): EditText =
+        EditText(this).apply {
+            this.hint = hint
+            inputType =
+                android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
         }
     private val createReport =
         registerForActivityResult(
@@ -229,6 +294,23 @@ class MainActivity : AppCompatActivity() {
                         AppConfig.HOTKEY_LOCK_ENABLED,
                     ),
                 ),
+                onContent = { content ->
+                    addChoiceRow(
+                        content,
+                        title = getString(R.string.one_handed_mode),
+                        summary = getString(R.string.one_handed_mode_summary),
+                        valueLabel = { idx ->
+                            when (idx) {
+                                AppConfig.ONE_HANDED_LEFT -> getString(R.string.one_handed_left)
+                                AppConfig.ONE_HANDED_RIGHT -> getString(R.string.one_handed_right)
+                                else -> getString(R.string.one_handed_off)
+                            }
+                        },
+                        currentIndex = { KeyboardPreferences.getOneHandedMode(this) },
+                        maxIndex = 2,
+                        onPick = { idx -> KeyboardPreferences.setOneHandedMode(this, idx) },
+                    )
+                },
             )
         }
         findViewById<Button>(R.id.btnHotkeyOrder).setOnClickListener {
@@ -275,6 +357,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.next_word_suggestions,
                         R.string.next_word_suggestions_summary,
                         AppConfig.NEXT_WORD_SUGGESTIONS,
+                    ),
+                    PreferenceSpec(
+                        R.string.personal_bigram_learning,
+                        R.string.personal_bigram_learning_summary,
+                        AppConfig.PERSONAL_BIGRAM_LEARNING,
                     ),
                     PreferenceSpec(
                         R.string.auto_correct,
@@ -324,6 +411,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnPersonalDictionary).setOnClickListener {
             showPersonalDictionaryPage()
         }
+        findViewById<Button>(R.id.btnSnippets).setOnClickListener { showSnippetsPage() }
         findViewById<Button>(R.id.btnEmojiSettings).setOnClickListener {
             showPreferencePage(
                 R.string.emoji,
@@ -426,6 +514,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnTypingSettings, R.drawable.ic_typing)
         setSettingsRowIcon(R.id.btnLanguageSettings, R.drawable.ic_language)
         setSettingsRowIcon(R.id.btnPersonalDictionary, R.drawable.ic_personal_dictionary)
+        setSettingsRowIcon(R.id.btnSnippets, R.drawable.ic_snippets)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
@@ -529,10 +618,64 @@ class MainActivity : AppCompatActivity() {
             }
     }
 
+    /** Offers a plain or passphrase-encrypted backup, then opens the document picker. */
     private fun launchBackupExport() {
+        val options =
+            arrayOf(
+                getString(R.string.backup_export_plain),
+                getString(R.string.backup_export_encrypted),
+            )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.export_backup)
+            .setItems(options) { _, which ->
+                if (which == 1) showExportPassphraseDialog() else startBackupDocument()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Collects and confirms the passphrase for an encrypted export. */
+    private fun showExportPassphraseDialog() {
+        val first = passphraseField(getString(R.string.backup_passphrase))
+        val second = passphraseField(getString(R.string.backup_passphrase_confirm))
+        val container =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), 0)
+                addView(first)
+                addView(second)
+            }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.backup_encrypted_title)
+            .setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.backup_encrypt_action) { _, _ ->
+                val passphrase = first.text.toString()
+                when {
+                    passphrase.isEmpty() ->
+                        Toast.makeText(this, R.string.backup_passphrase_empty, Toast.LENGTH_LONG)
+                            .show()
+                    passphrase != second.text.toString() ->
+                        Toast.makeText(
+                                this,
+                                R.string.backup_passphrase_mismatch,
+                                Toast.LENGTH_LONG,
+                            )
+                            .show()
+                    else -> {
+                        pendingExportPassphrase = passphrase
+                        startBackupDocument()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun startBackupDocument() {
         try {
             createBackup.launch("NovaBoard-backup.json")
         } catch (_: ActivityNotFoundException) {
+            pendingExportPassphrase = null
             Toast.makeText(this, R.string.backup_export_failed, Toast.LENGTH_LONG).show()
         }
     }
@@ -912,6 +1055,149 @@ class MainActivity : AppCompatActivity() {
         }
         rebuild()
         showSettingsContentPage(R.string.personal_dictionary, content, includePreview = false)
+    }
+
+    /**
+     * The text-expansion management page: every snippet (shortcut -> expansion) with a
+     * delete button per item, plus an add dialog. Writes go through
+     * [com.novaboard.ime.snippets.SnippetStore]; the IME reads the store when a word is
+     * finished, so edits apply to the next typed shortcut immediately.
+     */
+    private fun showSnippetsPage() {
+        val content =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(8), dp(16), dp(24))
+            }
+        fun rebuild() {
+            content.removeAllViews()
+            val snippets = com.novaboard.ime.snippets.SnippetStore.load(this)
+            val header =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(8))
+                }
+            header.addView(
+                TextView(this).apply {
+                    text = getString(R.string.text_expansion_count, snippets.size)
+                    textSize = 13f
+                    setTextColor(getColor(R.color.kb_toolbar_icon))
+                    layoutParams =
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+            )
+            header.addView(
+                Button(this).apply {
+                    text = getString(R.string.snippet_add)
+                    setOnClickListener { showAddSnippetDialog { rebuild() } }
+                }
+            )
+            content.addView(header)
+            if (snippets.isEmpty()) {
+                content.addView(
+                    TextView(this).apply {
+                        text = getString(R.string.text_expansion_empty)
+                        textSize = 14f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                        setPadding(0, dp(8), 0, 0)
+                    }
+                )
+                return
+            }
+            for ((code, expansion) in com.novaboard.ime.snippets.SnippetStore.sortedEntries(snippets)) {
+                val row =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(6), 0, dp(6))
+                    }
+                val labels =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams =
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                labels.addView(
+                    TextView(this).apply {
+                        text = code
+                        textSize = 16f
+                        setTextColor(getColor(R.color.kb_key_text))
+                    }
+                )
+                labels.addView(
+                    TextView(this).apply {
+                        text = expansion
+                        textSize = 13f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                    }
+                )
+                row.addView(labels)
+                row.addView(
+                    ImageButton(this).apply {
+                        setImageResource(R.drawable.ic_delete)
+                        contentDescription = getString(R.string.snippet_delete)
+                        setBackgroundColor(Color.TRANSPARENT)
+                        setColorFilter(getColor(R.color.kb_toolbar_icon))
+                        minimumWidth = dp(40)
+                        minimumHeight = dp(40)
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                        setOnClickListener {
+                            val updated =
+                                com.novaboard.ime.snippets.SnippetStore.load(this@MainActivity)
+                                    .toMutableMap()
+                            updated.remove(code)
+                            com.novaboard.ime.snippets.SnippetStore.save(this@MainActivity, updated)
+                            rebuild()
+                        }
+                    }
+                )
+                content.addView(row)
+            }
+        }
+        rebuild()
+        showSettingsContentPage(R.string.text_expansion, content, includePreview = false)
+    }
+
+    /** Collects a shortcut + expansion pair and stores it after validation. */
+    private fun showAddSnippetDialog(onSaved: () -> Unit) {
+        val codeField =
+            EditText(this).apply {
+                hint = getString(R.string.snippet_code)
+                setSingleLine(true)
+            }
+        val expansionField =
+            EditText(this).apply { hint = getString(R.string.snippet_expansion) }
+        val container =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), 0)
+                addView(codeField)
+                addView(expansionField)
+            }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.snippet_add)
+            .setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val code = codeField.text.toString().trim()
+                val expansion = expansionField.text.toString().trim()
+                when {
+                    !com.novaboard.ime.snippets.SnippetStore.isValidCode(code) ->
+                        Toast.makeText(this, R.string.snippet_code_invalid, Toast.LENGTH_LONG).show()
+                    expansion.isEmpty() ->
+                        Toast.makeText(this, R.string.snippet_expansion_empty, Toast.LENGTH_LONG)
+                            .show()
+                    else -> {
+                        val updated =
+                            com.novaboard.ime.snippets.SnippetStore.load(this).toMutableMap()
+                        updated[code] = expansion
+                        com.novaboard.ime.snippets.SnippetStore.save(this, updated)
+                        onSaved()
+                    }
+                }
+            }
+            .show()
     }
 
     /**

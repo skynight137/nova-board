@@ -29,6 +29,28 @@ class PersonalDictionaryStoreTest {
     }
 
     @Test
+    fun bigramEncodeDecodeRoundTripsPairs() {
+        val bigrams = mapOf("selamat" to mapOf("pagi" to 7, "makan" to 2), "terima" to mapOf("kasih" to 3))
+
+        assertEquals(
+            bigrams,
+            PersonalDictionaryStore.decodeBigrams(PersonalDictionaryStore.encodeBigrams(bigrams)),
+        )
+    }
+
+    @Test
+    fun bigramDecodeDropsInvalidEntries() {
+        val decoded =
+            PersonalDictionaryStore.decodeBigrams(
+                """{"a": {"pagi": 3}, "selamat": {"pagi": 0, "makan": 2}, "kosong": {}}"""
+            )
+
+        assertEquals(mapOf("selamat" to mapOf("makan" to 2)), decoded)
+        assertTrue(PersonalDictionaryStore.decodeBigrams(null).isEmpty())
+        assertTrue(PersonalDictionaryStore.decodeBigrams("junk").isEmpty())
+    }
+
+    @Test
     fun sortedEntriesOrdersByCountDescendingThenAlphabetically() {
         val sorted =
             PersonalDictionaryStore.sortedEntries(

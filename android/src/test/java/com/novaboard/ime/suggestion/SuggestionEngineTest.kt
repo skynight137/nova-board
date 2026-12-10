@@ -138,6 +138,60 @@ class SuggestionEngineTest {
     }
 
     @Test
+    fun learnedPairsArePredictedInObservationOrder() {
+        val engine = SuggestionEngine()
+        engine.learnBigram("selamat", "pagi")
+        engine.learnBigram("selamat", "pagi")
+        engine.learnBigram("selamat", "makan")
+
+        assertEquals(listOf("pagi", "makan"), engine.suggest("", "selamat"))
+    }
+
+    @Test
+    fun learnedPairOutranksThePackBigram() {
+        val engine = engineWithPack()
+        engine.setBaseBigrams(mapOf("terima" to listOf("kasih", "jabatan")))
+        engine.learnBigram("terima", "banyak")
+
+        val predictions = engine.suggest("", "terima")
+
+        assertEquals("banyak", predictions.first())
+        assertTrue(predictions.contains("kasih"))
+    }
+
+    @Test
+    fun restoringPairsTrimsToThePerPreviousCap() {
+        val engine = SuggestionEngine()
+        val nexts = (1..12).associate { "word$it" to it }
+
+        engine.restorePersonalBigrams(mapOf("halo" to nexts))
+
+        assertEquals(8, engine.personalBigrams().getValue("halo").size)
+        assertEquals(12, engine.personalBigrams().getValue("halo")["word12"])
+    }
+
+    @Test
+    fun removingAWordPurgesPairsInvolvingIt() {
+        val engine = SuggestionEngine()
+        engine.learnBigram("halo", "pagi")
+        engine.learnBigram("pagi", "makan")
+
+        engine.removePersonalWord("pagi")
+
+        assertTrue(engine.personalBigrams().isEmpty())
+    }
+
+    @Test
+    fun clearingLearnedDataAlsoClearsPairs() {
+        val engine = SuggestionEngine()
+        engine.learnBigram("halo", "pagi")
+
+        engine.clearLearnedData()
+
+        assertTrue(engine.personalBigrams().isEmpty())
+    }
+
+    @Test
     fun clearingLearnedDataRestoresTheBaseDictionary() {
         val engine = engineWithPack()
         engine.learn("novaboard")

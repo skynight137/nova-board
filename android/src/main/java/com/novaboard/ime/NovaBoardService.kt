@@ -107,6 +107,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private lateinit var emojiPanelContainer: android.widget.FrameLayout
     private lateinit var overlayPanelContainer: android.widget.FrameLayout
     private var keyboardRootView: android.view.View? = null
+
+    /** The inflated container root (parent of [keyboardRootView]) and the one-handed
+     * side-control column docked beside the keyboard while one-handed mode is on. */
+    private var containerRootView: android.widget.FrameLayout? = null
+    private var oneHandedControls: android.view.View? = null
     private lateinit var keyboardSurface: android.view.View
     private lateinit var panelSearchField: android.widget.EditText
     private lateinit var panelCloseButton: android.widget.ImageButton
@@ -202,6 +207,14 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             markMisspelled = { word, separator -> applyMisspellingSpan(word, separator) },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
+            loadPersonalBigrams = { PersonalDictionaryStore.loadBigrams(this) },
+            savePersonalBigrams = { bigrams -> PersonalDictionaryStore.saveBigrams(this, bigrams) },
+            personalBigramLearningEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.PERSONAL_BIGRAM_LEARNING)
+            },
+            snippetFor = { code ->
+                com.novaboard.ime.snippets.SnippetStore.load(this)[code]
+            },
             render = { list ->
                 val views = listOf(suggestion1, suggestion2, suggestion3)
                 views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
@@ -216,7 +229,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 refreshSuggestionsIfReady()
                 return@OnSharedPreferenceChangeListener
             }
-            if (key == AppConfig.PERSONAL_DICTIONARY) {
+            if (key == AppConfig.ONE_HANDED_MODE) {
+                applyOneHandedLayout()
+            }
+            if (key == AppConfig.PERSONAL_DICTIONARY || key == AppConfig.PERSONAL_BIGRAMS) {
                 // The stored words changed (a backup import, or the dictionary
                 // management page); pick them up live and re-render the strip.
                 suggestionController.reloadPersonalWords()
@@ -311,6 +327,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         emojiPanelContainer = root.findViewById(R.id.emojiPanelContainer)
         overlayPanelContainer = root.findViewById(R.id.overlayPanelContainer)
         keyboardRootView = root.findViewById(R.id.keyboardRoot)
+        containerRootView = root as? android.widget.FrameLayout
+        oneHandedControls = null
+        applyOneHandedLayout()
         keyboardSurface = root.findViewById(R.id.keyboardSurface)
         incognitoBanner = root.findViewById(R.id.incognitoBanner)
         incognitoBanner.setOnClickListener {
@@ -1574,6 +1593,86 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             else -> Unit
         }
         scheduleSuggestionsRefresh()
+    }
+
+    /**
+     * Docks the keyboard to one side at reduced width (one-handed mode). The whole keyboard
+     * column (strip, keys, panels) lives inside [keyboardRootView], so narrowing that one
+     * view shrinks everything consistently; a control column with exit/switch buttons fills
+     * the freed space on the opposite side.
+     */
+    private fun applyOneHandedLayout() {
+        val container = containerRootView ?: return
+        val column = keyboardRootView ?: return
+        val params = column.layoutParams as? android.widget.FrameLayout.LayoutParams ?: return
+        oneHandedControls?.let { container.removeView(it) }
+        oneHandedControls = null
+        val mode = KeyboardPreferences.getOneHandedMode(this)
+        if (mode == AppConfig.ONE_HANDED_OFF) {
+            params.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            params.gravity = android.view.Gravity.NO_GRAVITY
+            column.layoutParams = params
+            return
+        }
+        val screenWidth = resources.displayMetrics.widthPixels
+        val keyboardWidth = screenWidth * AppConfig.ONE_HANDED_WIDTH_PERCENT / 100
+        params.width = keyboardWidth
+        params.gravity =
+            if (mode == AppConfig.ONE_HANDED_LEFT) android.view.Gravity.START
+            else android.view.Gravity.END
+        column.layoutParams = params
+        val controls = buildOneHandedControls(mode, screenWidth - keyboardWidth)
+        container.addView(controls)
+        oneHandedControls = controls
+    }
+
+    /** The exit/switch button column shown in the space freed by one-handed docking. */
+    private fun buildOneHandedControls(mode: Int, widthPx: Int): View {
+        val themed = keyboardContext ?: this
+        val column =
+            LinearLayout(themed).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                layoutParams =
+                    android.widget.FrameLayout.LayoutParams(
+                            widthPx,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
+                        .apply {
+                            gravity =
+                                if (mode == AppConfig.ONE_HANDED_LEFT) android.view.Gravity.END
+                                else android.view.Gravity.START
+                        }
+            }
+        fun controlButton(iconRes: Int, descriptionRes: Int, action: () -> Unit) =
+            ImageButton(themed).apply {
+                setImageResource(iconRes)
+                contentDescription = getString(descriptionRes)
+                background = null
+                setColorFilter(getColor(R.color.kb_toolbar_icon))
+                val size = (48 * resources.displayMetrics.density).toInt()
+                layoutParams = LinearLayout.LayoutParams(size, size).apply { topMargin = size / 3 }
+                setOnClickListener { action() }
+            }
+        column.addView(
+            controlButton(R.drawable.ic_fullscreen, R.string.cd_one_handed_expand) {
+                KeyboardPreferences.setOneHandedMode(this, AppConfig.ONE_HANDED_OFF)
+            }
+        )
+        column.addView(
+            controlButton(
+                if (mode == AppConfig.ONE_HANDED_LEFT) R.drawable.ic_arrow_right
+                else R.drawable.ic_arrow_left,
+                R.string.cd_one_handed_switch,
+            ) {
+                KeyboardPreferences.setOneHandedMode(
+                    this,
+                    if (mode == AppConfig.ONE_HANDED_LEFT) AppConfig.ONE_HANDED_RIGHT
+                    else AppConfig.ONE_HANDED_LEFT,
+                )
+            }
+        )
+        return column
     }
 
     private fun refreshSuggestionsIfReady() {
