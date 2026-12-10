@@ -26,6 +26,15 @@ class PreferenceContractsTest {
     }
 
     @Test
+    fun oneHandedModeNormalizesToTheThreeDockingValues() {
+        assertEquals(0, normalizeOneHandedMode(0))
+        assertEquals(1, normalizeOneHandedMode(1))
+        assertEquals(2, normalizeOneHandedMode(2))
+        assertEquals(0, normalizeOneHandedMode(3))
+        assertEquals(0, normalizeOneHandedMode(-1))
+    }
+
+    @Test
     fun emojiFontNormalizationFailsClosedToSystem() {
         assertEquals("system", normalizeEmojiFont(null))
         assertEquals("system", normalizeEmojiFont("unsupported"))

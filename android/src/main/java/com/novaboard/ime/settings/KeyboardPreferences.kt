@@ -37,6 +37,22 @@ object KeyboardPreferences {
             .apply()
     }
 
+    /** One-handed docking: [AppConfig.ONE_HANDED_OFF] / LEFT / RIGHT. */
+    fun getOneHandedMode(context: Context): Int =
+        normalizeOneHandedMode(
+            context
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getInt(AppConfig.ONE_HANDED_MODE, AppConfig.ONE_HANDED_OFF)
+        )
+
+    fun setOneHandedMode(context: Context, mode: Int) {
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(AppConfig.ONE_HANDED_MODE, normalizeOneHandedMode(mode))
+            .apply()
+    }
+
     /** Days an unpinned clip survives untouched; stored as index into [CLIPBOARD_AGE_CHOICES]. */
     fun getClipboardMaxAgeDays(context: Context): Int =
         context

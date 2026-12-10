@@ -37,6 +37,8 @@
     </plurals>
     <string name="cd_tools">Tools</string>
     <string name="cd_expand_tools">Expand tools</string>
+    <string name="cd_one_handed_expand">Exit one-handed mode</string>
+    <string name="cd_one_handed_switch">Switch one-handed side</string>
     <string name="cd_collapse_tools">Collapse tools</string>
     <string name="cd_clipboard">Clipboard</string>
     <string name="cd_draft">Draft pad</string>
@@ -131,6 +133,11 @@
     <string name="clipboard">Clipboard</string>
     <string name="layout_preview">Preview keyboard</string>
     <string name="keyboard_height">Keyboard height</string>
+    <string name="one_handed_mode">One-handed mode</string>
+    <string name="one_handed_mode_summary">Shrink the keyboard to one side for one-thumb typing</string>
+    <string name="one_handed_off">Off</string>
+    <string name="one_handed_left">Left</string>
+    <string name="one_handed_right">Right</string>
     <string name="keyboard_height_value">%1$d%% height</string>
     <string name="typing">Typing</string>
     <string name="languages">Languages</string>

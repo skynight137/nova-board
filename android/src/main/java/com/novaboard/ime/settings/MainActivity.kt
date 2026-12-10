@@ -294,6 +294,23 @@ class MainActivity : AppCompatActivity() {
                         AppConfig.HOTKEY_LOCK_ENABLED,
                     ),
                 ),
+                onContent = { content ->
+                    addChoiceRow(
+                        content,
+                        title = getString(R.string.one_handed_mode),
+                        summary = getString(R.string.one_handed_mode_summary),
+                        valueLabel = { idx ->
+                            when (idx) {
+                                AppConfig.ONE_HANDED_LEFT -> getString(R.string.one_handed_left)
+                                AppConfig.ONE_HANDED_RIGHT -> getString(R.string.one_handed_right)
+                                else -> getString(R.string.one_handed_off)
+                            }
+                        },
+                        currentIndex = { KeyboardPreferences.getOneHandedMode(this) },
+                        maxIndex = 2,
+                        onPick = { idx -> KeyboardPreferences.setOneHandedMode(this, idx) },
+                    )
+                },
             )
         }
         findViewById<Button>(R.id.btnHotkeyOrder).setOnClickListener {
