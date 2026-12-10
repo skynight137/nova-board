@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/skynight137/nova-board/compare/v1.8.0...v1.9.0) (2026-12-10)
+
+
+### Features
+
+* **settings:** add personal dictionary management page ([81c650f](https://github.com/skynight137/nova-board/commit/81c650fe7e7141a577055342e57f65fb090a85e1))
+
 # [1.8.0](https://github.com/skynight137/nova-board/compare/v1.7.0...v1.8.0) (2026-12-10)
 
 
