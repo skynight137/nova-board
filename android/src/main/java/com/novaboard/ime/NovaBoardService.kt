@@ -13,6 +13,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.speech.RecognitionListener
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.SuggestionSpan
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.KeyCharacterMap
@@ -190,6 +193,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             emojiForWord = { word ->
                 EmojiSuggestions.forWord(word)?.takeIf { EmojiSupport.isSupported(it) }
             },
+            // Terminals get no underline: the span round-trip assumes a rich editor.
+            spellCheckEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.SPELL_CHECK) &&
+                    !typeNullEditorActive() &&
+                    !passwordEditorActive()
+            },
+            markMisspelled = { word, separator -> applyMisspellingSpan(word, separator) },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
             render = { list ->
@@ -1264,6 +1274,34 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 }
             }
         return merged
+    }
+
+    /**
+     * Underlines the just-committed word as misspelled: the word plus its trailing
+     * separator are deleted and re-committed in one batch, the word carrying a
+     * FLAG_MISSPELLED [SuggestionSpan]. Only relative InputConnection operations are
+     * used — absolute cursor positions can be stale at this point in the key dispatch.
+     * Whether anything is actually drawn is the editor's business: native text fields
+     * render the red underline and offer tap corrections, other editors may ignore
+     * the span entirely.
+     */
+    private fun applyMisspellingSpan(word: String, separator: String) {
+        val ic = currentInputConnection ?: return
+        val spanned = SpannableString(word + separator)
+        spanned.setSpan(
+            SuggestionSpan(this, arrayOf<String>(), SuggestionSpan.FLAG_MISSPELLED),
+            0,
+            word.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        try {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(word.length + separator.length, 0)
+            ic.commitText(spanned, 1)
+            ic.endBatchEdit()
+        } catch (e: Exception) {
+            AppLog.i("NovaBoardService", "misspelling span failed: $e")
+        }
     }
 
     /**

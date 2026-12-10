@@ -285,6 +285,11 @@ class MainActivity : AppCompatActivity() {
                         R.string.emoji_suggestions_summary,
                         AppConfig.EMOJI_SUGGESTIONS,
                     ),
+                    PreferenceSpec(
+                        R.string.spell_check,
+                        R.string.spell_check_summary,
+                        AppConfig.SPELL_CHECK,
+                    ),
                 ),
             )
         }

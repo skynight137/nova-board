@@ -83,6 +83,12 @@ class SuggestionEngine {
 
 
 
+    /** Whether [word] is already vocabulary: in an enabled pack or personally learned. */
+    fun isKnownWord(word: String): Boolean {
+        val w = word.lowercase()
+        return w in wordFrequency || w in personalFrequency
+    }
+
     /**
      * The most likely intended word for a just-finished [word], or null when the word is
      * already known or no confident correction exists. Adjacent-letter transpositions

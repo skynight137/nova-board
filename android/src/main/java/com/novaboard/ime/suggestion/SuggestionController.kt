@@ -52,6 +52,13 @@ class SuggestionController(
     private val emojiSuggestionsEnabled: () -> Boolean = { false },
     /** The emoji to offer for a word, glyph-support already applied; null for none. */
     private val emojiForWord: (String) -> String? = { null },
+    /** Whether spell-check underlining is enabled in Settings. */
+    private val spellCheckEnabled: () -> Boolean = { false },
+    /**
+     * Marks the just-committed word as misspelled in the editor; receives the word and
+     * the exact separator text that was committed after it.
+     */
+    private val markMisspelled: (String, String) -> Unit = { _, _ -> },
 ) {
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
@@ -145,7 +152,19 @@ class SuggestionController(
         val separator = commitSeparator()
         if (correction == null || correction == word) {
             lastCorrection = null
+            // Known-ness is judged before the commit learns the word: a first-time
+            // word is underlined even though it joins the personal dictionary now.
+            val wasKnown = engine.isKnownWord(word)
             commitPendingWord()
+            if (
+                spellCheckEnabled() &&
+                    !incognito() &&
+                    word.length >= 3 &&
+                    word.all { it.isLetter() } &&
+                    !wasKnown
+            ) {
+                markMisspelled(word, separator)
+            }
             return
         }
         deleteSurroundingText(word.length + separator.length)

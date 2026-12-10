@@ -17,6 +17,8 @@ class SuggestionControllerTest {
         var autoCorrect = true
         var emojiOn = true
         var emoji: String? = null
+        var spellOn = true
+        val misspelled = mutableListOf<Pair<String, String>>()
         val effects = mutableListOf<String>()
         var rendered: List<String>? = null
 
@@ -31,6 +33,8 @@ class SuggestionControllerTest {
                 autoCorrectEnabled = { autoCorrect },
                 emojiSuggestionsEnabled = { emojiOn },
                 emojiForWord = { emoji },
+                spellCheckEnabled = { spellOn },
+                markMisspelled = { w, s -> misspelled += w to s },
                 render = { list ->
                     effects += "render"
                     rendered = list
@@ -209,6 +213,44 @@ class SuggestionControllerTest {
         h.controller.refresh()
 
         assertFalse(h.rendered!!.contains("❤️"))
+    }
+
+    @Test
+    fun finishWordMarksAnUnknownWordAsMisspelled() {
+        val h = Harness()
+        h.packs = listOf(mapOf("the" to 100))
+        h.autoCorrect = false
+        h.type("blorp")
+
+        h.controller.finishWord {
+            h.effects += "commit: "
+            " "
+        }
+
+        assertEquals(listOf("blorp" to " "), h.misspelled)
+    }
+
+    @Test
+    fun finishWordDoesNotMarkKnownWordsOrWhenSpellCheckIsOff() {
+        val known = Harness()
+        known.packs = listOf(mapOf("the" to 100))
+        known.autoCorrect = false
+        known.type("the")
+        known.controller.finishWord {
+            known.effects += "commit: "
+            " "
+        }
+        assertTrue(known.misspelled.isEmpty())
+
+        val off = Harness()
+        off.spellOn = false
+        off.autoCorrect = false
+        off.type("blorp")
+        off.controller.finishWord {
+            off.effects += "commit: "
+            " "
+        }
+        assertTrue(off.misspelled.isEmpty())
     }
 
     @Test
