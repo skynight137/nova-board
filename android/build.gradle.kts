@@ -144,6 +144,12 @@ android {
         disable += "ConstantLocale"
         disable += "IconLocation"
         disable += "DefaultLocale"
+        // Version-freshness checks embed the latest available version in their
+        // message, so they can never match a frozen baseline; Dependabot owns
+        // update notifications instead.
+        disable += "AndroidGradlePluginVersion"
+        disable += "GradleDependency"
+        disable += "NewerVersionAvailable"
     }
 }
 

@@ -19,7 +19,7 @@
         errorLine2="                                                                                     ~~~~">
         <location
             file="src/main/java/com/novaboard/ime/settings/MainActivity.kt"
-            line="2123"
+            line="1358"
             column="86"/>
     </issue>
 
@@ -46,112 +46,13 @@
     </issue>
 
     <issue
-        id="AndroidGradlePluginVersion"
-        message="A newer version of Gradle than 9.8.0 is available: 9.9.4"
-        errorLine1="distributionUrl=https\://services.gradle.org/distributions/gradle-9.8.0-bin.zip"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/wrapper/gradle-wrapper.properties"
-            line="4"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="AndroidGradlePluginVersion"
-        message="A newer version of com.android.application than 9.4.1 is available: 9.5.3"
-        errorLine1="android-gradle-plugin = &quot;9.4.1&quot;"
-        errorLine2="                        ~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/libs.versions.toml"
-            line="3"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.compose:compose-bom than 2026.09.00 is available: 2026.12.00"
-        errorLine1="compose-bom = &quot;2026.09.00&quot;"
-        errorLine2="              ~~~~~~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/libs.versions.toml"
-            line="4"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.compose.material3:material3 than 1.5.0-alpha29 is available: 1.5.0"
-        errorLine1="compose-material3 = &quot;1.5.0-alpha29&quot;"
-        errorLine2="                    ~~~~~~~~~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/libs.versions.toml"
-            line="6"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.compose.ui:ui-tooling than 1.11.4 is available: 1.13.1"
-        errorLine1="ui-tooling = &quot;1.11.4&quot;"
-        errorLine2="             ~~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/libs.versions.toml"
-            line="13"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.11.0 is available: 2.11.1"
-        errorLine1="viewmodel-lifecycle = &quot;2.11.0&quot;"
-        errorLine2="                      ~~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/libs.versions.toml"
-            line="14"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of com.diffplug.spotless than 8.10.3 is available: 8.12.0"
-        errorLine1="spotless = &quot;8.10.3&quot;"
-        errorLine2="           ~~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/libs.versions.toml"
-            line="7"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.4.20 is available: 2.5.0"
-        errorLine1="kotlin = &quot;2.4.20&quot;"
-        errorLine2="         ~~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/libs.versions.toml"
-            line="8"
-            column="10"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of org.json:json than 20240303 is available: 20260814"
-        errorLine1="json = &quot;20240303&quot;"
-        errorLine2="       ~~~~~~~~~~">
-        <location
-            file="$HOME/nova-board/gradle/libs.versions.toml"
-            line="10"
-            column="8"/>
-    </issue>
-
-    <issue
         id="UseCompatTextViewDrawableApis"
         message="Use `TextViewCompat.setCompoundDrawableTintList()`"
         errorLine1="            header.compoundDrawableTintList ="
         errorLine2="            ^">
         <location
             file="src/main/java/com/novaboard/ime/settings/MainActivity.kt"
-            line="643"
+            line="641"
             column="13"/>
     </issue>
 
@@ -162,7 +63,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/novaboard/ime/settings/MainActivity.kt"
-            line="724"
+            line="722"
             column="13"/>
     </issue>
 
@@ -261,7 +162,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/novaboard/ime/settings/MainActivity.kt"
-            line="242"
+            line="240"
             column="17"/>
     </issue>
 
@@ -1038,7 +939,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/novaboard/ime/settings/MainActivity.kt"
-            line="265"
+            line="263"
             column="25"/>
     </issue>
 
@@ -1049,7 +950,7 @@
         errorLine2="                        ^">
         <location
             file="src/main/java/com/novaboard/ime/settings/MainActivity.kt"
-            line="1047"
+            line="1045"
             column="25"/>
     </issue>
 
@@ -1236,7 +1137,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="205"
+            line="211"
             column="20"/>
     </issue>
 
@@ -1247,7 +1148,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="206"
+            line="212"
             column="20"/>
     </issue>
 
@@ -1258,7 +1159,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="207"
+            line="213"
             column="20"/>
     </issue>
 
@@ -1269,7 +1170,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="208"
+            line="214"
             column="20"/>
     </issue>
 
@@ -1280,7 +1181,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="209"
+            line="215"
             column="20"/>
     </issue>
 
@@ -1291,7 +1192,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="210"
+            line="216"
             column="20"/>
     </issue>
 
@@ -1302,7 +1203,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="212"
+            line="218"
             column="24"/>
     </issue>
 
