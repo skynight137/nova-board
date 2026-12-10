@@ -130,6 +130,10 @@ android {
 
     lint {
         abortOnError = true
+        // Existing warnings are frozen in the baseline; any new issue fails CI.
+        // Regenerate deliberately with :android:updateLintBaseline after triage.
+        warningsAsErrors = true
+        baseline = file("lint-baseline.xml")
         disable += "HardwareIds"
         disable += "HardcodedText"
         disable += "LongLogTag"
@@ -140,6 +144,12 @@ android {
         disable += "ConstantLocale"
         disable += "IconLocation"
         disable += "DefaultLocale"
+        // Version-freshness checks embed the latest available version in their
+        // message, so they can never match a frozen baseline; Dependabot owns
+        // update notifications instead.
+        disable += "AndroidGradlePluginVersion"
+        disable += "GradleDependency"
+        disable += "NewerVersionAvailable"
     }
 }
 

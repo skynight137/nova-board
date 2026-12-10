@@ -23,6 +23,16 @@ class WordSetStoreTest {
     }
 
     @Test
+    fun normalizeWordAcceptsSingleWordsAndRejectsTheRest() {
+        assertEquals("coffee", WordSetStore.normalizeWord("  Coffee "))
+        assertEquals("don't", WordSetStore.normalizeWord("don't"))
+        assertEquals(null, WordSetStore.normalizeWord("x"))
+        assertEquals(null, WordSetStore.normalizeWord("two words"))
+        assertEquals(null, WordSetStore.normalizeWord("42"))
+        assertEquals(null, WordSetStore.normalizeWord("   "))
+    }
+
+    @Test
     fun decodeToleratesMissingOrMalformedData() {
         assertTrue(WordSetStore.decode(null).isEmpty())
         assertTrue(WordSetStore.decode("").isEmpty())

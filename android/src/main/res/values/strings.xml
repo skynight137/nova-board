@@ -160,7 +160,7 @@
     <string name="delete_all_words_confirmation">Remove every learned word? They will no longer be suggested.</string>
     <string name="personal_dictionary_cleared">Personal dictionary cleared</string>
     <string name="blocked_words">Blocked words</string>
-    <string name="blocked_words_empty">No blocked words yet. Long-press a suggestion to block it, and it will never be suggested again.</string>
+    <string name="blocked_words_empty">No blocked words yet. Long-press a suggestion to block it, or add a word here, and it will never be suggested again.</string>
     <string name="blocked_word_count">%1$d blocked words</string>
     <string name="unblock_word">Unblock word</string>
     <string name="unblock_all_words">Unblock all</string>
@@ -202,11 +202,21 @@
     <string name="block_offensive_words">Block offensive words</string>
     <string name="block_offensive_words_summary">Never suggest or learn words from the bundled offensive list (typing them manually still works)</string>
     <string name="autocorrect_exceptions">Autocorrect exceptions</string>
-    <string name="autocorrect_exceptions_summary">%1$d words autocorrect leaves alone, learned when you undo a correction</string>
+    <plurals name="autocorrect_exceptions_summary">
+        <item quantity="one">%1$d word autocorrect leaves alone, learned when you undo a correction</item>
+        <item quantity="other">%1$d words autocorrect leaves alone, learned when you undo a correction</item>
+    </plurals>
     <string name="autocorrect_exceptions_none">No exceptions yet. Undoing an autocorrection teaches NovaBoard to leave that word alone.</string>
     <string name="clear_autocorrect_exceptions">Clear exceptions</string>
     <string name="clear_autocorrect_exceptions_confirmation">Clear every autocorrect exception? Those words can be corrected again.</string>
     <string name="autocorrect_exceptions_cleared">Autocorrect exceptions cleared</string>
+    <string name="add_word">Add word</string>
+    <string name="add_blocked_word">Block a word</string>
+    <string name="add_exception">Add exception</string>
+    <string name="word_hint">Word</string>
+    <string name="word_invalid">Enter a single word of at least 2 characters, with no spaces</string>
+    <string name="delete_exception">Delete exception</string>
+    <string name="autocorrect_exceptions_empty">No exceptions yet. Undoing an autocorrection teaches NovaBoard to leave that word alone, or add one here.</string>
     <string name="emoji">Emoji</string>
     <string name="sound_vibration">Sound &amp; vibration</string>
     <string name="keyboard_preferences">Keyboard preferences</string>
@@ -233,6 +243,8 @@
     <string name="arrow_keys_summary">Show arrow keys on the keyboard</string>
     <string name="key_popups_summary">Show a pop-up when tapping a key</string>
     <string name="image_clipboard_history_summary">Keep copied images in private NovaBoard storage; disabled by default</string>
+    <string name="clipboard_suggestion">Clipboard suggestion</string>
+    <string name="clipboard_suggestion_summary">Offer freshly copied text in the suggestion strip for one-tap paste (long-press dismisses it)</string>
     <string name="delete_saved_image_clips">Delete saved image clips</string>
     <string name="delete_saved_image_clips_summary">Remove stored image clipboard items and private files; text clips are kept</string>
     <string name="delete_saved_image_clips_confirmation">This removes saved image clipboard items from NovaBoard. Text clipboard history will remain.</string>

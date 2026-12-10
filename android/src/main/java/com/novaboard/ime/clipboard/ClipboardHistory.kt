@@ -204,6 +204,7 @@ class ClipboardHistoryManager(private val context: Context) {
     private val items = mutableListOf<ClipboardItem>()
     private var nextId = 1L
     private var listener: (() -> Unit)? = null
+    private val changedListeners = mutableListOf<() -> Unit>()
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var stopped = false
@@ -253,6 +254,11 @@ class ClipboardHistoryManager(private val context: Context) {
 
     fun removeOnChangedListener() {
         listener = null
+    }
+
+    /** Additional change listener (the panel owns [setOnChangedListener]'s slot). */
+    fun addOnChangedListener(l: () -> Unit) {
+        synchronized(changedListeners) { changedListeners += l }
     }
 
     /**
@@ -416,7 +422,12 @@ class ClipboardHistoryManager(private val context: Context) {
     }
 
     private fun notifyChanged() {
-        mainHandler.post { if (!stopped) listener?.invoke() }
+        mainHandler.post {
+            if (!stopped) {
+                listener?.invoke()
+                synchronized(changedListeners) { changedListeners.toList() }.forEach { it() }
+            }
+        }
     }
 
     /**

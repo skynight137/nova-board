@@ -64,6 +64,30 @@ class PersonalDictionaryStoreTest {
     }
 
     @Test
+    fun addWordBoostsToManualCountWithoutLowering() {
+        val words = mapOf("zebra" to 5, "yak" to 80)
+
+        assertEquals(50, PersonalDictionaryStore.addWord(words, "zebra")["zebra"])
+        assertEquals(80, PersonalDictionaryStore.addWord(words, "yak")["yak"])
+        assertEquals(50, PersonalDictionaryStore.addWord(words, "new")["new"])
+    }
+
+    @Test
+    fun purgeFromBigramsRemovesEveryPairInvolvingTheWord() {
+        val bigrams =
+            mapOf(
+                "selamat" to mapOf("pagi" to 5, "malam" to 2),
+                "pagi" to mapOf("selamat" to 1),
+                "terima" to mapOf("kasih" to 9),
+            )
+
+        assertEquals(
+            mapOf("selamat" to mapOf("malam" to 2), "terima" to mapOf("kasih" to 9)),
+            PersonalDictionaryStore.purgeFromBigrams(bigrams, "pagi"),
+        )
+    }
+
+    @Test
     fun sortedBigramEntriesOrdersByCountThenPairAlphabetically() {
         val sorted =
             PersonalDictionaryStore.sortedBigramEntries(

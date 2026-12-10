@@ -34,6 +34,7 @@ import android.widget.Toast
 import com.novaboard.ime.backup.PersonalDictionaryStore
 import com.novaboard.ime.backup.WordSetStore
 import com.novaboard.ime.clipboard.ClipType
+import com.novaboard.ime.clipboard.ClipboardChipPolicy
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.clipboard.ClipboardItem
 import com.novaboard.ime.clipboard.ClipboardPanel
@@ -266,10 +267,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             saveAutocorrectExceptions = { words ->
                 WordSetStore.save(this, AppConfig.AUTOCORRECT_EXCEPTIONS, words)
             },
-            render = { list ->
-                val views = listOf(suggestion1, suggestion2, suggestion3)
-                views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
-            },
+            render = { list -> renderSuggestions(list) },
         )
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
@@ -291,6 +289,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
             if (key == AppConfig.SHOW_SUGGESTIONS) {
                 applySuggestionBarVisibility()
+            }
+            if (key == AppConfig.CLIPBOARD_SUGGESTION) {
+                updateClipboardChip()
+                refreshSuggestionsIfReady()
             }
             if (
                 key == AppConfig.BLOCKED_WORDS ||
@@ -347,6 +349,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         AppLog.i("NovaBoardService", "Input method service created")
         ThemeManager.applyStored(this)
         clipboardHistory = ClipboardHistoryManager(this)
+        clipboardHistory.addOnChangedListener {
+            updateClipboardChip()
+            refreshSuggestionsIfReady()
+        }
         clipboardHistory.start()
         val preferences = getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
         if (preferences.getBoolean(AppConfig.CLEAR_TYPING_DATA, false)) {
@@ -427,6 +433,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             ?.let { show -> hotkeysScroller.visibility = if (show) View.VISIBLE else View.GONE }
         keyboardView.setShiftState(false)
         updateAutoCapitalisation()
+        updateClipboardChip()
         scheduleSuggestionsRefresh()
     }
 
@@ -1313,9 +1320,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     ic.deleteSurroundingText(beforeChars, afterChars)
 
                 override fun surroundingTextBeforeCursor(): String? {
-                    // getSurroundingText exposes the editable context even when getTextBeforeCursor
-                    // is withheld (common in webviews), so quick-delete can still find word
-                    // boundaries.
+                    // getSurroundingText (API 31+) exposes the editable context even when
+                    // getTextBeforeCursor is withheld (common in webviews), so quick-delete
+                    // can still find word boundaries. Older devices fall back to null.
+                    if (android.os.Build.VERSION.SDK_INT < 31) return null
                     //
                     // Diagnostic: Chrome's web editors were caught serving a stale EMPTY
                     // getTextBeforeCursor right after a successful deleteSurroundingText (device
@@ -1346,12 +1354,92 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
 
     // ---- suggestions ----
 
+    // ---- clipboard suggestion chip ----
+
+    /** The fresh clip currently offered in the strip's centre slot, if any. */
+    private var clipboardChip: ClipboardItem? = null
+
+    /** Identity of the last pasted/dismissed chip, so it is not offered again. */
+    private var dismissedChipId = -1L
+    private var dismissedChipCreatedAtMs = -1L
+
+    /** Whether the centre slot currently shows the chip instead of a suggestion. */
+    private var clipboardChipShowing = false
+
+    /**
+     * Recomputes the offered clip. Gated by the Settings toggle (default off),
+     * incognito, and password editors — copied text must never surface there.
+     */
+    private fun updateClipboardChip() {
+        clipboardChip =
+            if (
+                !::clipboardHistory.isInitialized ||
+                    !KeyboardPreferences.getBoolean(this, AppConfig.CLIPBOARD_SUGGESTION) ||
+                    KeyboardPreferences.isIncognitoMode(this) ||
+                    passwordEditorActive()
+            ) {
+                null
+            } else {
+                ClipboardChipPolicy.chipItem(
+                    clipboardHistory.getItems(),
+                    System.currentTimeMillis(),
+                    dismissedChipId,
+                    dismissedChipCreatedAtMs,
+                )
+            }
+    }
+
+    private fun dismissClipboardChip() {
+        clipboardChip?.let {
+            dismissedChipId = it.id
+            dismissedChipCreatedAtMs = it.createdAtMs
+        }
+        clipboardChip = null
+        clipboardChipShowing = false
+    }
+
+    /** Renders the strip, substituting the clipboard chip while no word is in flight. */
+    private fun renderSuggestions(list: List<String>) {
+        val chip = clipboardChip
+        if (chip != null && typing.currentWord.isEmpty() && !passwordEditorActive()) {
+            clipboardChipShowing = true
+            suggestion1.text = ""
+            suggestion2.text = ClipboardChipPolicy.preview(chip.text.orEmpty())
+            suggestion3.text = ""
+            return
+        }
+        if (chip != null && typing.currentWord.isNotEmpty()) {
+            // Typing past the chip dismisses it, like Gboard.
+            dismissClipboardChip()
+        }
+        clipboardChipShowing = false
+        val views = listOf(suggestion1, suggestion2, suggestion3)
+        views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
+    }
+
+    private fun pasteClipboardChip() {
+        val chip = clipboardChip ?: return
+        val text = chip.text ?: return
+        currentInputConnection?.commitText(text, 1)
+        if (::clipboardHistory.isInitialized) clipboardHistory.touch(chip.id)
+        dismissClipboardChip()
+        refreshSuggestionsIfReady()
+    }
+
     private fun wireSuggestions() {
         val views = listOf(suggestion1, suggestion2, suggestion3)
         views.forEach { tv ->
-            tv.setOnClickListener { pickSuggestion(tv.text.toString()) }
+            tv.setOnClickListener {
+                if (clipboardChipShowing && tv === suggestion2) pasteClipboardChip()
+                else pickSuggestion(tv.text.toString())
+            }
             tv.setOnLongClickListener {
-                confirmSuggestionLongPress(tv.text.toString())
+                if (clipboardChipShowing && tv === suggestion2) {
+                    dismissClipboardChip()
+                    refreshSuggestionsIfReady()
+                } else {
+                    confirmSuggestionLongPress(tv.text.toString())
+                }
                 true
             }
         }

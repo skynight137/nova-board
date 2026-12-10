@@ -23,6 +23,7 @@ private val booleanPreferenceDefaults =
         "sound_on_keypress" to false,
         "vibration_on_keypress" to false,
         "image_clipboard_history" to false,
+        "clipboard_suggestion" to false,
         "hotkey_lock_enabled" to true,
     )
 
