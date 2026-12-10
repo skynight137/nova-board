@@ -166,6 +166,13 @@
     <string name="unblock_all_words">Unblock all</string>
     <string name="unblock_all_words_confirmation">Unblock every word? They can be suggested again.</string>
     <string name="blocked_words_cleared">Blocked words cleared</string>
+    <string name="personal_bigrams">Personal bigrams</string>
+    <string name="personal_bigrams_empty">No learned word pairs yet. Pairs you type are learned automatically and improve next-word predictions.</string>
+    <string name="personal_bigram_count">%1$d learned pairs</string>
+    <string name="delete_pair">Delete pair</string>
+    <string name="delete_all_pairs">Delete all pairs</string>
+    <string name="delete_all_pairs_confirmation">Remove every learned word pair? Next-word predictions will fall back to the dictionary.</string>
+    <string name="personal_bigrams_cleared">Personal bigrams cleared</string>
     <string name="remove_learned_word_title">Remove “%1$s”?</string>
     <string name="remove_learned_word_message">“%1$s” will be forgotten and no longer suggested from your learned words.</string>
     <string name="block_word_title">Block “%1$s”?</string>

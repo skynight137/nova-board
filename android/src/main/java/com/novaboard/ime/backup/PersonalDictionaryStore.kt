@@ -62,6 +62,23 @@ object PersonalDictionaryStore {
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .map { it.key to it.value }
 
+    /**
+     * Display order for the pairs management screen: strongest pairs first, ties
+     * alphabetical by previous then next word. Each entry is (previous, next, count).
+     */
+    fun sortedBigramEntries(
+        bigrams: Map<String, Map<String, Int>>
+    ): List<Triple<String, String, Int>> =
+        bigrams
+            .flatMap { (previous, nexts) ->
+                nexts.map { (next, count) -> Triple(previous, next, count) }
+            }
+            .sortedWith(
+                compareByDescending<Triple<String, String, Int>> { it.third }
+                    .thenBy { it.first }
+                    .thenBy { it.second }
+            )
+
     fun loadBigrams(context: Context): Map<String, Map<String, Int>> =
         decodeBigrams(
             KeyboardPreferences.snapshotSettings(context)[AppConfig.PERSONAL_BIGRAMS] as? String

@@ -422,6 +422,9 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnSnippets).setOnClickListener { showSnippetsPage() }
         findViewById<Button>(R.id.btnBlockedWords).setOnClickListener { showBlockedWordsPage() }
+        findViewById<Button>(R.id.btnPersonalBigrams).setOnClickListener {
+            showPersonalBigramsPage()
+        }
         findViewById<Button>(R.id.btnEmojiSettings).setOnClickListener {
             showPreferencePage(
                 R.string.emoji,
@@ -526,6 +529,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnPersonalDictionary, R.drawable.ic_personal_dictionary)
         setSettingsRowIcon(R.id.btnSnippets, R.drawable.ic_snippets)
         setSettingsRowIcon(R.id.btnBlockedWords, R.drawable.ic_blocked_words)
+        setSettingsRowIcon(R.id.btnPersonalBigrams, R.drawable.ic_personal_bigrams)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
@@ -557,6 +561,7 @@ class MainActivity : AppCompatActivity() {
                     R.id.btnPersonalDictionary,
                     R.id.btnSnippets,
                     R.id.btnBlockedWords,
+                    R.id.btnPersonalBigrams,
                     R.id.btnEmojiSettings,
                     R.id.btnClipboardSettings,
                     R.id.btnSoundSettings,
@@ -652,6 +657,7 @@ class MainActivity : AppCompatActivity() {
                 settingsDestination(R.id.btnPersonalDictionary, "learned words vocabulary"),
                 settingsDestination(R.id.btnSnippets, "text expansion abbreviations shortcuts"),
                 settingsDestination(R.id.btnBlockedWords, "blocked blacklist offensive filter banned"),
+                settingsDestination(R.id.btnPersonalBigrams, "word pairs learned prediction bigrams"),
                 settingsDestination(R.id.btnEmojiSettings, "emoji"),
                 settingsDestination(R.id.btnClipboardSettings, "history clips saved"),
                 settingsDestination(R.id.btnSoundSettings, "voice microphone vibration audio"),
@@ -1414,6 +1420,131 @@ class MainActivity : AppCompatActivity() {
         }
         rebuild()
         showSettingsContentPage(R.string.blocked_words, content, includePreview = false)
+    }
+
+    /**
+     * The learned word pairs behind next-word prediction, strongest first, with
+     * per-pair delete and delete-all. Writes go through [PersonalDictionaryStore];
+     * the service watches the key and reloads live.
+     */
+    private fun showPersonalBigramsPage() {
+        val content =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(8), dp(16), dp(24))
+            }
+        fun rebuild() {
+            content.removeAllViews()
+            val entries =
+                PersonalDictionaryStore.sortedBigramEntries(
+                    PersonalDictionaryStore.loadBigrams(this)
+                )
+            if (entries.isEmpty()) {
+                content.addView(
+                    TextView(this).apply {
+                        text = getString(R.string.personal_bigrams_empty)
+                        textSize = 14f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                        setPadding(0, dp(8), 0, 0)
+                    }
+                )
+                return
+            }
+            val header =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(8))
+                }
+            header.addView(
+                TextView(this).apply {
+                    text = getString(R.string.personal_bigram_count, entries.size)
+                    textSize = 13f
+                    setTextColor(getColor(R.color.kb_toolbar_icon))
+                    layoutParams =
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+            )
+            header.addView(
+                Button(this).apply {
+                    text = getString(R.string.delete_all_pairs)
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(R.string.delete_all_pairs)
+                            .setMessage(R.string.delete_all_pairs_confirmation)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.delete) { _, _ ->
+                                PersonalDictionaryStore.saveBigrams(
+                                    this@MainActivity,
+                                    emptyMap(),
+                                )
+                                Toast.makeText(
+                                        this@MainActivity,
+                                        R.string.personal_bigrams_cleared,
+                                        Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
+                                rebuild()
+                            }
+                            .show()
+                    }
+                }
+            )
+            content.addView(header)
+            for ((previous, next, count) in entries) {
+                val row =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(6), 0, dp(6))
+                    }
+                row.addView(
+                    TextView(this).apply {
+                        text = "$previous → $next"
+                        textSize = 16f
+                        setTextColor(getColor(R.color.kb_key_text))
+                        layoutParams =
+                            LinearLayout.LayoutParams(
+                                0,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                1f,
+                            )
+                    }
+                )
+                row.addView(
+                    TextView(this).apply {
+                        text = count.toString()
+                        textSize = 12f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                        setPadding(0, 0, dp(8), 0)
+                    }
+                )
+                row.addView(
+                    ImageButton(this).apply {
+                        setImageResource(R.drawable.ic_delete)
+                        contentDescription = getString(R.string.delete_pair)
+                        setBackgroundColor(Color.TRANSPARENT)
+                        setColorFilter(getColor(R.color.kb_toolbar_icon))
+                        minimumWidth = dp(40)
+                        minimumHeight = dp(40)
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                        setOnClickListener {
+                            val updated =
+                                PersonalDictionaryStore.loadBigrams(this@MainActivity)
+                                    .mapValues { it.value.toMutableMap() }
+                                    .toMutableMap()
+                            updated[previous]?.remove(next)
+                            if (updated[previous]?.isEmpty() == true) updated.remove(previous)
+                            PersonalDictionaryStore.saveBigrams(this@MainActivity, updated)
+                            rebuild()
+                        }
+                    }
+                )
+                content.addView(row)
+            }
+        }
+        rebuild()
+        showSettingsContentPage(R.string.personal_bigrams, content, includePreview = false)
     }
 
     /**

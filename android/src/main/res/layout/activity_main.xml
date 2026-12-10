@@ -131,6 +131,12 @@
                 android:text="@string/blocked_words" />
 
             <Button
+                android:id="@+id/btnPersonalBigrams"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/personal_bigrams" />
+
+            <Button
                 android:id="@+id/btnEmojiSettings"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"

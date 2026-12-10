@@ -62,4 +62,26 @@ class PersonalDictionaryStoreTest {
             sorted,
         )
     }
+
+    @Test
+    fun sortedBigramEntriesOrdersByCountThenPairAlphabetically() {
+        val sorted =
+            PersonalDictionaryStore.sortedBigramEntries(
+                mapOf(
+                    "selamat" to mapOf("pagi" to 5, "malam" to 5),
+                    "terima" to mapOf("kasih" to 9),
+                    "apa" to mapOf("kabar" to 1),
+                )
+            )
+
+        assertEquals(
+            listOf(
+                Triple("terima", "kasih", 9),
+                Triple("selamat", "malam", 5),
+                Triple("selamat", "pagi", 5),
+                Triple("apa", "kabar", 1),
+            ),
+            sorted,
+        )
+    }
 }
