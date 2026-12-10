@@ -121,7 +121,6 @@ NovaBoard/
   use the URL path directly to avoid editor lifecycle incompatibilities.
 - Spell-check underlining depends on the editor honouring suggestion spans.
 - Voice typing needs a speech recognizer installed on the device.
-- The launcher icon is a placeholder vector monogram.
 
 ## Permissions and privacy
 
