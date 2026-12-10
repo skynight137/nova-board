@@ -1,3 +1,20 @@
+# [1.8.0](https://github.com/skynight137/nova-board/compare/v1.7.0...v1.8.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ime:** stop wiping the promoted previous word on own separator commits ([90af8e8](https://github.com/skynight137/nova-board/commit/90af8e89ba25247993c8853bbedace227a770c39))
+* **settings:** add missing icon for the Languages settings row ([86fb777](https://github.com/skynight137/nova-board/commit/86fb777b013a4d9daccd7fb032abe05932d36690))
+
+
+### Features
+
+* **ime:** add auto-capitalisation and double-space period ([6ad9977](https://github.com/skynight137/nova-board/commit/6ad997755d0effeb3f68ea90c328d97f9a354fb3))
+* **ime:** add experimental spell-check underline for unknown words ([ebfdf99](https://github.com/skynight137/nova-board/commit/ebfdf99e96ec064aa18a66d5a804662e3887bf66))
+* **ime:** add optional auto-correct with backspace undo ([6b04abf](https://github.com/skynight137/nova-board/commit/6b04abfa510f25f134ac127ac36bdaaa987b2225))
+* **suggestions:** add per-language bigram next-word prediction ([2669a3f](https://github.com/skynight137/nova-board/commit/2669a3f51924248400a162347bfe3d1c307cf035))
+* **suggestions:** offer an emoji for the word being typed ([187ca4a](https://github.com/skynight137/nova-board/commit/187ca4acece786212eaa1f705fdcf0863ca9357a))
+
 # [1.7.0](https://github.com/skynight137/nova-board/compare/v1.6.0...v1.7.0) (2026-12-09)
 
 
