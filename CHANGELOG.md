@@ -1,3 +1,12 @@
+# [1.12.0](https://github.com/skynight137/nova-board/compare/v1.11.0...v1.12.0) (2026-12-10)
+
+
+### Features
+
+* **settings:** add personal bigrams management page ([3afb399](https://github.com/skynight137/nova-board/commit/3afb399154f51b4ed465e772bdc6d83ef17a040b))
+* **suggestions:** add word blacklist with long-press curation ([6c07ed4](https://github.com/skynight137/nova-board/commit/6c07ed4490ebc09aee86fdcbca0ca55a874c293f))
+* **suggestions:** autocorrect learns from undo ([adc83d6](https://github.com/skynight137/nova-board/commit/adc83d6c2893bbb186dadee1ab1e8748d8b796e4))
+
 # [1.11.0](https://github.com/skynight137/nova-board/compare/v1.10.0...v1.11.0) (2026-12-10)
 
 
