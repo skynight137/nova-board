@@ -76,6 +76,7 @@ import com.novaboard.ime.suggestion.BigramParser
 import com.novaboard.ime.suggestion.DictionaryParser
 import com.novaboard.ime.suggestion.EmojiSuggestions
 import com.novaboard.ime.suggestion.LanguagePack
+import com.novaboard.ime.suggestion.preferredVoiceLanguageTag
 import com.novaboard.ime.suggestion.SuggestionController
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.typing.TypingController
@@ -1912,6 +1913,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     listening = false
                     speechRecognizer = null
                     recognizer.destroy()
+                    refreshSuggestionsIfReady()
                     val message =
                         if (
                             error == SpeechRecognizer.ERROR_NO_MATCH ||
@@ -1944,9 +1946,26 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     listening = false
                     recognizer.destroy()
                     speechRecognizer = null
+                    refreshSuggestionsIfReady()
                 }
 
-                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onPartialResults(partialResults: Bundle?) {
+                    if (
+                        !acceptsInputSessionResult(
+                            resultSession = session,
+                            activeSession = inputSession.token,
+                            resultRecognizer = recognizerGeneration,
+                            activeRecognizer = voiceRecognizerGeneration,
+                        ) || recognizer !== speechRecognizer
+                    ) {
+                        return
+                    }
+                    val text =
+                        partialResults
+                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull()
+                    if (!text.isNullOrBlank()) showVoicePartial(text)
+                }
 
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             }
@@ -1958,6 +1977,14 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                // Recognition follows the languages enabled in Settings; with none
+                // enabled the extra is omitted and the device default applies.
+                preferredVoiceLanguageTag(
+                        LanguagePack.entries.filter {
+                            KeyboardPreferences.getBoolean(this@NovaBoardService, it.preferenceKey)
+                        }
+                    )
+                    ?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
             }
         runCatching { recognizer.startListening(intent) }
             .onSuccess { listening = true }
@@ -1974,6 +2001,19 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         speechRecognizer?.destroy()
         speechRecognizer = null
         listening = false
+        refreshSuggestionsIfReady()
+    }
+
+    /**
+     * Shows the in-progress voice transcription in the suggestion strip's highlighted
+     * slot (nothing is committed to the editor until the final result arrives). The
+     * next regular suggestion refresh restores the strip.
+     */
+    private fun showVoicePartial(text: String) {
+        if (!::suggestion2.isInitialized) return
+        suggestion1.text = ""
+        suggestion2.text = text
+        suggestion3.text = ""
     }
 
     private fun voiceErrorMessage(error: Int): String =
