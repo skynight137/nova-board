@@ -1,9 +1,10 @@
 # NovaBoard
 
-NovaBoard is a SwiftKey-inspired custom Android keyboard (IME) built with
-Kotlin and native Android Views. It provides a full keyboard, suggestion strip,
-clipboard history, emoji, hotkeys, themes, cursor controls, and on-device voice
-input without a third-party keyboard SDK.
+NovaBoard is a privacy-first, SwiftKey-inspired custom Android keyboard (IME)
+built with Kotlin and native Android Views. It provides a full keyboard,
+suggestion strip with opt-in language packs, clipboard history, emoji, hotkeys,
+themes, cursor controls, and on-device voice input without a third-party
+keyboard SDK. Everything it learns stays on the device.
 
 ## Project stack
 
@@ -14,8 +15,8 @@ input without a third-party keyboard SDK.
   `com.novaboard.ime.debug`
 - **Input service:** `NovaBoardService` implements Android's input method
   service and owns keyboard state
-- **Settings:** `MainActivity` exposes keyboard enable and input-method switch
-  actions
+- **Settings:** `MainActivity` hosts enable/switch actions plus searchable,
+  collapsible preference sections and management pages for learned data
 - **Updates:** Manual APK installation from GitHub Releases
 - **Testing:** JVM tests under `android/src/test/java`
 - **Dependency source of truth:** `gradle/libs.versions.toml`
@@ -60,7 +61,21 @@ NovaBoard/
 - Expandable tools row: the up chevron opens clipboard, hotkeys,
   voice, GIF, and the overflow (three-dot) menu above the prediction bar; the
   down chevron collapses it without hiding predictions
-- Suggestions and next-word prediction
+- Suggestions and next-word prediction from opt-in English/Indonesian language
+  packs (no language enabled means no dictionary; learned words still apply),
+  with per-language bigram tables
+- Personal learning on-device: learned words and word pairs improve completions
+  and next-word prediction, manageable in Settings → Personal dictionary /
+  Personal bigrams; long-pressing a suggestion forgets or blocks it
+- Word blacklist: blocked words are never suggested or learned, plus an
+  optional bundled offensive-word list (off by default; manual typing always
+  works)
+- Typing aids, each optional: auto-capitalisation, double-space period,
+  autocorrect with backspace undo (undo teaches an exception), emoji
+  suggestions, spell-check underline, gesture typing ranked with bigram and
+  personal context
+- Text expansion snippets (type a shortcut, get the full text)
+- One-handed mode docked left or right
 - QWERTY, number, symbol, and cursor-arrow layouts
 - Per-touch key previews: pressing multiple keys in parallel displays a preview
   for every pressed character instead of replacing earlier previews
@@ -75,8 +90,12 @@ NovaBoard/
   GIFs, keyword search, direct rich-content insertion into compatible editors,
   and direct-link fallback for editors that reject rich content
 - System, light, and dark themes
-- Voice typing through Android's on-device `SpeechRecognizer`
-- Settings actions to enable NovaBoard and switch the active input method
+- Voice typing through Android's on-device `SpeechRecognizer`, following the
+  enabled language packs, with live transcription in the suggestion strip
+- Backup export/import of settings and learned data, plain or
+  passphrase-encrypted (AES-256-GCM)
+- Incognito mode, and password fields are never learned from
+- Settings with search and collapsible sections, plus enable/switch actions
 - Exportable diagnostic report with bounded device, app, and application-log
   information for development support
 
@@ -89,7 +108,6 @@ NovaBoard/
 
 ## Known gaps
 
-- Cut/copy/paste/select-all actions are reserved for the tools-row expansion.
 - In Type-Null editors such as Termux, deletion travels as KEYCODE_DEL key
   events, and Enter is sent as a KEYCODE_ENTER key event (terminals ignore
   committed text). Quick delete removes one word at a time, splitting on spaces
@@ -101,16 +119,18 @@ NovaBoard/
 - GIF insertion uses Android rich content when supported and pastes the GIF URL
   when the target editor rejects rich content. Conversation and prompt fields
   use the URL path directly to avoid editor lifecycle incompatibilities.
-- The suggestion dictionary is a small seed list intended to be replaceable by
-  a larger frequency list or on-device language model.
+- Spell-check underlining depends on the editor honouring suggestion spans.
+- Voice typing needs a speech recognizer installed on the device.
 - The launcher icon is a placeholder vector monogram.
 
 ## Permissions and privacy
 
 NovaBoard uses microphone access for voice typing and vibration for keyboard
 feedback. It is an Android input method and does not request an accessibility
-service or send keyboard content to a server. Clipboard history and preferences
-remain on-device.
+service. Typing, learned words and pairs, clipboard history, and preferences
+remain on-device; backups are files you export and control yourself. The only
+network feature is the optional GIF panel, which sends your GIF search terms
+to KLIPY.
 
 ## Requirements
 

@@ -18,6 +18,7 @@ private val booleanPreferenceDefaults =
         "auto_correct" to false,
         "emoji_suggestions" to true,
         "spell_check" to false,
+        "block_offensive_words" to false,
         "dedicated_emoji_key" to true,
         "sound_on_keypress" to false,
         "vibration_on_keypress" to false,

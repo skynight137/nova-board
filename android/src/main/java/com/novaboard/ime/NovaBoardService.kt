@@ -1,5 +1,6 @@
 package com.novaboard.ime
 
+import android.app.AlertDialog
 import android.content.ClipDescription
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
@@ -30,6 +32,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.novaboard.ime.backup.PersonalDictionaryStore
+import com.novaboard.ime.backup.WordSetStore
 import com.novaboard.ime.clipboard.ClipType
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.clipboard.ClipboardItem
@@ -75,6 +78,7 @@ import com.novaboard.ime.suggestion.EmojiSuggestions
 import com.novaboard.ime.suggestion.LanguagePack
 import com.novaboard.ime.suggestion.preferredVoiceLanguageTag
 import com.novaboard.ime.suggestion.SuggestionController
+import com.novaboard.ime.suggestion.WordListParser
 import com.novaboard.ime.theme.ThemeManager
 import com.novaboard.ime.typing.TypingController
 import com.novaboard.ime.voice.VoiceTypingController
@@ -248,6 +252,20 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             snippetFor = { code ->
                 com.novaboard.ime.snippets.SnippetStore.load(this)[code]
             },
+            loadUserBlockedWords = { WordSetStore.load(this, AppConfig.BLOCKED_WORDS) },
+            saveUserBlockedWords = { words ->
+                WordSetStore.save(this, AppConfig.BLOCKED_WORDS, words)
+            },
+            loadOffensiveWords = { loadOffensiveWords() },
+            offensiveBlockingEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.BLOCK_OFFENSIVE_WORDS)
+            },
+            loadAutocorrectExceptions = {
+                WordSetStore.load(this, AppConfig.AUTOCORRECT_EXCEPTIONS)
+            },
+            saveAutocorrectExceptions = { words ->
+                WordSetStore.save(this, AppConfig.AUTOCORRECT_EXCEPTIONS, words)
+            },
             render = { list ->
                 val views = listOf(suggestion1, suggestion2, suggestion3)
                 views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
@@ -273,6 +291,15 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
             if (key == AppConfig.SHOW_SUGGESTIONS) {
                 applySuggestionBarVisibility()
+            }
+            if (
+                key == AppConfig.BLOCKED_WORDS ||
+                    key == AppConfig.BLOCK_OFFENSIVE_WORDS ||
+                    key == AppConfig.AUTOCORRECT_EXCEPTIONS
+            ) {
+                // A word list or its toggle changed in Settings; apply live.
+                suggestionController.reloadWordLists()
+                refreshSuggestionsIfReady()
             }
             if (key == AppConfig.LANGUAGE_ENGLISH || key == AppConfig.LANGUAGE_INDONESIAN) {
                 suggestionController.reloadDictionaries()
@@ -1126,6 +1153,17 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         }
     }
 
+    /** Loads the bundled offensive-word blocklist asset (enforced only when toggled on). */
+    private fun loadOffensiveWords(): Set<String> =
+        try {
+            assets.open("dict/offensive.txt").bufferedReader().use {
+                WordListParser.parse(it.readText())
+            }
+        } catch (e: Exception) {
+            AppLog.i("NovaBoardService", "offensive list failed to load: $e")
+            emptySet()
+        }
+
     /** Loads the dictionary asset of every language the user enabled on the Languages page. */
     private fun loadEnabledLanguagePacks(): List<Map<String, Int>> =
         LanguagePack.entries
@@ -1312,7 +1350,59 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         val views = listOf(suggestion1, suggestion2, suggestion3)
         views.forEach { tv ->
             tv.setOnClickListener { pickSuggestion(tv.text.toString()) }
+            tv.setOnLongClickListener {
+                confirmSuggestionLongPress(tv.text.toString())
+                true
+            }
         }
+    }
+
+    /**
+     * Long-pressing a strip suggestion curates it: a learned word is forgotten, any
+     * other word joins the user's blocklist. Confirmed first — the strip is easy to
+     * touch by accident while typing.
+     */
+    private fun confirmSuggestionLongPress(word: String) {
+        val action = suggestionController.longPressActionFor(word) ?: return
+        val (titleRes, messageRes, positiveRes) =
+            when (action) {
+                SuggestionController.LongPressAction.DELETE_LEARNED ->
+                    Triple(
+                        R.string.remove_learned_word_title,
+                        R.string.remove_learned_word_message,
+                        R.string.delete,
+                    )
+                SuggestionController.LongPressAction.BLOCK ->
+                    Triple(
+                        R.string.block_word_title,
+                        R.string.block_word_message,
+                        R.string.block,
+                    )
+            }
+        val dialog =
+            AlertDialog.Builder(this)
+                .setTitle(getString(titleRes, word))
+                .setMessage(getString(messageRes, word))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(positiveRes) { _, _ ->
+                    val done = suggestionController.performLongPressAction(word)
+                    val toastRes =
+                        when (done) {
+                            SuggestionController.LongPressAction.DELETE_LEARNED ->
+                                R.string.learned_word_removed
+                            SuggestionController.LongPressAction.BLOCK -> R.string.word_blocked
+                            null -> null
+                        }
+                    if (toastRes != null) {
+                        Toast.makeText(this, getString(toastRes, word), Toast.LENGTH_SHORT)
+                            .show()
+                    }
+                }
+                .create()
+        // An IME has no activity window: attach the dialog to the input window.
+        dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG)
+        dialog.window?.attributes?.token = window.window?.decorView?.windowToken
+        dialog.show()
     }
 
     // ---- panel search chrome hosted in the prediction strip ----

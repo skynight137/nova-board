@@ -19,6 +19,12 @@ class SuggestionControllerTest {
         var emoji: String? = null
         var spellOn = true
         var snippets: Map<String, String> = emptyMap()
+        var userBlocked: Set<String> = emptySet()
+        var offensive: Set<String> = emptySet()
+        var offensiveOn = false
+        var savedBlocked: Set<String>? = null
+        var exceptions: Set<String> = emptySet()
+        var savedExceptions: Set<String>? = null
         val misspelled = mutableListOf<Pair<String, String>>()
         val effects = mutableListOf<String>()
         var rendered: List<String>? = null
@@ -36,6 +42,12 @@ class SuggestionControllerTest {
                 emojiForWord = { emoji },
                 spellCheckEnabled = { spellOn },
                 snippetFor = { snippets[it] },
+                loadUserBlockedWords = { userBlocked },
+                saveUserBlockedWords = { savedBlocked = it },
+                loadOffensiveWords = { offensive },
+                offensiveBlockingEnabled = { offensiveOn },
+                loadAutocorrectExceptions = { exceptions },
+                saveAutocorrectExceptions = { savedExceptions = it },
                 markMisspelled = { w, s -> misspelled += w to s },
                 render = { list ->
                     effects += "render"
@@ -318,5 +330,85 @@ class SuggestionControllerTest {
         h.controller.clearLearnedData()
 
         assertFalse(h.controller.dictionarySnapshot().containsKey("zanzibar"))
+    }
+
+    @Test
+    fun longPressOnLearnedWordDeletesIt() {
+        val h = Harness()
+        h.controller.learnIfAllowed("zebra")
+
+        assertEquals(
+            SuggestionController.LongPressAction.DELETE_LEARNED,
+            h.controller.longPressActionFor("zebra"),
+        )
+        assertEquals(
+            SuggestionController.LongPressAction.DELETE_LEARNED,
+            h.controller.performLongPressAction("zebra"),
+        )
+        // No longer learned: a second long-press would block it instead.
+        assertEquals(
+            SuggestionController.LongPressAction.BLOCK,
+            h.controller.longPressActionFor("zebra"),
+        )
+    }
+
+    @Test
+    fun longPressOnPackWordBlocksPersistsAndRerenders() {
+        val h = Harness()
+        h.packs = listOf(mapOf("coffee" to 39, "banana" to 38))
+        h.type("coff")
+        h.controller.refresh()
+        assertTrue(h.rendered!!.contains("coffee"))
+
+        assertEquals(
+            SuggestionController.LongPressAction.BLOCK,
+            h.controller.performLongPressAction("coffee"),
+        )
+
+        assertEquals(setOf("coffee"), h.savedBlocked)
+        assertFalse(h.rendered!!.contains("coffee"))
+    }
+
+    @Test
+    fun offensiveListAppliesOnlyWhileItsToggleIsOn() {
+        val h = Harness()
+        h.packs = listOf(mapOf("coffee" to 39, "banana" to 38))
+        h.offensive = setOf("coffee")
+        h.type("coff")
+
+        h.controller.refresh()
+        assertTrue(h.rendered!!.contains("coffee"))
+
+        h.offensiveOn = true
+        h.controller.reloadWordLists()
+        h.controller.refresh()
+        assertFalse(h.rendered!!.contains("coffee"))
+    }
+
+    @Test
+    fun undoingACorrectionTeachesAnException() {
+        val h = Harness()
+        h.packs = listOf(mapOf("receive" to 90))
+        h.type("recieve")
+        h.controller.finishWord { " " }
+        assertTrue(h.effects.contains("commit:receive "))
+
+        assertTrue(h.controller.undoLastCorrection())
+        assertEquals(setOf("recieve"), h.savedExceptions)
+
+        // The same word is never corrected again.
+        h.effects.clear()
+        h.type("recieve")
+        h.controller.finishWord { " " }
+        assertFalse(h.effects.contains("commit:receive "))
+    }
+
+    @Test
+    fun longPressIgnoresEmojiPhrasesAndBlanks() {
+        val h = Harness()
+
+        assertEquals(null, h.controller.longPressActionFor("❤️"))
+        assertEquals(null, h.controller.longPressActionFor("two words"))
+        assertEquals(null, h.controller.longPressActionFor(""))
     }
 }

@@ -1,0 +1,72 @@
+# Bundled offensive-word blocklist for NovaBoard (curated in-repo, id + en).
+# One lowercase word per line. Active only when Settings -> Typing ->
+# "Block offensive words" is on (default off). Blocked words are never
+# suggested or learned; typing them manually still works.
+# English
+asshole
+assholes
+bastard
+bastards
+bitch
+bitches
+bitchy
+bullshit
+cock
+cocksucker
+cunt
+cunts
+dick
+dickhead
+dumbass
+fag
+faggot
+faggots
+fuck
+fucked
+fucker
+fuckers
+fucking
+fucks
+jackass
+motherfucker
+motherfuckers
+nigger
+niggers
+nigga
+piss
+pussy
+retard
+retards
+shit
+shits
+shitty
+slut
+sluts
+whore
+whores
+wanker
+# Indonesian
+anjing
+asu
+bajingan
+bangsat
+bego
+bgst
+celeng
+cok
+goblok
+jancok
+jancuk
+jembut
+kampret
+keparat
+kontol
+lonte
+memek
+monyet
+ngentot
+pantek
+pepek
+setan
+tai
+tolol

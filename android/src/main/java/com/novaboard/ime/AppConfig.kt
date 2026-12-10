@@ -112,6 +112,13 @@ object AppConfig {
     const val SNIPPETS = "text_snippets_v1"
     const val PERSONAL_BIGRAMS = "personal_bigrams_v1"
     const val PERSONAL_BIGRAM_LEARNING = "personal_bigram_learning"
+    const val BLOCK_OFFENSIVE_WORDS = "block_offensive_words"
+
+    /** Words the user explicitly blocked from suggestions (JSON array). */
+    const val BLOCKED_WORDS = "blocked_words_v1"
+
+    /** Words autocorrect must leave alone, learned from undo (JSON array). */
+    const val AUTOCORRECT_EXCEPTIONS = "autocorrect_exceptions_v1"
     const val INCOGNITO_MODE = "incognito_mode"
     const val IMAGE_CLIPBOARD_HISTORY = "image_clipboard_history"
     /** Total non-pinned clipboard rows kept (text AND images). See ClipboardHistoryManager. */

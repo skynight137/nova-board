@@ -275,4 +275,43 @@ class SuggestionEngineTest {
 
         assertEquals(90, engine.dictionarySnapshot()["halo"])
     }
+
+    @Test
+    fun blockedWordsAreNeverSuggestedLearnedOrGestured() {
+        val engine = engineWithPack()
+        engine.setBaseBigrams(mapOf("the" to listOf("coffee", "banana")))
+        engine.setBlockedWords(setOf("coffee"))
+
+        assertFalse(engine.suggest("coff", null).contains("coffee"))
+        assertFalse(engine.suggest("", "the").contains("coffee"))
+        assertFalse(engine.dictionarySnapshot().containsKey("coffee"))
+
+        engine.learn("coffee")
+        engine.learnBigram("the", "coffee")
+        assertFalse(engine.isPersonalWord("coffee"))
+        assertTrue(engine.personalBigrams().isEmpty())
+    }
+
+    @Test
+    fun blockedWordsAreNotCorrectionsAndAreNeverCorrected() {
+        val engine = SuggestionEngine()
+        engine.setBaseDictionaries(listOf(mapOf("receive" to 90)))
+
+        engine.setBlockedWords(setOf("receive"))
+        assertEquals(null, engine.findCorrection("recieve"))
+
+        engine.setBlockedWords(setOf("recieve"))
+        assertEquals(null, engine.findCorrection("recieve"))
+    }
+
+    @Test
+    fun autocorrectExceptionsAreNeverCorrected() {
+        val engine = SuggestionEngine()
+        engine.setBaseDictionaries(listOf(mapOf("receive" to 90)))
+        assertEquals("receive", engine.findCorrection("recieve"))
+
+        engine.setAutocorrectExceptions(setOf("recieve"))
+
+        assertEquals(null, engine.findCorrection("recieve"))
+    }
 }

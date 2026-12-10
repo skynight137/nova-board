@@ -53,6 +53,17 @@ object BigramParser {
     }
 }
 
+/** Parses a plain word-list asset (the offensive blocklist): one word per line, '#' comments. */
+object WordListParser {
+
+    fun parse(text: String): Set<String> =
+        text
+            .lineSequence()
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .toSet()
+}
+
 /** Parses a generated dictionary asset: one "word frequency" pair per line, '#' comments. */
 object DictionaryParser {
 
