@@ -32,6 +32,11 @@ jobs:
           java-version: '24'
           cache: gradle
 
+      - name: Lint
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :android:lintDebug --stacktrace
+
       - name: Build APK
         env:
           KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
