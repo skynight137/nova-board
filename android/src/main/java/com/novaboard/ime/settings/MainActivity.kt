@@ -876,9 +876,37 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showImportBackupDialog(data: BackupData) {
+        val summary = BackupCodec.summarize(data)
+        val preview = StringBuilder()
+        if (summary.createdAtMillis > 0) {
+            val created =
+                java.text.DateFormat.getDateTimeInstance(
+                        java.text.DateFormat.MEDIUM,
+                        java.text.DateFormat.SHORT,
+                    )
+                    .format(java.util.Date(summary.createdAtMillis))
+            preview.append(
+                getString(R.string.backup_preview_created, created, summary.version)
+            )
+            preview.append("\n\n")
+        }
+        preview.append(
+            listOf(
+                    R.plurals.backup_preview_settings to summary.settingsCount,
+                    R.plurals.backup_preview_words to summary.personalWordsCount,
+                    R.plurals.backup_preview_pairs to summary.bigramPairsCount,
+                    R.plurals.backup_preview_snippets to summary.snippetsCount,
+                    R.plurals.backup_preview_blocked to summary.blockedWordsCount,
+                )
+                .joinToString("\n") { (plurals, count) ->
+                    resources.getQuantityString(plurals, count, count)
+                }
+        )
+        preview.append("\n\n")
+        preview.append(getString(R.string.backup_import_confirm_message))
         AlertDialog.Builder(this)
             .setTitle(R.string.backup_import_confirm_title)
-            .setMessage(R.string.backup_import_confirm_message)
+            .setMessage(preview.toString())
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 runCatching { BackupManager.applyBackup(this, data) }
                     .onSuccess { applied ->

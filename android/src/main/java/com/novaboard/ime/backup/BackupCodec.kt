@@ -10,6 +10,21 @@ data class BackupData(
     val settings: Map<String, Any?>,
     val personalWords: Map<String, Int>,
     val personalBigrams: Map<String, Map<String, Int>> = emptyMap(),
+    /** When the backup file was created, epoch millis; 0 when unknown. */
+    val createdAtMillis: Long = 0L,
+    /** Backup format version the file declared; 0 when unknown. */
+    val version: Int = 0,
+)
+
+/** What a backup contains, for the restore preview shown before anything is applied. */
+data class BackupSummary(
+    val settingsCount: Int,
+    val personalWordsCount: Int,
+    val bigramPairsCount: Int,
+    val snippetsCount: Int,
+    val blockedWordsCount: Int,
+    val createdAtMillis: Long,
+    val version: Int,
 )
 
 /**
@@ -112,6 +127,37 @@ object BackupCodec {
             }
             if (previous.length >= 2 && nexts.isNotEmpty()) bigrams[previous] = nexts
         }
-        return BackupData(settings, words, bigrams)
+        return BackupData(
+            settings,
+            words,
+            bigrams,
+            createdAtMillis = root.optLong("createdAt", 0L),
+            version = version,
+        )
+    }
+
+    /**
+     * Counts what [data] would restore, for the preview dialog. Snippets and blocked
+     * words travel inside the settings section as JSON strings, so they are counted
+     * by parsing those values; malformed values count as zero rather than failing.
+     */
+    fun summarize(data: BackupData): BackupSummary {
+        val snippets =
+            (data.settings[com.novaboard.ime.AppConfig.SNIPPETS] as? String)?.let {
+                runCatching { JSONObject(it).length() }.getOrDefault(0)
+            } ?: 0
+        val blocked =
+            (data.settings[com.novaboard.ime.AppConfig.BLOCKED_WORDS] as? String)?.let {
+                runCatching { org.json.JSONArray(it).length() }.getOrDefault(0)
+            } ?: 0
+        return BackupSummary(
+            settingsCount = data.settings.size,
+            personalWordsCount = data.personalWords.size,
+            bigramPairsCount = data.personalBigrams.values.sumOf { it.size },
+            snippetsCount = snippets,
+            blockedWordsCount = blocked,
+            createdAtMillis = data.createdAtMillis,
+            version = data.version,
+        )
     }
 }
