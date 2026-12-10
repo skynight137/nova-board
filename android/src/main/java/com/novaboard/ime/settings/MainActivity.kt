@@ -529,6 +529,100 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnThemeSettings, R.drawable.ic_theme)
         setSettingsRowIcon(R.id.btnResetSettings, R.drawable.ic_reset)
         setupSettingsSearch()
+        setupSettingsSections()
+    }
+
+    /** One collapsible Settings-home section: header view plus the rows it folds away. */
+    private data class HomeSection(val key: String, val headerId: Int, val rowIds: List<Int>)
+
+    private val homeSections =
+        listOf(
+            HomeSection(
+                SettingsSections.KEYBOARD,
+                R.id.sectionKeyboard,
+                listOf(
+                    R.id.btnLayoutSettings,
+                    R.id.btnHotkeyOrder,
+                    R.id.btnTypingSettings,
+                    R.id.btnLanguageSettings,
+                    R.id.btnPersonalDictionary,
+                    R.id.btnSnippets,
+                    R.id.btnEmojiSettings,
+                    R.id.btnClipboardSettings,
+                    R.id.btnSoundSettings,
+                    R.id.btnIncognito,
+                ),
+            ),
+            HomeSection(
+                SettingsSections.APP,
+                R.id.sectionApp,
+                listOf(
+                    R.id.btnExportLog,
+                    R.id.btnClearLog,
+                    R.id.btnExportBackup,
+                    R.id.btnImportBackup,
+                    R.id.btnCheckForUpdates,
+                    R.id.btnThemeSettings,
+                    R.id.btnResetSettings,
+                ),
+            ),
+        )
+
+    private var collapsedSections: Set<String> = SettingsSections.defaultCollapsed()
+
+    /**
+     * Wires expand/collapse on the section headers. Sections start collapsed (the home
+     * list had grown long; search reaches every destination regardless) and the user's
+     * toggles persist across visits.
+     */
+    private fun setupSettingsSections() {
+        collapsedSections =
+            SettingsSections.effective(KeyboardPreferences.getCollapsedSections(this))
+        for (section in homeSections) {
+            findViewById<TextView>(section.headerId).setOnClickListener {
+                collapsedSections = SettingsSections.toggled(collapsedSections, section.key)
+                KeyboardPreferences.setCollapsedSections(this, collapsedSections)
+                applyHomeVisibility(filtering = false)
+            }
+        }
+        applyHomeVisibility(filtering = false)
+    }
+
+    /**
+     * Single source of truth for home-list visibility: while searching, only the app
+     * bar, search field, and results show; otherwise the setup rows and section
+     * headers always show and each section's rows follow its collapsed state.
+     */
+    private fun applyHomeVisibility(filtering: Boolean) {
+        val homeList = findViewById<LinearLayout>(R.id.settingsHomeList)
+        for (i in 0 until homeList.childCount) {
+            val child = homeList.getChildAt(i)
+            child.visibility =
+                when {
+                    child.id == R.id.settingsAppBar || child.id == R.id.editSettingsSearch ->
+                        View.VISIBLE
+                    child.id == R.id.settingsSearchResults ->
+                        if (filtering) View.VISIBLE else View.GONE
+                    filtering -> View.GONE
+                    else -> {
+                        val section = homeSections.firstOrNull { child.id in it.rowIds }
+                        if (section != null && section.key in collapsedSections) View.GONE
+                        else View.VISIBLE
+                    }
+                }
+        }
+        for (section in homeSections) {
+            val header = findViewById<TextView>(section.headerId)
+            header.setCompoundDrawablesWithIntrinsicBounds(
+                0,
+                0,
+                if (section.key in collapsedSections) R.drawable.ic_chevron_down
+                else R.drawable.ic_chevron_up,
+                0,
+            )
+            header.compoundDrawableTintList =
+                ColorStateList.valueOf(getColor(R.color.kb_toolbar_icon))
+        }
     }
 
     /**
@@ -539,7 +633,6 @@ class MainActivity : AppCompatActivity() {
     private fun setupSettingsSearch() {
         val searchField = findViewById<EditText>(R.id.editSettingsSearch)
         val results = findViewById<LinearLayout>(R.id.settingsSearchResults)
-        val homeList = findViewById<LinearLayout>(R.id.settingsHomeList)
         val destinations =
             listOf(
                 settingsDestination(R.id.btnLayoutSettings, "keys size one-handed number row arrow popups lock"),
@@ -564,7 +657,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
 
                 override fun afterTextChanged(s: Editable?) {
-                    updateSettingsSearch(s?.toString().orEmpty(), destinations, results, homeList, searchField)
+                    updateSettingsSearch(s?.toString().orEmpty(), destinations, results, searchField)
                 }
             }
         )
@@ -577,21 +670,10 @@ class MainActivity : AppCompatActivity() {
         query: String,
         destinations: List<SettingsDestination>,
         results: LinearLayout,
-        homeList: LinearLayout,
         searchField: EditText,
     ) {
         val filtering = query.isNotBlank()
-        for (i in 0 until homeList.childCount) {
-            val child = homeList.getChildAt(i)
-            if (
-                child.id == R.id.settingsAppBar ||
-                    child.id == R.id.editSettingsSearch ||
-                    child.id == R.id.settingsSearchResults
-            ) {
-                continue
-            }
-            child.visibility = if (filtering) View.GONE else View.VISIBLE
-        }
+        applyHomeVisibility(filtering)
         results.removeAllViews()
         if (filtering) {
             val matches = filterSettingsDestinations(query, destinations)
@@ -611,7 +693,6 @@ class MainActivity : AppCompatActivity() {
                 results.addView(row)
             }
         }
-        results.visibility = if (filtering) View.VISIBLE else View.GONE
     }
 
     private fun setSettingsRowIcon(buttonId: Int, drawableRes: Int) {

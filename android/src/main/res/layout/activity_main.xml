@@ -72,12 +72,20 @@
                 android:text="@string/switch_keyboard" />
 
             <TextView
+                android:id="@+id/sectionKeyboard"
                 style="@style/NovaBoardSettingsSectionTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/nb_space_6"
                 android:layout_marginTop="@dimen/nb_space_7"
                 android:layout_marginBottom="@dimen/nb_space_2"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:paddingTop="@dimen/nb_space_2"
+                android:paddingBottom="@dimen/nb_space_2"
+                android:paddingEnd="@dimen/nb_space_6"
                 android:text="@string/keyboard_preferences" />
 
             <Button
@@ -141,12 +149,20 @@
                 android:text="@string/incognito_mode" />
 
             <TextView
+                android:id="@+id/sectionApp"
                 style="@style/NovaBoardSettingsSectionTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/nb_space_6"
                 android:layout_marginTop="@dimen/nb_space_7"
                 android:layout_marginBottom="@dimen/nb_space_2"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:paddingTop="@dimen/nb_space_2"
+                android:paddingBottom="@dimen/nb_space_2"
+                android:paddingEnd="@dimen/nb_space_6"
                 android:text="@string/settings_section_app" />
 
             <Button
