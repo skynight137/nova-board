@@ -1,3 +1,13 @@
+# [1.10.0](https://github.com/skynight137/nova-board/compare/v1.9.0...v1.10.0) (2026-12-10)
+
+
+### Features
+
+* **backup:** add passphrase-encrypted backup export and import ([0c04ce6](https://github.com/skynight137/nova-board/commit/0c04ce694de6c5751c7ac65836189b20a4efe3ad))
+* **ime:** add one-handed mode with left/right docking ([a4d859e](https://github.com/skynight137/nova-board/commit/a4d859e4f1baac2541949d1121c2f7adf9fe359b))
+* **snippets:** add text expansion with Settings management page ([74c03fc](https://github.com/skynight137/nova-board/commit/74c03fcf4b4a0cddc70dafe133a239cc2448ec36))
+* **suggestions:** learn personal word pairs for next-word prediction ([122bde3](https://github.com/skynight137/nova-board/commit/122bde3783a60f51d84fd3ea5b5adbaaf5ecaaeb))
+
 # [1.9.0](https://github.com/skynight137/nova-board/compare/v1.8.0...v1.9.0) (2026-12-10)
 
 
