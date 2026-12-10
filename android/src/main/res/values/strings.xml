@@ -105,6 +105,17 @@
     <string name="backup_import_failed">Unable to import backup</string>
     <string name="backup_invalid_file">That file is not a NovaBoard backup</string>
     <string name="backup_imported">Backup restored: %1$d settings, %2$d learned words</string>
+    <string name="backup_export_plain">Plain backup (readable file)</string>
+    <string name="backup_export_encrypted">Encrypted backup (passphrase)</string>
+    <string name="backup_passphrase">Passphrase</string>
+    <string name="backup_passphrase_confirm">Confirm passphrase</string>
+    <string name="backup_passphrase_empty">Passphrase cannot be empty</string>
+    <string name="backup_passphrase_mismatch">Passphrases do not match</string>
+    <string name="backup_encrypted_title">Encrypted backup</string>
+    <string name="backup_encrypted_prompt">Enter the passphrase for this backup.</string>
+    <string name="backup_wrong_passphrase">Wrong passphrase, or the backup is corrupted</string>
+    <string name="backup_encrypt_action">Encrypt</string>
+    <string name="backup_decrypt_action">Decrypt</string>
     <string name="backup_import_confirm_title">Restore backup?</string>
     <string name="backup_import_confirm_message">This replaces your current settings and learned words with the backup\'s contents.</string>
     <string name="share_target_label">Save to NovaBoard clipboard</string>
