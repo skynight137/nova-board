@@ -11,6 +11,8 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -526,6 +528,90 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnCheckForUpdates, R.drawable.ic_info)
         setSettingsRowIcon(R.id.btnThemeSettings, R.drawable.ic_theme)
         setSettingsRowIcon(R.id.btnResetSettings, R.drawable.ic_reset)
+        setupSettingsSearch()
+    }
+
+    /**
+     * Wires the home search field: while a query is present, the home rows are replaced
+     * by the matching destinations; tapping one clears the search (restoring the home
+     * list) and then clicks the real row, so navigation reuses the existing listeners.
+     */
+    private fun setupSettingsSearch() {
+        val searchField = findViewById<EditText>(R.id.editSettingsSearch)
+        val results = findViewById<LinearLayout>(R.id.settingsSearchResults)
+        val homeList = findViewById<LinearLayout>(R.id.settingsHomeList)
+        val destinations =
+            listOf(
+                settingsDestination(R.id.btnLayoutSettings, "keys size one-handed number row arrow popups lock"),
+                settingsDestination(R.id.btnHotkeyOrder, "shortcuts order ctrl alt combos"),
+                settingsDestination(R.id.btnTypingSettings, "autocorrect capitalisation suggestions emoji spell check double space gesture"),
+                settingsDestination(R.id.btnLanguageSettings, "dictionary english indonesian bahasa packs"),
+                settingsDestination(R.id.btnPersonalDictionary, "learned words vocabulary"),
+                settingsDestination(R.id.btnSnippets, "text expansion abbreviations shortcuts"),
+                settingsDestination(R.id.btnEmojiSettings, "emoji"),
+                settingsDestination(R.id.btnClipboardSettings, "history clips saved"),
+                settingsDestination(R.id.btnSoundSettings, "voice microphone vibration audio"),
+                settingsDestination(R.id.btnThemeSettings, "dark light appearance"),
+                settingsDestination(R.id.btnExportBackup, "backup save export file"),
+                settingsDestination(R.id.btnImportBackup, "backup restore import file"),
+                settingsDestination(R.id.btnCheckForUpdates, "version release download"),
+                settingsDestination(R.id.btnResetSettings, "defaults restore clear erase"),
+            )
+        searchField.addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+
+                override fun afterTextChanged(s: Editable?) {
+                    updateSettingsSearch(s?.toString().orEmpty(), destinations, results, homeList, searchField)
+                }
+            }
+        )
+    }
+
+    private fun settingsDestination(viewId: Int, keywords: String): SettingsDestination =
+        SettingsDestination(viewId, findViewById<Button>(viewId).text.toString(), keywords)
+
+    private fun updateSettingsSearch(
+        query: String,
+        destinations: List<SettingsDestination>,
+        results: LinearLayout,
+        homeList: LinearLayout,
+        searchField: EditText,
+    ) {
+        val filtering = query.isNotBlank()
+        for (i in 0 until homeList.childCount) {
+            val child = homeList.getChildAt(i)
+            if (
+                child.id == R.id.settingsAppBar ||
+                    child.id == R.id.editSettingsSearch ||
+                    child.id == R.id.settingsSearchResults
+            ) {
+                continue
+            }
+            child.visibility = if (filtering) View.GONE else View.VISIBLE
+        }
+        results.removeAllViews()
+        if (filtering) {
+            val matches = filterSettingsDestinations(query, destinations)
+            if (matches.isEmpty()) {
+                val empty = TextView(this)
+                empty.text = getString(R.string.settings_search_no_results)
+                empty.setPadding(dp(24), dp(16), dp(24), dp(16))
+                results.addView(empty)
+            }
+            for (destination in matches) {
+                val row = Button(this, null, 0, R.style.NovaBoardSettingsListRow)
+                row.text = destination.title
+                row.setOnClickListener {
+                    searchField.text.clear()
+                    findViewById<Button>(destination.viewId).performClick()
+                }
+                results.addView(row)
+            }
+        }
+        results.visibility = if (filtering) View.VISIBLE else View.GONE
     }
 
     private fun setSettingsRowIcon(buttonId: Int, drawableRes: Int) {

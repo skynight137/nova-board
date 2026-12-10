@@ -10,6 +10,7 @@
         android:fillViewport="true">
 
         <LinearLayout
+            android:id="@+id/settingsHomeList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/kb_background"
@@ -17,6 +18,7 @@
             android:paddingBottom="@dimen/nb_space_8">
 
             <LinearLayout
+                android:id="@+id/settingsAppBar"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/nb_settings_app_bar_height"
                 android:background="@color/kb_surface"
@@ -37,6 +39,25 @@
                     android:layout_weight="1"
                     android:text="@string/settings_title" />
             </LinearLayout>
+
+            <EditText
+                android:id="@+id/editSettingsSearch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/nb_space_6"
+                android:layout_marginEnd="@dimen/nb_space_6"
+                android:layout_marginTop="@dimen/nb_space_4"
+                android:hint="@string/settings_search_hint"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:maxLines="1" />
+
+            <LinearLayout
+                android:id="@+id/settingsSearchResults"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/btnEnable"
