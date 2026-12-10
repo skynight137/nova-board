@@ -1320,9 +1320,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                     ic.deleteSurroundingText(beforeChars, afterChars)
 
                 override fun surroundingTextBeforeCursor(): String? {
-                    // getSurroundingText exposes the editable context even when getTextBeforeCursor
-                    // is withheld (common in webviews), so quick-delete can still find word
-                    // boundaries.
+                    // getSurroundingText (API 31+) exposes the editable context even when
+                    // getTextBeforeCursor is withheld (common in webviews), so quick-delete
+                    // can still find word boundaries. Older devices fall back to null.
+                    if (android.os.Build.VERSION.SDK_INT < 31) return null
                     //
                     // Diagnostic: Chrome's web editors were caught serving a stale EMPTY
                     // getTextBeforeCursor right after a successful deleteSurroundingText (device
