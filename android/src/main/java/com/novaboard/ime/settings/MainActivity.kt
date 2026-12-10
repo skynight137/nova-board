@@ -37,6 +37,7 @@ import com.novaboard.ime.backup.BackupCodec
 import com.novaboard.ime.backup.BackupData
 import com.novaboard.ime.backup.BackupFormatException
 import com.novaboard.ime.backup.BackupManager
+import com.novaboard.ime.backup.PersonalDictionaryStore
 import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.hotkeys.HotkeyController
 import com.novaboard.ime.hotkeys.HotkeyLayoutStore
@@ -320,6 +321,9 @@ class MainActivity : AppCompatActivity() {
                 },
             )
         }
+        findViewById<Button>(R.id.btnPersonalDictionary).setOnClickListener {
+            showPersonalDictionaryPage()
+        }
         findViewById<Button>(R.id.btnEmojiSettings).setOnClickListener {
             showPreferencePage(
                 R.string.emoji,
@@ -421,6 +425,7 @@ class MainActivity : AppCompatActivity() {
         setSettingsRowIcon(R.id.btnHotkeyOrder, R.drawable.ic_hotkeys)
         setSettingsRowIcon(R.id.btnTypingSettings, R.drawable.ic_typing)
         setSettingsRowIcon(R.id.btnLanguageSettings, R.drawable.ic_language)
+        setSettingsRowIcon(R.id.btnPersonalDictionary, R.drawable.ic_personal_dictionary)
         setSettingsRowIcon(R.id.btnEmojiSettings, R.drawable.ic_emoji)
         setSettingsRowIcon(R.id.btnClipboardSettings, R.drawable.ic_clipboard)
         setSettingsRowIcon(R.id.btnSoundSettings, R.drawable.ic_mic)
@@ -790,6 +795,123 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         content.addView(row)
+    }
+
+    /**
+     * The learned-words management page: every word in the personal dictionary, most-used
+     * first, each with its own delete button, plus a delete-all action. Writes go through
+     * [PersonalDictionaryStore]; the IME service watches the preference key and reloads, so
+     * a deleted word stops being suggested without restarting anything.
+     */
+    private fun showPersonalDictionaryPage() {
+        val content =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(8), dp(16), dp(24))
+            }
+        fun rebuild() {
+            content.removeAllViews()
+            val words = PersonalDictionaryStore.load(this)
+            if (words.isEmpty()) {
+                content.addView(
+                    TextView(this).apply {
+                        text = getString(R.string.personal_dictionary_empty)
+                        textSize = 14f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                        setPadding(0, dp(8), 0, 0)
+                    }
+                )
+                return
+            }
+            val header =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(8))
+                }
+            header.addView(
+                TextView(this).apply {
+                    text = getString(R.string.personal_dictionary_word_count, words.size)
+                    textSize = 13f
+                    setTextColor(getColor(R.color.kb_toolbar_icon))
+                    layoutParams =
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+            )
+            header.addView(
+                Button(this).apply {
+                    text = getString(R.string.delete_all_words)
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(R.string.delete_all_words)
+                            .setMessage(R.string.delete_all_words_confirmation)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.delete) { _, _ ->
+                                PersonalDictionaryStore.clear(this@MainActivity)
+                                Toast.makeText(
+                                        this@MainActivity,
+                                        R.string.personal_dictionary_cleared,
+                                        Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
+                                rebuild()
+                            }
+                            .show()
+                    }
+                }
+            )
+            content.addView(header)
+            for ((word, count) in PersonalDictionaryStore.sortedEntries(words)) {
+                val row =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(6), 0, dp(6))
+                    }
+                row.addView(
+                    TextView(this).apply {
+                        text = word
+                        textSize = 16f
+                        setTextColor(getColor(R.color.kb_key_text))
+                        layoutParams =
+                            LinearLayout.LayoutParams(
+                                0,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                1f,
+                            )
+                    }
+                )
+                row.addView(
+                    TextView(this).apply {
+                        text = count.toString()
+                        textSize = 12f
+                        setTextColor(getColor(R.color.kb_toolbar_icon))
+                        setPadding(0, 0, dp(8), 0)
+                    }
+                )
+                row.addView(
+                    ImageButton(this).apply {
+                        setImageResource(R.drawable.ic_delete)
+                        contentDescription = getString(R.string.delete_word)
+                        setBackgroundColor(Color.TRANSPARENT)
+                        setColorFilter(getColor(R.color.kb_toolbar_icon))
+                        minimumWidth = dp(40)
+                        minimumHeight = dp(40)
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                        setOnClickListener {
+                            val updated =
+                                PersonalDictionaryStore.load(this@MainActivity).toMutableMap()
+                            updated.remove(word)
+                            PersonalDictionaryStore.save(this@MainActivity, updated)
+                            rebuild()
+                        }
+                    }
+                )
+                content.addView(row)
+            }
+        }
+        rebuild()
+        showSettingsContentPage(R.string.personal_dictionary, content, includePreview = false)
     }
 
     /**

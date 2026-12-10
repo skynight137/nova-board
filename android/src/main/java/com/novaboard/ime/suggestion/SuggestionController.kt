@@ -221,6 +221,13 @@ class SuggestionController(
         }
     }
 
+    /** Forgets one learned word and persists the removal (Settings dictionary page). */
+    fun removePersonalWord(word: String) {
+        ensurePersonalWordsLoaded()
+        engine.removePersonalWord(word)
+        savePersonalWords(engine.personalWords())
+    }
+
     /** Discards learned frequency data (the Settings "clear typing data" action). */
     fun clearLearnedData() {
         personalWordsLoaded = true
