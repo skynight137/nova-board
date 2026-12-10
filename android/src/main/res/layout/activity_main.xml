@@ -84,6 +84,12 @@
                 android:text="@string/languages" />
 
             <Button
+                android:id="@+id/btnPersonalDictionary"
+                style="@style/NovaBoardSettingsListRow"
+                android:layout_width="match_parent"
+                android:text="@string/personal_dictionary" />
+
+            <Button
                 android:id="@+id/btnEmojiSettings"
                 style="@style/NovaBoardSettingsListRow"
                 android:layout_width="match_parent"

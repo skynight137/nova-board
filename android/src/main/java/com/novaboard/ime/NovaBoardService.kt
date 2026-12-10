@@ -217,8 +217,10 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 return@OnSharedPreferenceChangeListener
             }
             if (key == AppConfig.PERSONAL_DICTIONARY) {
-                // A backup import replaced the stored words; pick them up live.
+                // The stored words changed (a backup import, or the dictionary
+                // management page); pick them up live and re-render the strip.
                 suggestionController.reloadPersonalWords()
+                refreshSuggestionsIfReady()
             }
             if (key == AppConfig.SHOW_SUGGESTIONS) {
                 applySuggestionBarVisibility()

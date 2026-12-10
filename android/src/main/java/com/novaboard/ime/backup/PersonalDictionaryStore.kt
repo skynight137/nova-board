@@ -8,15 +8,40 @@ import org.json.JSONObject
 /**
  * Persists the suggestion engine's learned words in the shared preferences, as a JSON object of
  * word -> count under [AppConfig.PERSONAL_DICTIONARY]. Both the IME service (which learns) and the
- * settings screen (which backs up / restores) go through here, so the two never disagree about the
- * format; the service also watches the key and reloads when an import replaces it.
+ * settings screens (which back up / restore and manage the words) go through here, so they never
+ * disagree about the format; the service also watches the key and reloads when it changes.
  */
 object PersonalDictionaryStore {
 
-    fun load(context: Context): Map<String, Int> {
-        val raw =
+    fun load(context: Context): Map<String, Int> =
+        decode(
             KeyboardPreferences.snapshotSettings(context)[AppConfig.PERSONAL_DICTIONARY] as? String
-                ?: return emptyMap()
+        )
+
+    fun save(context: Context, words: Map<String, Int>) {
+        KeyboardPreferences.applySettings(
+            context,
+            mapOf(AppConfig.PERSONAL_DICTIONARY to encode(words)),
+        )
+    }
+
+    fun clear(context: Context) {
+        save(context, emptyMap())
+    }
+
+    /** Serialises [words] as the JSON object stored under the preference key. */
+    fun encode(words: Map<String, Int>): String {
+        val json = JSONObject()
+        for ((word, count) in words) json.put(word, count)
+        return json.toString()
+    }
+
+    /**
+     * Parses the stored JSON back into word -> count. Anything unusable (missing, malformed,
+     * too-short words, non-positive counts) is dropped rather than failing the load.
+     */
+    fun decode(raw: String?): Map<String, Int> {
+        if (raw == null) return emptyMap()
         return runCatching {
                 val json = JSONObject(raw)
                 buildMap {
@@ -31,16 +56,9 @@ object PersonalDictionaryStore {
             .getOrDefault(emptyMap())
     }
 
-    fun save(context: Context, words: Map<String, Int>) {
-        val json = JSONObject()
-        for ((word, count) in words) json.put(word, count)
-        KeyboardPreferences.applySettings(
-            context,
-            mapOf(AppConfig.PERSONAL_DICTIONARY to json.toString()),
-        )
-    }
-
-    fun clear(context: Context) {
-        save(context, emptyMap())
-    }
+    /** Display order for the management screen: most-used words first, ties alphabetical. */
+    fun sortedEntries(words: Map<String, Int>): List<Pair<String, Int>> =
+        words.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .map { it.key to it.value }
 }

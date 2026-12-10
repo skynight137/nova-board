@@ -123,6 +123,13 @@
     <string name="keyboard_height_value">%1$d%% height</string>
     <string name="typing">Typing</string>
     <string name="languages">Languages</string>
+    <string name="personal_dictionary">Personal dictionary</string>
+    <string name="personal_dictionary_empty">No learned words yet. Words you type are learned automatically and will appear here.</string>
+    <string name="personal_dictionary_word_count">%1$d learned words</string>
+    <string name="delete_word">Delete word</string>
+    <string name="delete_all_words">Delete all words</string>
+    <string name="delete_all_words_confirmation">Remove every learned word? They will no longer be suggested.</string>
+    <string name="personal_dictionary_cleared">Personal dictionary cleared</string>
     <string name="language_english">English</string>
     <string name="language_english_summary">Word suggestions from the English dictionary</string>
     <string name="language_indonesian">Indonesian</string>

@@ -2,6 +2,7 @@ package com.novaboard.ime.suggestion
 
 import com.novaboard.ime.typing.TypingController
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,19 @@ class SuggestionPersistenceTest {
         assertEquals(1, loads)
         controller.refresh()
         assertEquals(1, loads)
+    }
+
+    @Test
+    fun removingAPersonalWordPersistsTheRemoval() {
+        val store = mutableMapOf("selamat" to 40, "pagi" to 10)
+        val saves = mutableListOf<Map<String, Int>>()
+        val controller = controller(store, saves)
+
+        controller.removePersonalWord("selamat")
+
+        assertEquals(mapOf("pagi" to 10), store)
+        assertEquals(mapOf("pagi" to 10), saves.last())
+        assertFalse(controller.dictionarySnapshot().containsKey("selamat"))
     }
 
     @Test

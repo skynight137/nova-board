@@ -170,8 +170,9 @@ class SuggestionEngine {
 
     /** Replaces the learned words with [words] (invalid entries dropped, cap enforced). */
     fun restorePersonalWords(words: Map<String, Int>) {
-        personalFrequency.clear()
         val valid = words.filter { (word, count) -> word.length >= 2 && count > 0 }
+        val removed = personalFrequency.keys - valid.keys
+        personalFrequency.clear()
         personalFrequency.putAll(
             if (valid.size <= PERSONAL_MAX_SIZE) valid
             else
@@ -180,6 +181,26 @@ class SuggestionEngine {
                     .take(PERSONAL_MAX_SIZE)
                     .associate { it.key to it.value }
         )
+        // A word that left the personal dictionary (deleted in Settings, or dropped by a
+        // backup import) must also lose the frequency bump learning gave it, or it would
+        // keep surfacing as an ordinary dictionary word.
+        for (word in removed) reconcileWordFrequency(word)
+    }
+
+    /**
+     * Forgets one learned word: it leaves the personal dictionary and its learned
+     * frequency bump is undone, so it is no longer suggested unless a language pack
+     * contains it (in which case it keeps exactly its pack frequency).
+     */
+    fun removePersonalWord(word: String) {
+        val w = word.lowercase()
+        if (personalFrequency.remove(w) != null) reconcileWordFrequency(w)
+    }
+
+    /** Resets [word]'s live frequency to its pack value, or drops it when no pack has it. */
+    private fun reconcileWordFrequency(word: String) {
+        val base = baseFrequency[word]
+        if (base != null) wordFrequency[word] = base else wordFrequency.remove(word)
     }
 
     /** Discard learned frequency changes while retaining the base dictionary. */

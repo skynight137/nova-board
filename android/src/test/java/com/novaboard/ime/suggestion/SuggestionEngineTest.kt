@@ -99,6 +99,45 @@ class SuggestionEngineTest {
     }
 
     @Test
+    fun removingAPersonalWordStopsSuggestingIt() {
+        val engine = SuggestionEngine()
+        engine.learn("novaboard")
+        assertTrue(engine.suggest("nova", null).contains("novaboard"))
+
+        engine.removePersonalWord("novaboard")
+
+        assertTrue(engine.personalWords().isEmpty())
+        assertFalse(engine.suggest("nova", null).contains("novaboard"))
+        assertFalse(engine.isKnownWord("novaboard"))
+    }
+
+    @Test
+    fun removingAWordThatIsAlsoInThePackKeepsThePackWord() {
+        val engine = engineWithPack()
+        engine.learn("coffee")
+        assertTrue(engine.personalWords().containsKey("coffee"))
+
+        engine.removePersonalWord("coffee")
+
+        assertFalse(engine.personalWords().containsKey("coffee"))
+        assertTrue(engine.isKnownWord("coffee"))
+        assertTrue(engine.suggest("coff", null).contains("coffee"))
+    }
+
+    @Test
+    fun restoringWordsWithoutALearnedWordForgetsIt() {
+        val engine = SuggestionEngine()
+        engine.learn("blorp")
+        assertTrue(engine.isKnownWord("blorp"))
+
+        engine.restorePersonalWords(mapOf("halo" to 10))
+
+        assertFalse(engine.isKnownWord("blorp"))
+        assertFalse(engine.suggest("blo", null).contains("blorp"))
+        assertTrue(engine.isKnownWord("halo"))
+    }
+
+    @Test
     fun clearingLearnedDataRestoresTheBaseDictionary() {
         val engine = engineWithPack()
         engine.learn("novaboard")
