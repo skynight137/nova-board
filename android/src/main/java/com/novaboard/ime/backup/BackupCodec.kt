@@ -9,6 +9,7 @@ class BackupFormatException(message: String) : Exception(message)
 data class BackupData(
     val settings: Map<String, Any?>,
     val personalWords: Map<String, Int>,
+    val personalBigrams: Map<String, Map<String, Int>> = emptyMap(),
 )
 
 /**
@@ -42,12 +43,19 @@ object BackupCodec {
         }
         val words = JSONObject()
         for ((word, count) in data.personalWords) words.put(word, count)
+        val bigrams = JSONObject()
+        for ((previous, nexts) in data.personalBigrams) {
+            val inner = JSONObject()
+            for ((next, count) in nexts) inner.put(next, count)
+            bigrams.put(previous, inner)
+        }
         val root = JSONObject()
         root.put("format", FORMAT_TAG)
         root.put("version", FORMAT_VERSION)
         root.put("createdAt", createdAtMillis)
         root.put("settings", settings)
         root.put("personalWords", words)
+        root.put("personalBigrams", bigrams)
         return root.toString()
     }
 
@@ -88,6 +96,22 @@ object BackupCodec {
             val count = wordsJson.optInt(word, 0)
             if (word.length >= 2 && count > 0) words[word] = count
         }
-        return BackupData(settings, words)
+        // Optional section (absent in backups written before pair learning existed).
+        val bigramsJson = root.optJSONObject("personalBigrams") ?: JSONObject()
+        val bigrams = mutableMapOf<String, Map<String, Int>>()
+        val previousKeys = bigramsJson.keys()
+        while (previousKeys.hasNext() && bigrams.size < MAX_PERSONAL_WORDS) {
+            val previous = previousKeys.next()
+            val inner = bigramsJson.optJSONObject(previous) ?: continue
+            val nexts = mutableMapOf<String, Int>()
+            val nextKeys = inner.keys()
+            while (nextKeys.hasNext()) {
+                val next = nextKeys.next()
+                val count = inner.optInt(next, 0)
+                if (next.length >= 2 && count > 0) nexts[next] = count
+            }
+            if (previous.length >= 2 && nexts.isNotEmpty()) bigrams[previous] = nexts
+        }
+        return BackupData(settings, words, bigrams)
     }
 }

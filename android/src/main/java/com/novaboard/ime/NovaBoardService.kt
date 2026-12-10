@@ -202,6 +202,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             markMisspelled = { word, separator -> applyMisspellingSpan(word, separator) },
             loadPersonalWords = { PersonalDictionaryStore.load(this) },
             savePersonalWords = { words -> PersonalDictionaryStore.save(this, words) },
+            loadPersonalBigrams = { PersonalDictionaryStore.loadBigrams(this) },
+            savePersonalBigrams = { bigrams -> PersonalDictionaryStore.saveBigrams(this, bigrams) },
+            personalBigramLearningEnabled = {
+                KeyboardPreferences.getBoolean(this, AppConfig.PERSONAL_BIGRAM_LEARNING)
+            },
             render = { list ->
                 val views = listOf(suggestion1, suggestion2, suggestion3)
                 views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
@@ -216,7 +221,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 refreshSuggestionsIfReady()
                 return@OnSharedPreferenceChangeListener
             }
-            if (key == AppConfig.PERSONAL_DICTIONARY) {
+            if (key == AppConfig.PERSONAL_DICTIONARY || key == AppConfig.PERSONAL_BIGRAMS) {
                 // The stored words changed (a backup import, or the dictionary
                 // management page); pick them up live and re-render the strip.
                 suggestionController.reloadPersonalWords()

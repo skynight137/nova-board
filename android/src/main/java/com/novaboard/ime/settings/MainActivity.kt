@@ -277,6 +277,11 @@ class MainActivity : AppCompatActivity() {
                         AppConfig.NEXT_WORD_SUGGESTIONS,
                     ),
                     PreferenceSpec(
+                        R.string.personal_bigram_learning,
+                        R.string.personal_bigram_learning_summary,
+                        AppConfig.PERSONAL_BIGRAM_LEARNING,
+                    ),
+                    PreferenceSpec(
                         R.string.auto_correct,
                         R.string.auto_correct_summary,
                         AppConfig.AUTO_CORRECT,

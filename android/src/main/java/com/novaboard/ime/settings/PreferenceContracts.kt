@@ -14,6 +14,7 @@ private val booleanPreferenceDefaults =
         "auto_capitalise" to true,
         "double_space_period" to true,
         "next_word_suggestions" to true,
+        "personal_bigram_learning" to true,
         "auto_correct" to false,
         "emoji_suggestions" to true,
         "spell_check" to false,

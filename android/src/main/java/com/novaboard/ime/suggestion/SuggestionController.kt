@@ -34,6 +34,12 @@ class SuggestionController(
     private val loadPersonalWords: () -> Map<String, Int> = { emptyMap() },
     /** Persists the personal words whenever they change (learning, clearing, restoring). */
     private val savePersonalWords: (Map<String, Int>) -> Unit = {},
+    /** Loads the persisted learned word pairs (previous word -> next word -> count). */
+    private val loadPersonalBigrams: () -> Map<String, Map<String, Int>> = { emptyMap() },
+    /** Persists the learned word pairs whenever they change. */
+    private val savePersonalBigrams: (Map<String, Map<String, Int>>) -> Unit = {},
+    /** Whether learning the user's word pairs is enabled in Settings. */
+    private val personalBigramLearningEnabled: () -> Boolean = { true },
     /**
      * Loads the dictionary packs of the languages the user enabled (empty when none are).
      * Loaded lazily for the same reason as the personal words.
@@ -83,6 +89,7 @@ class SuggestionController(
         if (!personalWordsLoaded) {
             personalWordsLoaded = true
             engine.restorePersonalWords(loadPersonalWords())
+            engine.restorePersonalBigrams(loadPersonalBigrams())
         }
     }
 
@@ -114,11 +121,13 @@ class SuggestionController(
     fun pick(word: String) {
         if (word.isEmpty() || !editorAvailable()) return
         lastCorrection = null
+        val previous = typing.previousWord
         val deleteCount = typing.currentWord.length
         typing.advanceTo(word)
         if (deleteCount > 0) deleteSurroundingText(deleteCount)
         commitText("$word ")
         learnIfAllowed(word)
+        learnBigramIfAllowed(previous, word)
         refresh()
     }
 
@@ -167,9 +176,11 @@ class SuggestionController(
             }
             return
         }
+        val previous = typing.previousWord
         deleteSurroundingText(word.length + separator.length)
         commitText(correction + separator)
         learnIfAllowed(correction)
+        learnBigramIfAllowed(previous, correction)
         typing.advanceTo(correction)
         lastCorrection = LastCorrection(word, correction, separator)
     }
@@ -207,9 +218,24 @@ class SuggestionController(
      * paths that commit the typed word and advance to the next one. */
     fun commitPendingWord() {
         if (typing.currentWord.isNotEmpty()) {
-            learnIfAllowed(typing.currentWord.toString())
+            val word = typing.currentWord.toString()
+            val previous = typing.previousWord
+            learnIfAllowed(word)
+            learnBigramIfAllowed(previous, word)
             typing.consumeCurrentWord()
         }
+    }
+
+    /**
+     * Learns the word pair [previous] -> [next] when pair learning is enabled and the
+     * learning policy allows both words (incognito vetoes the pair as a whole).
+     */
+    private fun learnBigramIfAllowed(previous: String?, next: String) {
+        ensurePersonalWordsLoaded()
+        if (previous == null || !personalBigramLearningEnabled()) return
+        if (!shouldLearnWord(incognito(), previous) || !shouldLearnWord(incognito(), next)) return
+        engine.learnBigram(previous, next)
+        savePersonalBigrams(engine.personalBigrams())
     }
 
     /** Learns [word] unless incognito mode or the learning policy vetoes it. */
@@ -226,6 +252,7 @@ class SuggestionController(
         ensurePersonalWordsLoaded()
         engine.removePersonalWord(word)
         savePersonalWords(engine.personalWords())
+        savePersonalBigrams(engine.personalBigrams())
     }
 
     /** Discards learned frequency data (the Settings "clear typing data" action). */
@@ -233,12 +260,14 @@ class SuggestionController(
         personalWordsLoaded = true
         engine.clearLearnedData()
         savePersonalWords(emptyMap())
+        savePersonalBigrams(emptyMap())
     }
 
-    /** Re-reads the persisted personal words (a backup import may have replaced them). */
+    /** Re-reads the persisted personal words and pairs (a backup import may have replaced them). */
     fun reloadPersonalWords() {
         personalWordsLoaded = true
         engine.restorePersonalWords(loadPersonalWords())
+        engine.restorePersonalBigrams(loadPersonalBigrams())
     }
 
     /** The engine's live dictionary, exposed for gesture matching over the same vocabulary. */

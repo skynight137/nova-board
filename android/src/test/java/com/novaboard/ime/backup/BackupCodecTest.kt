@@ -8,6 +8,31 @@ import org.junit.Test
 class BackupCodecTest {
 
     @Test
+    fun roundTripPreservesPersonalBigrams() {
+        val data =
+            BackupData(
+                settings = emptyMap(),
+                personalWords = mapOf("halo" to 5),
+                personalBigrams = mapOf("selamat" to mapOf("pagi" to 3)),
+            )
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(data, 42L))
+
+        assertEquals(mapOf("selamat" to mapOf("pagi" to 3)), decoded.personalBigrams)
+    }
+
+    @Test
+    fun legacyBackupWithoutPairsDecodesWithEmptyPairs() {
+        val legacy =
+            """{"format":"novaboard-backup","version":1,"createdAt":1,"settings":{},"personalWords":{"halo":5}}"""
+
+        val decoded = BackupCodec.decode(legacy)
+
+        assertTrue(decoded.personalBigrams.isEmpty())
+        assertEquals(mapOf("halo" to 5), decoded.personalWords)
+    }
+
+    @Test
     fun roundTripPreservesSettingsAndWords() {
         val data =
             BackupData(

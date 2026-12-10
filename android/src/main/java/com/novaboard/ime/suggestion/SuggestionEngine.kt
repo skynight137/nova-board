@@ -64,6 +64,16 @@ class SuggestionEngine {
     /** Frequency added to the personal tally on each commit (recency/repeat reinforcement). */
     private val PERSONAL_LEARN_STEP = 5
 
+    /**
+     * Learned word pairs: previous word -> (next word -> times observed). Lets next-word
+     * prediction reflect the user's own phrasing, not just the language packs' statistics.
+     */
+    private val personalBigrams = mutableMapOf<String, MutableMap<String, Int>>()
+
+    /** Caps keeping the learned pair table bounded (see [restorePersonalBigrams] trimming). */
+    private val PERSONAL_BIGRAM_MAX_PREVIOUS = 500
+    private val PERSONAL_BIGRAM_MAX_NEXT = 8
+
     /** Minimum dictionary frequency for an auto-correct candidate (packs scale 1..100). */
     private val MIN_CORRECTION_FREQUENCY = 15
 
@@ -190,11 +200,62 @@ class SuggestionEngine {
     /**
      * Forgets one learned word: it leaves the personal dictionary and its learned
      * frequency bump is undone, so it is no longer suggested unless a language pack
-     * contains it (in which case it keeps exactly its pack frequency).
+     * contains it (in which case it keeps exactly its pack frequency). Learned pairs
+     * involving the word are forgotten too.
      */
     fun removePersonalWord(word: String) {
         val w = word.lowercase()
         if (personalFrequency.remove(w) != null) reconcileWordFrequency(w)
+        personalBigrams.remove(w)
+        val iterator = personalBigrams.entries.iterator()
+        while (iterator.hasNext()) {
+            val nexts = iterator.next().value
+            nexts.remove(w)
+            if (nexts.isEmpty()) iterator.remove()
+        }
+    }
+
+    /** Records that [next] followed [previous] in the user's own typing. */
+    fun learnBigram(previous: String, next: String) {
+        val prev = previous.lowercase()
+        val nxt = next.lowercase()
+        if (prev.length < 2 || nxt.length < 2 || nxt.none { it.isLetter() }) return
+        val nexts = personalBigrams.getOrPut(prev) { mutableMapOf() }
+        nexts[nxt] = (nexts[nxt] ?: 0) + 1
+        if (personalBigrams.size > PERSONAL_BIGRAM_MAX_PREVIOUS) {
+            val weakest =
+                personalBigrams.entries.minByOrNull { it.value.values.sum() }?.key
+            if (weakest != null && weakest != prev) personalBigrams.remove(weakest)
+        }
+    }
+
+    /** The learned word pairs — the part worth persisting alongside the personal words. */
+    fun personalBigrams(): Map<String, Map<String, Int>> =
+        personalBigrams.mapValues { it.value.toMap() }
+
+    /** Replaces the learned pairs with [bigrams] (invalid entries dropped, caps enforced). */
+    fun restorePersonalBigrams(bigrams: Map<String, Map<String, Int>>) {
+        personalBigrams.clear()
+        val valid =
+            bigrams
+                .filter { (prev, nexts) -> prev.length >= 2 && nexts.isNotEmpty() }
+                .mapValues { (_, nexts) ->
+                    nexts
+                        .filter { (next, count) -> next.length >= 2 && count > 0 }
+                        .entries
+                        .sortedByDescending { it.value }
+                        .take(PERSONAL_BIGRAM_MAX_NEXT)
+                        .associate { it.key to it.value }
+                }
+                .filter { it.value.isNotEmpty() }
+        val kept =
+            if (valid.size <= PERSONAL_BIGRAM_MAX_PREVIOUS) valid
+            else
+                valid.entries
+                    .sortedByDescending { it.value.values.sum() }
+                    .take(PERSONAL_BIGRAM_MAX_PREVIOUS)
+                    .associate { it.key to it.value }
+        for ((prev, nexts) in kept) personalBigrams[prev] = nexts.toMutableMap()
     }
 
     /** Resets [word]'s live frequency to its pack value, or drops it when no pack has it. */
@@ -208,6 +269,7 @@ class SuggestionEngine {
         wordFrequency.clear()
         wordFrequency.putAll(baseFrequency)
         personalFrequency.clear()
+        personalBigrams.clear()
     }
 
     /** Snapshot of the live frequency dictionary, used as the gesture-matching word list. */
@@ -275,12 +337,18 @@ class SuggestionEngine {
     private fun predictions(previousWord: String?): List<String> {
         val prev = previousWord?.lowercase()
         val next = prev?.let { baseBigrams[it] } ?: emptyList()
+        val learnedNext =
+            prev?.let { personalBigrams[it] }
+                ?.entries
+                ?.sortedByDescending { it.value }
+                ?.map { it.key }
+                ?: emptyList()
         val personal =
             personalFrequency.keys.sortedWith(
                 compareByDescending<String> { personalFrequency[it] }
                     .thenByDescending { wordFrequency[it] }
             )
-        return (personal + next + topBaseWords).distinct().take(3)
+        return (learnedNext + next + personal + topBaseWords).distinct().take(3)
     }
 
     private fun editDistance(a: String, b: String): Int {

@@ -9,14 +9,14 @@ import com.novaboard.ime.settings.KeyboardPreferences
  * dictionary, as one JSON file the user keeps wherever they like. No network, no account — the
  * privacy model stays intact.
  *
- * Two stored keys are deliberately excluded from the settings section: the personal dictionary
- * itself (it travels as its own section) and the one-shot clear-typing-data trigger, which is an
- * action, not a setting.
+ * Three stored keys are deliberately excluded from the settings section: the personal dictionary
+ * and the learned word pairs (they travel as their own sections) and the one-shot
+ * clear-typing-data trigger, which is an action, not a setting.
  */
 object BackupManager {
 
     private val EXCLUDED_SETTING_KEYS =
-        setOf(AppConfig.CLEAR_TYPING_DATA, AppConfig.PERSONAL_DICTIONARY)
+        setOf(AppConfig.CLEAR_TYPING_DATA, AppConfig.PERSONAL_DICTIONARY, AppConfig.PERSONAL_BIGRAMS)
 
     fun createBackup(context: Context, nowMillis: Long = System.currentTimeMillis()): String {
         val settings =
@@ -24,7 +24,11 @@ object BackupManager {
                 it !in EXCLUDED_SETTING_KEYS
             }
         return BackupCodec.encode(
-            BackupData(settings, PersonalDictionaryStore.load(context)),
+            BackupData(
+                settings,
+                PersonalDictionaryStore.load(context),
+                PersonalDictionaryStore.loadBigrams(context),
+            ),
             nowMillis,
         )
     }
@@ -37,6 +41,7 @@ object BackupManager {
     fun applyBackup(context: Context, data: BackupData): BackupData {
         KeyboardPreferences.applySettings(context, data.settings)
         PersonalDictionaryStore.save(context, data.personalWords)
+        PersonalDictionaryStore.saveBigrams(context, data.personalBigrams)
         return data
     }
 }
