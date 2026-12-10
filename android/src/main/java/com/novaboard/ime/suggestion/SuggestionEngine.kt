@@ -109,6 +109,18 @@ class SuggestionEngine {
 
     fun isBlocked(word: String): Boolean = word.lowercase() in blockedWords
 
+    /**
+     * Words autocorrect must leave alone, learned when the user undoes a correction:
+     * undoing "recieve -> receive" once means the user meant "recieve", so it is never
+     * corrected again. Managed (cleared) from Settings -> Typing.
+     */
+    private var autocorrectExceptions: Set<String> = emptySet()
+
+    /** Replaces the autocorrect exception set (stored lowercase). */
+    fun setAutocorrectExceptions(words: Set<String>) {
+        autocorrectExceptions = words.mapTo(mutableSetOf()) { it.lowercase() }
+    }
+
     /** Whether [word] is in the learned personal dictionary. */
     fun isPersonalWord(word: String): Boolean = word.lowercase() in personalFrequency
 
@@ -132,6 +144,7 @@ class SuggestionEngine {
         val w = word.lowercase()
         if (w.length < 3 || !w.all { it.isLetter() || it == '\'' }) return null
         if (w in blockedWords) return null // typed deliberately; never "fix" it away
+        if (w in autocorrectExceptions) return null // user undid this correction before
         if (w in wordFrequency || w in personalFrequency) return null
         val candidates = mutableSetOf<String>()
         // Adjacent transpositions.

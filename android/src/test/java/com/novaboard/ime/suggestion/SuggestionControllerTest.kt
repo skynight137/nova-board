@@ -23,6 +23,8 @@ class SuggestionControllerTest {
         var offensive: Set<String> = emptySet()
         var offensiveOn = false
         var savedBlocked: Set<String>? = null
+        var exceptions: Set<String> = emptySet()
+        var savedExceptions: Set<String>? = null
         val misspelled = mutableListOf<Pair<String, String>>()
         val effects = mutableListOf<String>()
         var rendered: List<String>? = null
@@ -44,6 +46,8 @@ class SuggestionControllerTest {
                 saveUserBlockedWords = { savedBlocked = it },
                 loadOffensiveWords = { offensive },
                 offensiveBlockingEnabled = { offensiveOn },
+                loadAutocorrectExceptions = { exceptions },
+                saveAutocorrectExceptions = { savedExceptions = it },
                 markMisspelled = { w, s -> misspelled += w to s },
                 render = { list ->
                     effects += "render"
@@ -376,9 +380,27 @@ class SuggestionControllerTest {
         assertTrue(h.rendered!!.contains("coffee"))
 
         h.offensiveOn = true
-        h.controller.reloadBlockedWords()
+        h.controller.reloadWordLists()
         h.controller.refresh()
         assertFalse(h.rendered!!.contains("coffee"))
+    }
+
+    @Test
+    fun undoingACorrectionTeachesAnException() {
+        val h = Harness()
+        h.packs = listOf(mapOf("receive" to 90))
+        h.type("recieve")
+        h.controller.finishWord { " " }
+        assertTrue(h.effects.contains("commit:receive "))
+
+        assertTrue(h.controller.undoLastCorrection())
+        assertEquals(setOf("recieve"), h.savedExceptions)
+
+        // The same word is never corrected again.
+        h.effects.clear()
+        h.type("recieve")
+        h.controller.finishWord { " " }
+        assertFalse(h.effects.contains("commit:receive "))
     }
 
     @Test

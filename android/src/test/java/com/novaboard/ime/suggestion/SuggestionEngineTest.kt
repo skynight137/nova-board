@@ -303,4 +303,15 @@ class SuggestionEngineTest {
         engine.setBlockedWords(setOf("recieve"))
         assertEquals(null, engine.findCorrection("recieve"))
     }
+
+    @Test
+    fun autocorrectExceptionsAreNeverCorrected() {
+        val engine = SuggestionEngine()
+        engine.setBaseDictionaries(listOf(mapOf("receive" to 90)))
+        assertEquals("receive", engine.findCorrection("recieve"))
+
+        engine.setAutocorrectExceptions(setOf("recieve"))
+
+        assertEquals(null, engine.findCorrection("recieve"))
+    }
 }

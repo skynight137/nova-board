@@ -260,6 +260,12 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             offensiveBlockingEnabled = {
                 KeyboardPreferences.getBoolean(this, AppConfig.BLOCK_OFFENSIVE_WORDS)
             },
+            loadAutocorrectExceptions = {
+                WordSetStore.load(this, AppConfig.AUTOCORRECT_EXCEPTIONS)
+            },
+            saveAutocorrectExceptions = { words ->
+                WordSetStore.save(this, AppConfig.AUTOCORRECT_EXCEPTIONS, words)
+            },
             render = { list ->
                 val views = listOf(suggestion1, suggestion2, suggestion3)
                 views.forEachIndexed { i, tv -> tv.text = list.getOrNull(i) ?: "" }
@@ -286,9 +292,13 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             if (key == AppConfig.SHOW_SUGGESTIONS) {
                 applySuggestionBarVisibility()
             }
-            if (key == AppConfig.BLOCKED_WORDS || key == AppConfig.BLOCK_OFFENSIVE_WORDS) {
-                // The blocklist or its toggle changed in Settings; apply live.
-                suggestionController.reloadBlockedWords()
+            if (
+                key == AppConfig.BLOCKED_WORDS ||
+                    key == AppConfig.BLOCK_OFFENSIVE_WORDS ||
+                    key == AppConfig.AUTOCORRECT_EXCEPTIONS
+            ) {
+                // A word list or its toggle changed in Settings; apply live.
+                suggestionController.reloadWordLists()
                 refreshSuggestionsIfReady()
             }
             if (key == AppConfig.LANGUAGE_ENGLISH || key == AppConfig.LANGUAGE_INDONESIAN) {

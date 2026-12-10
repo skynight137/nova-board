@@ -50,6 +50,10 @@ class SuggestionController(
     private val loadOffensiveWords: () -> Set<String> = { emptySet() },
     /** Whether the bundled offensive list is enforced (Settings toggle, default off). */
     private val offensiveBlockingEnabled: () -> Boolean = { false },
+    /** Loads the words autocorrect must leave alone (learned from undo). */
+    private val loadAutocorrectExceptions: () -> Set<String> = { emptySet() },
+    /** Persists the autocorrect exception list whenever it changes. */
+    private val saveAutocorrectExceptions: (Set<String>) -> Unit = {},
     /**
      * Loads the dictionary packs of the languages the user enabled (empty when none are).
      * Loaded lazily for the same reason as the personal words.
@@ -79,14 +83,17 @@ class SuggestionController(
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
     private var dictionariesLoaded = false
-    private var blockedWordsLoaded = false
+    private var wordListsLoaded = false
     private var userBlockedWords: Set<String> = emptySet()
+    private var autocorrectExceptions: Set<String> = emptySet()
 
-    private fun ensureBlockedWordsLoaded() {
-        if (!blockedWordsLoaded) {
-            blockedWordsLoaded = true
+    private fun ensureWordListsLoaded() {
+        if (!wordListsLoaded) {
+            wordListsLoaded = true
             userBlockedWords = loadUserBlockedWords()
+            autocorrectExceptions = loadAutocorrectExceptions()
             applyBlockedWords()
+            engine.setAutocorrectExceptions(autocorrectExceptions)
         }
     }
 
@@ -100,11 +107,13 @@ class SuggestionController(
         engine.setBlockedWords(userBlockedWords + offensive)
     }
 
-    /** Re-reads the blocklist and toggle (Settings changed them); re-renders via caller. */
-    fun reloadBlockedWords() {
-        blockedWordsLoaded = true
+    /** Re-reads the word lists and toggle (Settings changed them); re-renders via caller. */
+    fun reloadWordLists() {
+        wordListsLoaded = true
         userBlockedWords = loadUserBlockedWords()
+        autocorrectExceptions = loadAutocorrectExceptions()
         applyBlockedWords()
+        engine.setAutocorrectExceptions(autocorrectExceptions)
     }
 
     private fun ensureDictionariesLoaded() {
@@ -133,7 +142,7 @@ class SuggestionController(
     /** Recomputes suggestions for the current typing state and renders them. */
     fun refresh() {
         ensurePersonalWordsLoaded()
-        ensureBlockedWordsLoaded()
+        ensureWordListsLoaded()
         ensureDictionariesLoaded()
         val current = typing.currentWord.toString()
         if (current.isEmpty() && !nextWordEnabled()) {
@@ -188,7 +197,7 @@ class SuggestionController(
      */
     fun finishWord(commitSeparator: () -> String) {
         ensurePersonalWordsLoaded()
-        ensureBlockedWordsLoaded()
+        ensureWordListsLoaded()
         ensureDictionariesLoaded()
         val word = typing.currentWord.toString()
         // Snippet lookup falls back to the lowercase form: auto-capitalisation may have
@@ -257,6 +266,14 @@ class SuggestionController(
         deleteSurroundingText(last.corrected.length + last.separator.length)
         commitText(last.original + last.separator)
         typing.advanceTo(last.original)
+        // The user meant the original word: never correct it again (clearable in
+        // Settings -> Typing). Learned only outside incognito, like all learning.
+        if (!incognito()) {
+            ensureWordListsLoaded()
+            autocorrectExceptions = autocorrectExceptions + last.original.lowercase()
+            saveAutocorrectExceptions(autocorrectExceptions)
+            engine.setAutocorrectExceptions(autocorrectExceptions)
+        }
         return true
     }
 
@@ -292,7 +309,7 @@ class SuggestionController(
      */
     private fun learnBigramIfAllowed(previous: String?, next: String) {
         ensurePersonalWordsLoaded()
-        ensureBlockedWordsLoaded()
+        ensureWordListsLoaded()
         if (previous == null || !personalBigramLearningEnabled()) return
         if (!shouldLearnWord(incognito(), previous) || !shouldLearnWord(incognito(), next)) return
         engine.learnBigram(previous, next)
@@ -302,7 +319,7 @@ class SuggestionController(
     /** Learns [word] unless incognito mode or the learning policy vetoes it. */
     fun learnIfAllowed(word: String) {
         ensurePersonalWordsLoaded()
-        ensureBlockedWordsLoaded()
+        ensureWordListsLoaded()
         if (shouldLearnWord(incognito(), word)) {
             engine.learn(word)
             savePersonalWords(engine.personalWords())
@@ -312,7 +329,7 @@ class SuggestionController(
     /** Forgets one learned word and persists the removal (Settings dictionary page). */
     fun removePersonalWord(word: String) {
         ensurePersonalWordsLoaded()
-        ensureBlockedWordsLoaded()
+        ensureWordListsLoaded()
         engine.removePersonalWord(word)
         savePersonalWords(engine.personalWords())
         savePersonalBigrams(engine.personalBigrams())
@@ -325,7 +342,7 @@ class SuggestionController(
      */
     fun blockWord(word: String) {
         ensurePersonalWordsLoaded()
-        ensureBlockedWordsLoaded()
+        ensureWordListsLoaded()
         val w = word.lowercase()
         userBlockedWords = userBlockedWords + w
         saveUserBlockedWords(userBlockedWords)
@@ -345,7 +362,7 @@ class SuggestionController(
      */
     fun longPressActionFor(word: String): LongPressAction? {
         ensurePersonalWordsLoaded()
-        ensureBlockedWordsLoaded()
+        ensureWordListsLoaded()
         val w = word.trim().lowercase()
         if (w.length < 2 || w.any { it.isWhitespace() } || w.none { it.isLetter() }) return null
         return if (engine.isPersonalWord(w)) LongPressAction.DELETE_LEARNED
@@ -381,7 +398,7 @@ class SuggestionController(
     /** The engine's live dictionary, exposed for gesture matching over the same vocabulary. */
     fun dictionarySnapshot(): Map<String, Int> {
         ensurePersonalWordsLoaded()
-        ensureBlockedWordsLoaded()
+        ensureWordListsLoaded()
         ensureDictionariesLoaded()
         return engine.dictionarySnapshot()
     }

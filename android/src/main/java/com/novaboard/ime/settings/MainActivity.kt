@@ -387,6 +387,7 @@ class MainActivity : AppCompatActivity() {
                         AppConfig.BLOCK_OFFENSIVE_WORDS,
                     ),
                 ),
+                onContent = { content -> addAutocorrectExceptionsRow(content) },
             )
         }
         findViewById<Button>(R.id.btnLanguageSettings).setOnClickListener {
@@ -1232,6 +1233,75 @@ class MainActivity : AppCompatActivity() {
         }
         rebuild()
         showSettingsContentPage(R.string.personal_dictionary, content, includePreview = false)
+    }
+
+    /**
+     * Footer row of the Typing page: how many words autocorrect has learned to leave
+     * alone (from undo), with a clear-all action. The service watches the key and
+     * applies the clear live.
+     */
+    private fun addAutocorrectExceptionsRow(content: LinearLayout) {
+        val container =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(16), 0, 0)
+            }
+        fun rebuild() {
+            container.removeAllViews()
+            val count = WordSetStore.load(this, AppConfig.AUTOCORRECT_EXCEPTIONS).size
+            container.addView(
+                TextView(this).apply {
+                    text = getString(R.string.autocorrect_exceptions)
+                    textSize = 16f
+                    setTextColor(getColor(R.color.kb_key_text))
+                }
+            )
+            container.addView(
+                TextView(this).apply {
+                    text =
+                        if (count == 0) getString(R.string.autocorrect_exceptions_none)
+                        else getString(R.string.autocorrect_exceptions_summary, count)
+                    textSize = 13f
+                    setTextColor(getColor(R.color.kb_toolbar_icon))
+                    setPadding(0, dp(2), 0, 0)
+                }
+            )
+            if (count > 0) {
+                container.addView(
+                    Button(this).apply {
+                        text = getString(R.string.clear_autocorrect_exceptions)
+                        layoutParams =
+                            LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                        setOnClickListener {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle(R.string.clear_autocorrect_exceptions)
+                                .setMessage(R.string.clear_autocorrect_exceptions_confirmation)
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .setPositiveButton(R.string.delete) { _, _ ->
+                                    WordSetStore.save(
+                                        this@MainActivity,
+                                        AppConfig.AUTOCORRECT_EXCEPTIONS,
+                                        emptySet(),
+                                    )
+                                    Toast.makeText(
+                                            this@MainActivity,
+                                            R.string.autocorrect_exceptions_cleared,
+                                            Toast.LENGTH_SHORT,
+                                        )
+                                        .show()
+                                    rebuild()
+                                }
+                                .show()
+                        }
+                    }
+                )
+            }
+        }
+        rebuild()
+        content.addView(container)
     }
 
     /**
