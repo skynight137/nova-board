@@ -52,11 +52,6 @@ Configure the environment values above instead.
 For GitHub Actions, set these as optional repository variables with the same
 names. If they are omitted, the workflow uses the defaults.
 
-Crowdin uses two additional repository secrets for translation synchronization:
-
-- `CROWDIN_PROJECT_ID`
-- `CROWDIN_PERSONAL_TOKEN`
-
 `SESSION_SECRET` is not consumed by the current Android or release workflows. Do
 not create or rotate it as part of an Android release unless a future service
 starts using it.
@@ -101,8 +96,6 @@ workflow. In GitHub, open **Settings > Secrets and variables > Actions**:
 - Add `GPG_FINGERPRINT` and `ANDROID_CERTIFICATE_SHA256` under **Repository
   secrets**. The workflow uses them to verify the imported GPG key and APK
   certificate.
-- Add `CROWDIN_PROJECT_ID` and `CROWDIN_PERSONAL_TOKEN` under **Repository
-  secrets** if the Crowdin workflows are enabled.
 
 The following subsections show how to prepare each value. The commands write
 secret material to temporary files or send it directly to GitHub; they do not
@@ -212,18 +205,6 @@ unset GPG_PASS_FILE GPG_PASSPHRASE GPG_FINGERPRINT
 
 The generated private key remains in the local GPG keyring. Never commit or
 print the passphrase, fingerprint, or exported key material.
-
-### Crowdin values
-
-Create or obtain the project ID and personal API token in Crowdin, then store
-them as the `CROWDIN_PROJECT_ID` and `CROWDIN_PERSONAL_TOKEN` repository
-secrets. These values are used only by `.github/workflows/crowdin_push.yml`
-and `.github/workflows/crowdin_pull.yml`; they are not required to build or
-sign an APK.
-
-After uploading, verify only that the secret names exist in GitHub Actions
-settings. Never echo or paste their values into issues, logs, chat, or
-committed files.
 
 ## APK size and inspection
 
