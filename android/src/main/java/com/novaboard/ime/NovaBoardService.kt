@@ -284,6 +284,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             personalDictionaryLimit = {
                 KeyboardPreferences.getPersonalDictionaryLimit(this)
             },
+            postDelayed = { delayMs, action ->
+                deleteKeyHandler.postDelayed(action, delayMs)
+            },
         )
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
@@ -382,6 +385,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onDestroy() {
+        suggestionController.flushPendingSaves()
         deleteKeyHandler.removeCallbacksAndMessages(null)
         resetInputSession()
         panels.dismissEmoji()
@@ -459,6 +463,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        suggestionController.flushPendingSaves()
         // Drop every transient panel/search state when the keyboard is hidden so a later session
         // never reopens with a panel still "open" (which also broke BACK navigation).
         hotkeysUserToggled = false

@@ -1,6 +1,8 @@
 package com.novaboard.ime.settings
 
 import android.graphics.Color
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -114,18 +116,86 @@ private class CurationAdapter(
     override fun getItemCount(): Int = rows.size
 }
 
-/** A full-height virtualised list of [rows] for a curation page. */
-private fun MainActivity.curationList(rows: List<CurationRow>): RecyclerView =
-    RecyclerView(this).apply {
-        layoutManager = LinearLayoutManager(this@curationList)
-        adapter = CurationAdapter(this@curationList, rows)
+/**
+ * A full-height virtualised list of [rows] for a curation page, with a search
+ * field filtering by title/subtitle once the list is long enough to need one.
+ * The query survives page rebuilds (delete/add) via [initialQuery] /
+ * [onQueryChanged] held by the page.
+ */
+private fun MainActivity.curationList(
+    rows: List<CurationRow>,
+    initialQuery: String,
+    onQueryChanged: (String) -> Unit,
+): LinearLayout {
+    val activity = this
+    val list =
+        RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(activity)
+            layoutParams =
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f,
+                )
+        }
+    fun applyQuery(query: String) {
+        val q = query.trim().lowercase()
+        val visible =
+            if (q.isEmpty()) rows
+            else
+                rows.filter {
+                    it.title.lowercase().contains(q) ||
+                        (it.subtitle?.lowercase()?.contains(q) == true)
+                }
+        list.adapter = CurationAdapter(activity, visible)
+    }
+    applyQuery(initialQuery)
+    return LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
         layoutParams =
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
                 1f,
             )
+        if (rows.size >= SEARCH_THRESHOLD) {
+            addView(
+                EditText(activity).apply {
+                    hint = getString(R.string.curation_search_hint)
+                    setSingleLine(true)
+                    setText(initialQuery)
+                    setSelection(text.length)
+                    addTextChangedListener(
+                        object : TextWatcher {
+                            override fun beforeTextChanged(
+                                s: CharSequence?,
+                                start: Int,
+                                count: Int,
+                                after: Int,
+                            ) {}
+
+                            override fun onTextChanged(
+                                s: CharSequence?,
+                                start: Int,
+                                before: Int,
+                                count: Int,
+                            ) {}
+
+                            override fun afterTextChanged(s: Editable?) {
+                                val query = s?.toString().orEmpty()
+                                onQueryChanged(query)
+                                applyQuery(query)
+                            }
+                        }
+                    )
+                }
+            )
+        }
+        addView(list)
     }
+}
+
+private const val SEARCH_THRESHOLD = 8
 
 private fun MainActivity.curationContent(): LinearLayout =
     LinearLayout(this).apply {
@@ -232,6 +302,7 @@ internal fun MainActivity.addWordButton(titleRes: Int, onAdd: (String) -> Unit):
 internal fun MainActivity.showPersonalDictionaryPage() {
     val activity = this
     val content = curationContent()
+    var query = ""
     fun rebuild() {
         content.removeAllViews()
         val words = PersonalDictionaryStore.load(this)
@@ -281,7 +352,7 @@ internal fun MainActivity.showPersonalDictionaryPage() {
         content.addView(header)
         content.addView(
             curationList(
-                PersonalDictionaryStore.sortedEntries(words).map { (word, count) ->
+                PersonalDictionaryStore.sortedEntries(words).map({ (word, count) ->
                     CurationRow(
                         title = word,
                         trailing = count.toString(),
@@ -292,8 +363,9 @@ internal fun MainActivity.showPersonalDictionaryPage() {
                         PersonalDictionaryStore.save(activity, updated)
                         rebuild()
                     }
-                }
-            )
+                }),
+                query,
+            ) { query = it }
         )
     }
     rebuild()
@@ -353,6 +425,7 @@ internal fun MainActivity.addAutocorrectExceptionsRow(content: LinearLayout) {
 internal fun MainActivity.showAutocorrectExceptionsPage() {
     val activity = this
     val content = curationContent()
+    var query = ""
     fun addException(word: String) {
         WordSetStore.save(
             this,
@@ -400,7 +473,7 @@ internal fun MainActivity.showAutocorrectExceptionsPage() {
         content.addView(header)
         content.addView(
             curationList(
-                words.sorted().map { word ->
+                words.sorted().map({ word ->
                     CurationRow(
                         title = word,
                         deleteDescriptionRes = R.string.delete_exception,
@@ -410,8 +483,9 @@ internal fun MainActivity.showAutocorrectExceptionsPage() {
                         WordSetStore.save(activity, AppConfig.AUTOCORRECT_EXCEPTIONS, updated)
                         rebuild()
                     }
-                }
-            )
+                }),
+                query,
+            ) { query = it }
         )
     }
     rebuild()
@@ -431,6 +505,7 @@ internal fun MainActivity.showAutocorrectExceptionsPage() {
 internal fun MainActivity.showBlockedWordsPage() {
     val activity = this
     val content = curationContent()
+    var query = ""
     fun blockWord(word: String) {
         // Same purge as blocking from the strip: the word leaves the learned
         // words and pairs too, so it cannot resurface through any path.
@@ -491,7 +566,7 @@ internal fun MainActivity.showBlockedWordsPage() {
         content.addView(header)
         content.addView(
             curationList(
-                words.sorted().map { word ->
+                words.sorted().map({ word ->
                     CurationRow(
                         title = word,
                         deleteDescriptionRes = R.string.unblock_word,
@@ -500,8 +575,9 @@ internal fun MainActivity.showBlockedWordsPage() {
                         WordSetStore.save(activity, AppConfig.BLOCKED_WORDS, updated)
                         rebuild()
                     }
-                }
-            )
+                }),
+                query,
+            ) { query = it }
         )
     }
     rebuild()
@@ -521,6 +597,7 @@ internal fun MainActivity.showBlockedWordsPage() {
 internal fun MainActivity.showPersonalBigramsPage() {
     val activity = this
     val content = curationContent()
+    var query = ""
     fun rebuild() {
         content.removeAllViews()
         val entries =
@@ -552,7 +629,7 @@ internal fun MainActivity.showPersonalBigramsPage() {
         content.addView(header)
         content.addView(
             curationList(
-                entries.map { (previous, next, count) ->
+                entries.map({ (previous, next, count) ->
                     CurationRow(
                         title = "$previous → $next",
                         trailing = count.toString(),
@@ -567,8 +644,9 @@ internal fun MainActivity.showPersonalBigramsPage() {
                         PersonalDictionaryStore.saveBigrams(activity, updated)
                         rebuild()
                     }
-                }
-            )
+                }),
+                query,
+            ) { query = it }
         )
     }
     rebuild()
@@ -589,6 +667,7 @@ internal fun MainActivity.showPersonalBigramsPage() {
 internal fun MainActivity.showSnippetsPage() {
     val activity = this
     val content = curationContent()
+    var query = ""
     fun rebuild() {
         content.removeAllViews()
         val snippets = com.novaboard.ime.snippets.SnippetStore.load(this)
@@ -613,7 +692,7 @@ internal fun MainActivity.showSnippetsPage() {
         }
         content.addView(
             curationList(
-                com.novaboard.ime.snippets.SnippetStore.sortedEntries(snippets).map {
+                com.novaboard.ime.snippets.SnippetStore.sortedEntries(snippets).map({
                     (code, expansion) ->
                     CurationRow(
                         title = code,
@@ -626,8 +705,9 @@ internal fun MainActivity.showSnippetsPage() {
                         com.novaboard.ime.snippets.SnippetStore.save(activity, updated)
                         rebuild()
                     }
-                }
-            )
+                }),
+                query,
+            ) { query = it }
         )
     }
     rebuild()

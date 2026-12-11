@@ -81,13 +81,55 @@ class SuggestionController(
     private val markMisspelled: (String, String) -> Unit = { _, _ -> },
     /** User-chosen learned-word cap; 0 means unlimited. */
     private val personalDictionaryLimit: () -> Int = { 2000 },
+    /**
+     * Schedules a delayed flush of learned data. Persisting re-encodes the whole
+     * personal dictionary, so learns are batched instead of saved per word —
+     * with an Unlimited dictionary that encode grows with every word. The
+     * default runs immediately (tests); the service passes a Handler delay.
+     */
+    private val postDelayed: (Long, () -> Unit) -> Unit = { _, action -> action() },
 ) {
     private val engine = SuggestionEngine()
+
     private var personalWordsLoaded = false
     private var dictionariesLoaded = false
     private var wordListsLoaded = false
     private var userBlockedWords: Set<String> = emptySet()
     private var autocorrectExceptions: Set<String> = emptySet()
+    private var personalWordsDirty = false
+    private var personalBigramsDirty = false
+    private var flushScheduled = false
+
+    private fun markPersonalWordsDirty() {
+        personalWordsDirty = true
+        scheduleFlush()
+    }
+
+    private fun markPersonalBigramsDirty() {
+        personalBigramsDirty = true
+        scheduleFlush()
+    }
+
+    private fun scheduleFlush() {
+        if (flushScheduled) return
+        flushScheduled = true
+        postDelayed(FLUSH_DELAY_MS) {
+            flushScheduled = false
+            flushPendingSaves()
+        }
+    }
+
+    /** Persists any batched learned data now (keyboard hidden, service ending). */
+    fun flushPendingSaves() {
+        if (personalWordsDirty) {
+            personalWordsDirty = false
+            savePersonalWords(engine.personalWords())
+        }
+        if (personalBigramsDirty) {
+            personalBigramsDirty = false
+            savePersonalBigrams(engine.personalBigrams())
+        }
+    }
 
     private fun ensureWordListsLoaded() {
         if (!wordListsLoaded) {
@@ -321,7 +363,7 @@ class SuggestionController(
         if (previous == null || !personalBigramLearningEnabled()) return
         if (!shouldLearnWord(incognito(), previous) || !shouldLearnWord(incognito(), next)) return
         engine.learnBigram(previous, next)
-        savePersonalBigrams(engine.personalBigrams())
+        markPersonalBigramsDirty()
     }
 
     /** Learns [word] unless incognito mode or the learning policy vetoes it. */
@@ -330,7 +372,7 @@ class SuggestionController(
         ensureWordListsLoaded()
         if (shouldLearnWord(incognito(), word)) {
             engine.learn(word)
-            savePersonalWords(engine.personalWords())
+            markPersonalWordsDirty()
         }
     }
 
@@ -339,6 +381,8 @@ class SuggestionController(
         ensurePersonalWordsLoaded()
         ensureWordListsLoaded()
         engine.removePersonalWord(word)
+        personalWordsDirty = false
+        personalBigramsDirty = false
         savePersonalWords(engine.personalWords())
         savePersonalBigrams(engine.personalBigrams())
     }
@@ -355,6 +399,8 @@ class SuggestionController(
         userBlockedWords = userBlockedWords + w
         saveUserBlockedWords(userBlockedWords)
         engine.removePersonalWord(w)
+        personalWordsDirty = false
+        personalBigramsDirty = false
         savePersonalWords(engine.personalWords())
         savePersonalBigrams(engine.personalBigrams())
         applyBlockedWords()
@@ -391,6 +437,8 @@ class SuggestionController(
     /** Discards learned frequency data (the Settings "clear typing data" action). */
     fun clearLearnedData() {
         personalWordsLoaded = true
+        personalWordsDirty = false
+        personalBigramsDirty = false
         engine.clearLearnedData()
         savePersonalWords(emptyMap())
         savePersonalBigrams(emptyMap())
@@ -398,6 +446,9 @@ class SuggestionController(
 
     /** Re-reads the persisted personal words and pairs (a backup import may have replaced them). */
     fun reloadPersonalWords() {
+        // Batched learns must land before the persisted state is re-read, or a
+        // Settings edit would silently discard them.
+        flushPendingSaves()
         personalWordsLoaded = true
         engine.restorePersonalWords(loadPersonalWords())
         engine.restorePersonalBigrams(loadPersonalBigrams())
@@ -436,6 +487,8 @@ class SuggestionController(
     }
 
     private companion object {
+        /** How long learned data may batch before it is persisted. */
+        private const val FLUSH_DELAY_MS = 5_000L
         const val GESTURE_PACK_BIGRAM_UNIT = 6
         const val GESTURE_PERSONAL_BIGRAM_UNIT = 20
     }
