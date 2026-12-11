@@ -166,6 +166,9 @@
     <string name="typing">Typing</string>
     <string name="languages">Languages</string>
     <string name="personal_dictionary">Personal dictionary</string>
+    <string name="personal_dictionary_limit">Personal dictionary limit</string>
+    <string name="personal_dictionary_limit_summary">How many learned words to keep; the oldest least-used words are dropped past the limit</string>
+    <string name="personal_dictionary_unlimited">Unlimited</string>
     <string name="text_expansion">Text expansion</string>
     <string name="text_expansion_empty">No snippets yet. Add a shortcut — for example @@email — and it will expand to its full text whenever you type it followed by a space or punctuation.</string>
     <plurals name="text_expansion_count">

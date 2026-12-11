@@ -281,6 +281,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 WordSetStore.save(this, AppConfig.AUTOCORRECT_EXCEPTIONS, words)
             },
             render = { list -> renderSuggestions(list) },
+            personalDictionaryLimit = {
+                KeyboardPreferences.getPersonalDictionaryLimit(this)
+            },
         )
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
@@ -299,6 +302,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
                 // management page); pick them up live and re-render the strip.
                 suggestionController.reloadPersonalWords()
                 refreshSuggestionsIfReady()
+            }
+            if (key == AppConfig.PERSONAL_DICTIONARY_LIMIT) {
+                suggestionController.reloadPersonalDictionaryLimit()
             }
             if (key == AppConfig.SHOW_SUGGESTIONS) {
                 applySuggestionBarVisibility()

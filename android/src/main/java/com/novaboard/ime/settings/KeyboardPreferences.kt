@@ -46,6 +46,21 @@ object KeyboardPreferences {
                 .getInt(AppConfig.ONE_HANDED_MODE, AppConfig.ONE_HANDED_OFF)
         )
 
+    /** Learned-word cap chosen by the user; 0 means unlimited. */
+    fun getPersonalDictionaryLimit(context: Context): Int =
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(
+                AppConfig.PERSONAL_DICTIONARY_LIMIT,
+                AppConfig.DEFAULT_PERSONAL_DICTIONARY_LIMIT,
+            )
+
+    fun setPersonalDictionaryLimit(context: Context, limit: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putInt(AppConfig.PERSONAL_DICTIONARY_LIMIT, limit.coerceAtLeast(0))
+        }
+    }
+
     fun setOneHandedMode(context: Context, mode: Int) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)

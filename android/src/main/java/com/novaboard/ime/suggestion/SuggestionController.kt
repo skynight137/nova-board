@@ -79,6 +79,8 @@ class SuggestionController(
      * the exact separator text that was committed after it.
      */
     private val markMisspelled: (String, String) -> Unit = { _, _ -> },
+    /** User-chosen learned-word cap; 0 means unlimited. */
+    private val personalDictionaryLimit: () -> Int = { 2000 },
 ) {
     private val engine = SuggestionEngine()
     private var personalWordsLoaded = false
@@ -131,9 +133,15 @@ class SuggestionController(
         engine.setBaseBigrams(loadLanguageBigrams())
     }
 
+    /** Applies a changed user cap live; shrinking trims least-frequent words. */
+    fun reloadPersonalDictionaryLimit() {
+        engine.personalMaxSize = personalDictionaryLimit()
+    }
+
     private fun ensurePersonalWordsLoaded() {
         if (!personalWordsLoaded) {
             personalWordsLoaded = true
+            engine.personalMaxSize = personalDictionaryLimit()
             engine.restorePersonalWords(loadPersonalWords())
             engine.restorePersonalBigrams(loadPersonalBigrams())
         }
