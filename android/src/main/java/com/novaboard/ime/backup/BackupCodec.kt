@@ -41,7 +41,9 @@ object BackupCodec {
 
     const val FORMAT_TAG = "novaboard-backup"
     const val FORMAT_VERSION = 1
-    private const val MAX_PERSONAL_WORDS = 5000
+    // Sanity bound against a malformed/hostile file, not a product limit: the
+    // user-chosen dictionary cap is enforced when the backup is applied.
+    private const val MAX_PERSONAL_WORDS = 200_000
 
     fun encode(data: BackupData, createdAtMillis: Long): String {
         val settings = JSONObject()

@@ -48,11 +48,29 @@ class SuggestionEngine {
     private val personalFrequency = mutableMapOf<String, Int>()
 
     /**
-     * Hard cap on the size of [personalFrequency]; once exceeded the least-frequent learned
-     * word is evicted so a long-lived IME session can't grow the personal dictionary without
-     * bound.
+     * User-chosen cap on the size of [personalFrequency]; 0 means unlimited. Learned
+     * words are a map, so growth is one entry per distinct word — how far that goes
+     * is the user's call (Settings -> Typing), not a built-in limit.
      */
-    private val PERSONAL_MAX_SIZE = 2000
+    var personalMaxSize: Int = 2000
+        set(value) {
+            field = value.coerceAtLeast(0)
+            trimPersonalFrequency()
+        }
+
+    /** Evicts least-frequent learned words until the user-chosen cap holds. */
+    private fun trimPersonalFrequency() {
+        val limit = personalMaxSize
+        if (limit <= 0 || personalFrequency.size <= limit) return
+        val keep =
+            personalFrequency.entries
+                .sortedByDescending { it.value }
+                .take(limit)
+                .mapTo(mutableSetOf()) { it.key }
+        val removed = personalFrequency.keys - keep
+        personalFrequency.keys.retainAll(keep)
+        for (word in removed) reconcileWordFrequency(word)
+    }
 
     /**
      * Flat priority added to any learned word before sorting. High enough that a single learned
@@ -60,6 +78,9 @@ class SuggestionEngine {
      * surfaces immediately instead of being buried under the built-in dictionary.
      */
     private val PERSONAL_PRIORITY = 1000
+
+    /** How far past the cap learning may grow before a batch trim runs. */
+    private val TRIM_MARGIN = 64
 
     /** Frequency added to the personal tally on each commit (recency/repeat reinforcement). */
     private val PERSONAL_LEARN_STEP = 5
@@ -206,9 +227,10 @@ class SuggestionEngine {
         if (w.length < 2 || w in blockedWords) return
         wordFrequency[w] = (wordFrequency[w] ?: 0) + 3
         personalFrequency[w] = (personalFrequency[w] ?: 0) + PERSONAL_LEARN_STEP
-        if (personalFrequency.size > PERSONAL_MAX_SIZE) {
-            val leastFrequent = personalFrequency.minByOrNull { it.value }?.key
-            if (leastFrequent != null) personalFrequency.remove(leastFrequent)
+        // Batch eviction: only trim once the cap is exceeded by a margin, so
+        // learning past the cap does not sort the whole table per word.
+        if (personalMaxSize > 0 && personalFrequency.size > personalMaxSize + TRIM_MARGIN) {
+            trimPersonalFrequency()
         }
     }
 
@@ -221,11 +243,11 @@ class SuggestionEngine {
         val removed = personalFrequency.keys - valid.keys
         personalFrequency.clear()
         personalFrequency.putAll(
-            if (valid.size <= PERSONAL_MAX_SIZE) valid
+            if (personalMaxSize <= 0 || valid.size <= personalMaxSize) valid
             else
                 valid.entries
                     .sortedByDescending { it.value }
-                    .take(PERSONAL_MAX_SIZE)
+                    .take(personalMaxSize)
                     .associate { it.key to it.value }
         )
         // A word that left the personal dictionary (deleted in Settings, or dropped by a

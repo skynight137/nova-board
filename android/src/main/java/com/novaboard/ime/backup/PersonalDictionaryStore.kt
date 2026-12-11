@@ -19,9 +19,19 @@ object PersonalDictionaryStore {
         )
 
     fun save(context: Context, words: Map<String, Int>) {
+        // The user-chosen cap holds on every write path (manual add, restore),
+        // not just in the engine; 0 means unlimited.
+        val limit = KeyboardPreferences.getPersonalDictionaryLimit(context)
+        val trimmed =
+            if (limit <= 0 || words.size <= limit) words
+            else
+                words.entries
+                    .sortedByDescending { it.value }
+                    .take(limit)
+                    .associate { it.key to it.value }
         KeyboardPreferences.applySettings(
             context,
-            mapOf(AppConfig.PERSONAL_DICTIONARY to encode(words)),
+            mapOf(AppConfig.PERSONAL_DICTIONARY to encode(trimmed)),
         )
     }
 

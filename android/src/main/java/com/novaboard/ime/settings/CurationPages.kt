@@ -2,6 +2,7 @@ package com.novaboard.ime.settings
 
 import android.graphics.Color
 import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -9,6 +10,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.novaboard.ime.AppConfig
 import com.novaboard.ime.R
 import com.novaboard.ime.backup.PersonalDictionaryStore
@@ -20,7 +23,162 @@ import com.novaboard.ime.backup.WordSetStore
  * as extension functions on [MainActivity], which keeps the home screen,
  * preference pages, and page-stack machinery. Writes go through the stores;
  * the IME service watches the preference keys and applies changes live.
+ *
+ * Rows render through a [RecyclerView]: only the visible rows become views, so
+ * a personal dictionary of thousands (or, at the user's chosen limit, far
+ * more) opens without building a view per word.
  */
+
+/** One curation row: a title, optional subtitle/count, and its delete action. */
+private class CurationRow(
+    val title: String,
+    val subtitle: String? = null,
+    val trailing: String? = null,
+    val deleteDescriptionRes: Int,
+    val onDelete: () -> Unit,
+)
+
+private class CurationAdapter(
+    private val activity: MainActivity,
+    private val rows: List<CurationRow>,
+) : RecyclerView.Adapter<CurationAdapter.Holder>() {
+
+    class Holder(val root: LinearLayout, val title: TextView, val subtitle: TextView,
+                 val trailing: TextView, val delete: ImageButton) :
+        RecyclerView.ViewHolder(root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val title =
+            TextView(activity).apply {
+                textSize = 16f
+                setTextColor(activity.getColor(R.color.kb_key_text))
+            }
+        val subtitle =
+            TextView(activity).apply {
+                textSize = 13f
+                setTextColor(activity.getColor(R.color.kb_toolbar_icon))
+            }
+        val labels =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams =
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(title)
+                addView(subtitle)
+            }
+        val trailing =
+            TextView(activity).apply {
+                textSize = 12f
+                setTextColor(activity.getColor(R.color.kb_toolbar_icon))
+                setPadding(0, 0, activity.dp(8), 0)
+            }
+        val delete =
+            ImageButton(activity).apply {
+                setImageResource(R.drawable.ic_delete)
+                setBackgroundColor(Color.TRANSPARENT)
+                setColorFilter(activity.getColor(R.color.kb_toolbar_icon))
+                minimumWidth = activity.dp(40)
+                minimumHeight = activity.dp(40)
+                setPadding(activity.dp(8), activity.dp(8), activity.dp(8), activity.dp(8))
+            }
+        val root =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, activity.dp(6), 0, activity.dp(6))
+                layoutParams =
+                    RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                addView(labels)
+                addView(trailing)
+                addView(delete)
+            }
+        return Holder(root, title, subtitle, trailing, delete)
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val row = rows[position]
+        holder.title.text = row.title
+        holder.subtitle.text = row.subtitle
+        holder.subtitle.visibility =
+            if (row.subtitle == null) android.view.View.GONE else android.view.View.VISIBLE
+        holder.trailing.text = row.trailing
+        holder.trailing.visibility =
+            if (row.trailing == null) android.view.View.GONE else android.view.View.VISIBLE
+        holder.delete.contentDescription = activity.getString(row.deleteDescriptionRes)
+        holder.delete.setOnClickListener { row.onDelete() }
+    }
+
+    override fun getItemCount(): Int = rows.size
+}
+
+/** A full-height virtualised list of [rows] for a curation page. */
+private fun MainActivity.curationList(rows: List<CurationRow>): RecyclerView =
+    RecyclerView(this).apply {
+        layoutManager = LinearLayoutManager(this@curationList)
+        adapter = CurationAdapter(this@curationList, rows)
+        layoutParams =
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            )
+    }
+
+private fun MainActivity.curationContent(): LinearLayout =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+    }
+
+private fun MainActivity.emptyText(textRes: Int): TextView =
+    TextView(this).apply {
+        text = getString(textRes)
+        textSize = 14f
+        setTextColor(getColor(R.color.kb_toolbar_icon))
+        setPadding(0, dp(8), 0, dp(8))
+    }
+
+private fun MainActivity.curationHeader(countText: String): LinearLayout =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(4), 0, dp(8))
+        addView(
+            TextView(this@curationHeader).apply {
+                text = countText
+                textSize = 13f
+                setTextColor(getColor(R.color.kb_toolbar_icon))
+                layoutParams =
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+        )
+    }
+
+private fun MainActivity.clearAllButton(
+    titleRes: Int,
+    messageRes: Int,
+    clearedRes: Int,
+    onClear: () -> Unit,
+): Button {
+    val activity = this
+    return Button(this).apply {
+        text = getString(titleRes)
+        setOnClickListener {
+            AlertDialog.Builder(activity)
+                .setTitle(titleRes)
+                .setMessage(messageRes)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    onClear()
+                    Toast.makeText(activity, clearedRes, Toast.LENGTH_SHORT).show()
+                }
+                .show()
+        }
+    }
+}
 
 /**
  * An "add a word" button for the curation pages: opens a one-field dialog,
@@ -73,23 +231,12 @@ internal fun MainActivity.addWordButton(titleRes: Int, onAdd: (String) -> Unit):
  */
 internal fun MainActivity.showPersonalDictionaryPage() {
     val activity = this
-    val content =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-        }
+    val content = curationContent()
     fun rebuild() {
         content.removeAllViews()
         val words = PersonalDictionaryStore.load(this)
         if (words.isEmpty()) {
-            content.addView(
-                TextView(this).apply {
-                    text = getString(R.string.personal_dictionary_empty)
-                    textSize = 14f
-                    setTextColor(getColor(R.color.kb_toolbar_icon))
-                    setPadding(0, dp(8), 0, dp(8))
-                }
-            )
+            content.addView(emptyText(R.string.personal_dictionary_empty))
             content.addView(
                 addWordButton(R.string.add_word) { word ->
                     PersonalDictionaryStore.save(
@@ -105,20 +252,13 @@ internal fun MainActivity.showPersonalDictionaryPage() {
             return
         }
         val header =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(8))
-            }
-        header.addView(
-            TextView(this).apply {
-                text = resources.getQuantityString(R.plurals.personal_dictionary_word_count, words.size, words.size)
-                textSize = 13f
-                setTextColor(getColor(R.color.kb_toolbar_icon))
-                layoutParams =
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-        )
+            curationHeader(
+                resources.getQuantityString(
+                    R.plurals.personal_dictionary_word_count,
+                    words.size,
+                    words.size,
+                )
+            )
         header.addView(
             addWordButton(R.string.add_word) { word ->
                 PersonalDictionaryStore.save(
@@ -129,79 +269,40 @@ internal fun MainActivity.showPersonalDictionaryPage() {
             }
         )
         header.addView(
-            Button(this).apply {
-                text = getString(R.string.delete_all_words)
-                setOnClickListener {
-                    AlertDialog.Builder(activity)
-                        .setTitle(R.string.delete_all_words)
-                        .setMessage(R.string.delete_all_words_confirmation)
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.delete) { _, _ ->
-                            PersonalDictionaryStore.clear(activity)
-                            Toast.makeText(
-                                    activity,
-                                    R.string.personal_dictionary_cleared,
-                                    Toast.LENGTH_SHORT,
-                                )
-                                .show()
-                            rebuild()
-                        }
-                        .show()
-                }
+            clearAllButton(
+                R.string.delete_all_words,
+                R.string.delete_all_words_confirmation,
+                R.string.personal_dictionary_cleared,
+            ) {
+                PersonalDictionaryStore.clear(activity)
+                rebuild()
             }
         )
         content.addView(header)
-        for ((word, count) in PersonalDictionaryStore.sortedEntries(words)) {
-            val row =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(6), 0, dp(6))
-                }
-            row.addView(
-                TextView(this).apply {
-                    text = word
-                    textSize = 16f
-                    setTextColor(getColor(R.color.kb_key_text))
-                    layoutParams =
-                        LinearLayout.LayoutParams(
-                            0,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            1f,
-                        )
-                }
-            )
-            row.addView(
-                TextView(this).apply {
-                    text = count.toString()
-                    textSize = 12f
-                    setTextColor(getColor(R.color.kb_toolbar_icon))
-                    setPadding(0, 0, dp(8), 0)
-                }
-            )
-            row.addView(
-                ImageButton(this).apply {
-                    setImageResource(R.drawable.ic_delete)
-                    contentDescription = getString(R.string.delete_word)
-                    setBackgroundColor(Color.TRANSPARENT)
-                    setColorFilter(getColor(R.color.kb_toolbar_icon))
-                    minimumWidth = dp(40)
-                    minimumHeight = dp(40)
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                    setOnClickListener {
-                        val updated =
-                            PersonalDictionaryStore.load(activity).toMutableMap()
+        content.addView(
+            curationList(
+                PersonalDictionaryStore.sortedEntries(words).map { (word, count) ->
+                    CurationRow(
+                        title = word,
+                        trailing = count.toString(),
+                        deleteDescriptionRes = R.string.delete_word,
+                    ) {
+                        val updated = PersonalDictionaryStore.load(activity).toMutableMap()
                         updated.remove(word)
                         PersonalDictionaryStore.save(activity, updated)
                         rebuild()
                     }
                 }
             )
-            content.addView(row)
-        }
+        )
     }
     rebuild()
-    showSettingsContentPage(R.string.personal_dictionary, content, includePreview = false)
+    showSettingsContentPage(
+        R.string.personal_dictionary,
+        content,
+        includePreview = false,
+        scrollable = false,
+    )
 }
 
 /**
@@ -230,7 +331,12 @@ internal fun MainActivity.addAutocorrectExceptionsRow(content: LinearLayout) {
         TextView(this).apply {
             text =
                 if (count == 0) getString(R.string.autocorrect_exceptions_none)
-                else resources.getQuantityString(R.plurals.autocorrect_exceptions_summary, count, count)
+                else
+                    resources.getQuantityString(
+                        R.plurals.autocorrect_exceptions_summary,
+                        count,
+                        count,
+                    )
             textSize = 13f
             setTextColor(getColor(R.color.kb_toolbar_icon))
             setPadding(0, dp(2), 0, 0)
@@ -246,11 +352,7 @@ internal fun MainActivity.addAutocorrectExceptionsRow(content: LinearLayout) {
  */
 internal fun MainActivity.showAutocorrectExceptionsPage() {
     val activity = this
-    val content =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-        }
+    val content = curationContent()
     fun addException(word: String) {
         WordSetStore.save(
             this,
@@ -262,14 +364,7 @@ internal fun MainActivity.showAutocorrectExceptionsPage() {
         content.removeAllViews()
         val words = WordSetStore.load(this, AppConfig.AUTOCORRECT_EXCEPTIONS)
         if (words.isEmpty()) {
-            content.addView(
-                TextView(this).apply {
-                    text = getString(R.string.autocorrect_exceptions_empty)
-                    textSize = 14f
-                    setTextColor(getColor(R.color.kb_toolbar_icon))
-                    setPadding(0, dp(8), 0, dp(8))
-                }
-            )
+            content.addView(emptyText(R.string.autocorrect_exceptions_empty))
             content.addView(
                 addWordButton(R.string.add_exception) { word ->
                     addException(word)
@@ -279,20 +374,13 @@ internal fun MainActivity.showAutocorrectExceptionsPage() {
             return
         }
         val header =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(8))
-            }
-        header.addView(
-            TextView(this).apply {
-                text = resources.getQuantityString(R.plurals.autocorrect_exceptions_summary, words.size, words.size)
-                textSize = 13f
-                setTextColor(getColor(R.color.kb_toolbar_icon))
-                layoutParams =
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-        )
+            curationHeader(
+                resources.getQuantityString(
+                    R.plurals.autocorrect_exceptions_summary,
+                    words.size,
+                    words.size,
+                )
+            )
         header.addView(
             addWordButton(R.string.add_exception) { word ->
                 addException(word)
@@ -300,81 +388,39 @@ internal fun MainActivity.showAutocorrectExceptionsPage() {
             }
         )
         header.addView(
-            Button(this).apply {
-                text = getString(R.string.clear_autocorrect_exceptions)
-                setOnClickListener {
-                    AlertDialog.Builder(activity)
-                        .setTitle(R.string.clear_autocorrect_exceptions)
-                        .setMessage(R.string.clear_autocorrect_exceptions_confirmation)
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.delete) { _, _ ->
-                            WordSetStore.save(
-                                activity,
-                                AppConfig.AUTOCORRECT_EXCEPTIONS,
-                                emptySet(),
-                            )
-                            Toast.makeText(
-                                    activity,
-                                    R.string.autocorrect_exceptions_cleared,
-                                    Toast.LENGTH_SHORT,
-                                )
-                                .show()
-                            rebuild()
-                        }
-                        .show()
-                }
+            clearAllButton(
+                R.string.clear_autocorrect_exceptions,
+                R.string.clear_autocorrect_exceptions_confirmation,
+                R.string.autocorrect_exceptions_cleared,
+            ) {
+                WordSetStore.save(activity, AppConfig.AUTOCORRECT_EXCEPTIONS, emptySet())
+                rebuild()
             }
         )
         content.addView(header)
-        for (word in words.sorted()) {
-            val row =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(6), 0, dp(6))
-                }
-            row.addView(
-                TextView(this).apply {
-                    text = word
-                    textSize = 16f
-                    setTextColor(getColor(R.color.kb_key_text))
-                    layoutParams =
-                        LinearLayout.LayoutParams(
-                            0,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            1f,
-                        )
-                }
-            )
-            row.addView(
-                ImageButton(this).apply {
-                    setImageResource(R.drawable.ic_delete)
-                    contentDescription = getString(R.string.delete_exception)
-                    setBackgroundColor(Color.TRANSPARENT)
-                    setColorFilter(getColor(R.color.kb_toolbar_icon))
-                    minimumWidth = dp(40)
-                    minimumHeight = dp(40)
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                    setOnClickListener {
+        content.addView(
+            curationList(
+                words.sorted().map { word ->
+                    CurationRow(
+                        title = word,
+                        deleteDescriptionRes = R.string.delete_exception,
+                    ) {
                         val updated =
-                            WordSetStore.load(
-                                activity,
-                                AppConfig.AUTOCORRECT_EXCEPTIONS,
-                            ) - word
-                        WordSetStore.save(
-                            activity,
-                            AppConfig.AUTOCORRECT_EXCEPTIONS,
-                            updated,
-                        )
+                            WordSetStore.load(activity, AppConfig.AUTOCORRECT_EXCEPTIONS) - word
+                        WordSetStore.save(activity, AppConfig.AUTOCORRECT_EXCEPTIONS, updated)
                         rebuild()
                     }
                 }
             )
-            content.addView(row)
-        }
+        )
     }
     rebuild()
-    showSettingsContentPage(R.string.autocorrect_exceptions, content, includePreview = false)
+    showSettingsContentPage(
+        R.string.autocorrect_exceptions,
+        content,
+        includePreview = false,
+        scrollable = false,
+    )
 }
 
 /**
@@ -384,11 +430,7 @@ internal fun MainActivity.showAutocorrectExceptionsPage() {
  */
 internal fun MainActivity.showBlockedWordsPage() {
     val activity = this
-    val content =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-        }
+    val content = curationContent()
     fun blockWord(word: String) {
         // Same purge as blocking from the strip: the word leaves the learned
         // words and pairs too, so it cannot resurface through any path.
@@ -413,14 +455,7 @@ internal fun MainActivity.showBlockedWordsPage() {
         content.removeAllViews()
         val words = WordSetStore.load(this, AppConfig.BLOCKED_WORDS)
         if (words.isEmpty()) {
-            content.addView(
-                TextView(this).apply {
-                    text = getString(R.string.blocked_words_empty)
-                    textSize = 14f
-                    setTextColor(getColor(R.color.kb_toolbar_icon))
-                    setPadding(0, dp(8), 0, dp(8))
-                }
-            )
+            content.addView(emptyText(R.string.blocked_words_empty))
             content.addView(
                 addWordButton(R.string.add_blocked_word) { word ->
                     blockWord(word)
@@ -430,20 +465,13 @@ internal fun MainActivity.showBlockedWordsPage() {
             return
         }
         val header =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(8))
-            }
-        header.addView(
-            TextView(this).apply {
-                text = resources.getQuantityString(R.plurals.blocked_word_count, words.size, words.size)
-                textSize = 13f
-                setTextColor(getColor(R.color.kb_toolbar_icon))
-                layoutParams =
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-        )
+            curationHeader(
+                resources.getQuantityString(
+                    R.plurals.blocked_word_count,
+                    words.size,
+                    words.size,
+                )
+            )
         header.addView(
             addWordButton(R.string.add_blocked_word) { word ->
                 blockWord(word)
@@ -451,75 +479,38 @@ internal fun MainActivity.showBlockedWordsPage() {
             }
         )
         header.addView(
-            Button(this).apply {
-                text = getString(R.string.unblock_all_words)
-                setOnClickListener {
-                    AlertDialog.Builder(activity)
-                        .setTitle(R.string.unblock_all_words)
-                        .setMessage(R.string.unblock_all_words_confirmation)
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.delete) { _, _ ->
-                            WordSetStore.save(
-                                activity,
-                                AppConfig.BLOCKED_WORDS,
-                                emptySet(),
-                            )
-                            Toast.makeText(
-                                    activity,
-                                    R.string.blocked_words_cleared,
-                                    Toast.LENGTH_SHORT,
-                                )
-                                .show()
-                            rebuild()
-                        }
-                        .show()
-                }
+            clearAllButton(
+                R.string.unblock_all_words,
+                R.string.unblock_all_words_confirmation,
+                R.string.blocked_words_cleared,
+            ) {
+                WordSetStore.save(activity, AppConfig.BLOCKED_WORDS, emptySet())
+                rebuild()
             }
         )
         content.addView(header)
-        for (word in words.sorted()) {
-            val row =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(6), 0, dp(6))
-                }
-            row.addView(
-                TextView(this).apply {
-                    text = word
-                    textSize = 16f
-                    setTextColor(getColor(R.color.kb_key_text))
-                    layoutParams =
-                        LinearLayout.LayoutParams(
-                            0,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            1f,
-                        )
-                }
-            )
-            row.addView(
-                ImageButton(this).apply {
-                    setImageResource(R.drawable.ic_delete)
-                    contentDescription = getString(R.string.unblock_word)
-                    setBackgroundColor(Color.TRANSPARENT)
-                    setColorFilter(getColor(R.color.kb_toolbar_icon))
-                    minimumWidth = dp(40)
-                    minimumHeight = dp(40)
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                    setOnClickListener {
-                        val updated =
-                            WordSetStore.load(activity, AppConfig.BLOCKED_WORDS) -
-                                word
+        content.addView(
+            curationList(
+                words.sorted().map { word ->
+                    CurationRow(
+                        title = word,
+                        deleteDescriptionRes = R.string.unblock_word,
+                    ) {
+                        val updated = WordSetStore.load(activity, AppConfig.BLOCKED_WORDS) - word
                         WordSetStore.save(activity, AppConfig.BLOCKED_WORDS, updated)
                         rebuild()
                     }
                 }
             )
-            content.addView(row)
-        }
+        )
     }
     rebuild()
-    showSettingsContentPage(R.string.blocked_words, content, includePreview = false)
+    showSettingsContentPage(
+        R.string.blocked_words,
+        content,
+        includePreview = false,
+        scrollable = false,
+    )
 }
 
 /**
@@ -529,11 +520,7 @@ internal fun MainActivity.showBlockedWordsPage() {
  */
 internal fun MainActivity.showPersonalBigramsPage() {
     val activity = this
-    val content =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-        }
+    val content = curationContent()
     fun rebuild() {
         content.removeAllViews()
         val entries =
@@ -541,95 +528,36 @@ internal fun MainActivity.showPersonalBigramsPage() {
                 PersonalDictionaryStore.loadBigrams(this)
             )
         if (entries.isEmpty()) {
-            content.addView(
-                TextView(this).apply {
-                    text = getString(R.string.personal_bigrams_empty)
-                    textSize = 14f
-                    setTextColor(getColor(R.color.kb_toolbar_icon))
-                    setPadding(0, dp(8), 0, 0)
-                }
-            )
+            content.addView(emptyText(R.string.personal_bigrams_empty))
             return
         }
         val header =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(8))
-            }
+            curationHeader(
+                resources.getQuantityString(
+                    R.plurals.personal_bigram_count,
+                    entries.size,
+                    entries.size,
+                )
+            )
         header.addView(
-            TextView(this).apply {
-                text = resources.getQuantityString(R.plurals.personal_bigram_count, entries.size, entries.size)
-                textSize = 13f
-                setTextColor(getColor(R.color.kb_toolbar_icon))
-                layoutParams =
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-        )
-        header.addView(
-            Button(this).apply {
-                text = getString(R.string.delete_all_pairs)
-                setOnClickListener {
-                    AlertDialog.Builder(activity)
-                        .setTitle(R.string.delete_all_pairs)
-                        .setMessage(R.string.delete_all_pairs_confirmation)
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.delete) { _, _ ->
-                            PersonalDictionaryStore.saveBigrams(
-                                activity,
-                                emptyMap(),
-                            )
-                            Toast.makeText(
-                                    activity,
-                                    R.string.personal_bigrams_cleared,
-                                    Toast.LENGTH_SHORT,
-                                )
-                                .show()
-                            rebuild()
-                        }
-                        .show()
-                }
+            clearAllButton(
+                R.string.delete_all_pairs,
+                R.string.delete_all_pairs_confirmation,
+                R.string.personal_bigrams_cleared,
+            ) {
+                PersonalDictionaryStore.saveBigrams(activity, emptyMap())
+                rebuild()
             }
         )
         content.addView(header)
-        for ((previous, next, count) in entries) {
-            val row =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(6), 0, dp(6))
-                }
-            row.addView(
-                TextView(this).apply {
-                    text = "$previous → $next"
-                    textSize = 16f
-                    setTextColor(getColor(R.color.kb_key_text))
-                    layoutParams =
-                        LinearLayout.LayoutParams(
-                            0,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            1f,
-                        )
-                }
-            )
-            row.addView(
-                TextView(this).apply {
-                    text = count.toString()
-                    textSize = 12f
-                    setTextColor(getColor(R.color.kb_toolbar_icon))
-                    setPadding(0, 0, dp(8), 0)
-                }
-            )
-            row.addView(
-                ImageButton(this).apply {
-                    setImageResource(R.drawable.ic_delete)
-                    contentDescription = getString(R.string.delete_pair)
-                    setBackgroundColor(Color.TRANSPARENT)
-                    setColorFilter(getColor(R.color.kb_toolbar_icon))
-                    minimumWidth = dp(40)
-                    minimumHeight = dp(40)
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                    setOnClickListener {
+        content.addView(
+            curationList(
+                entries.map { (previous, next, count) ->
+                    CurationRow(
+                        title = "$previous → $next",
+                        trailing = count.toString(),
+                        deleteDescriptionRes = R.string.delete_pair,
+                    ) {
                         val updated =
                             PersonalDictionaryStore.loadBigrams(activity)
                                 .mapValues { it.value.toMutableMap() }
@@ -641,11 +569,15 @@ internal fun MainActivity.showPersonalBigramsPage() {
                     }
                 }
             )
-            content.addView(row)
-        }
+        )
     }
     rebuild()
-    showSettingsContentPage(R.string.personal_bigrams, content, includePreview = false)
+    showSettingsContentPage(
+        R.string.personal_bigrams,
+        content,
+        includePreview = false,
+        scrollable = false,
+    )
 }
 
 /**
@@ -656,29 +588,18 @@ internal fun MainActivity.showPersonalBigramsPage() {
  */
 internal fun MainActivity.showSnippetsPage() {
     val activity = this
-    val content =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-        }
+    val content = curationContent()
     fun rebuild() {
         content.removeAllViews()
         val snippets = com.novaboard.ime.snippets.SnippetStore.load(this)
         val header =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(8))
-            }
-        header.addView(
-            TextView(this).apply {
-                text = resources.getQuantityString(R.plurals.text_expansion_count, snippets.size, snippets.size)
-                textSize = 13f
-                setTextColor(getColor(R.color.kb_toolbar_icon))
-                layoutParams =
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-        )
+            curationHeader(
+                resources.getQuantityString(
+                    R.plurals.text_expansion_count,
+                    snippets.size,
+                    snippets.size,
+                )
+            )
         header.addView(
             Button(this).apply {
                 text = getString(R.string.snippet_add)
@@ -687,68 +608,35 @@ internal fun MainActivity.showSnippetsPage() {
         )
         content.addView(header)
         if (snippets.isEmpty()) {
-            content.addView(
-                TextView(this).apply {
-                    text = getString(R.string.text_expansion_empty)
-                    textSize = 14f
-                    setTextColor(getColor(R.color.kb_toolbar_icon))
-                    setPadding(0, dp(8), 0, 0)
-                }
-            )
+            content.addView(emptyText(R.string.text_expansion_empty))
             return
         }
-        for ((code, expansion) in com.novaboard.ime.snippets.SnippetStore.sortedEntries(snippets)) {
-            val row =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(6), 0, dp(6))
-                }
-            val labels =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams =
-                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-            labels.addView(
-                TextView(this).apply {
-                    text = code
-                    textSize = 16f
-                    setTextColor(getColor(R.color.kb_key_text))
-                }
-            )
-            labels.addView(
-                TextView(this).apply {
-                    text = expansion
-                    textSize = 13f
-                    setTextColor(getColor(R.color.kb_toolbar_icon))
-                }
-            )
-            row.addView(labels)
-            row.addView(
-                ImageButton(this).apply {
-                    setImageResource(R.drawable.ic_delete)
-                    contentDescription = getString(R.string.snippet_delete)
-                    setBackgroundColor(Color.TRANSPARENT)
-                    setColorFilter(getColor(R.color.kb_toolbar_icon))
-                    minimumWidth = dp(40)
-                    minimumHeight = dp(40)
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                    setOnClickListener {
+        content.addView(
+            curationList(
+                com.novaboard.ime.snippets.SnippetStore.sortedEntries(snippets).map {
+                    (code, expansion) ->
+                    CurationRow(
+                        title = code,
+                        subtitle = expansion,
+                        deleteDescriptionRes = R.string.snippet_delete,
+                    ) {
                         val updated =
-                            com.novaboard.ime.snippets.SnippetStore.load(activity)
-                                .toMutableMap()
+                            com.novaboard.ime.snippets.SnippetStore.load(activity).toMutableMap()
                         updated.remove(code)
                         com.novaboard.ime.snippets.SnippetStore.save(activity, updated)
                         rebuild()
                     }
                 }
             )
-            content.addView(row)
-        }
+        )
     }
     rebuild()
-    showSettingsContentPage(R.string.text_expansion, content, includePreview = false)
+    showSettingsContentPage(
+        R.string.text_expansion,
+        content,
+        includePreview = false,
+        scrollable = false,
+    )
 }
 
 /** Collects a shortcut + expansion pair and stores it after validation. */

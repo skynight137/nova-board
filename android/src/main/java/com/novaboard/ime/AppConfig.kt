@@ -109,6 +109,14 @@ object AppConfig {
     const val EMOJI_FONT = "emoji_font"
     const val CLEAR_TYPING_DATA = "clear_typing_data"
     const val PERSONAL_DICTIONARY = "personal_dictionary_v1"
+
+    /**
+     * User-chosen cap on learned words; 0 means unlimited. The growth of the
+     * personal dictionary is the user's call, not a built-in limit.
+     */
+    const val PERSONAL_DICTIONARY_LIMIT = "personal_dictionary_limit"
+    const val DEFAULT_PERSONAL_DICTIONARY_LIMIT = 2000
+    val PERSONAL_DICTIONARY_LIMIT_CHOICES = listOf(2000, 5000, 10000, 25000, 0)
     const val SNIPPETS = "text_snippets_v1"
     const val PERSONAL_BIGRAMS = "personal_bigrams_v1"
     const val PERSONAL_BIGRAM_LEARNING = "personal_bigram_learning"

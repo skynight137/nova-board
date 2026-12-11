@@ -217,6 +217,37 @@ class SuggestionPersistenceTest {
     }
 
     @Test
+    fun unlimitedLimitKeepsEveryLearnedWord() {
+        val engine = SuggestionEngine()
+        engine.personalMaxSize = 0
+
+        repeat(3000) { engine.learn("kata$it") }
+
+        assertEquals(3000, engine.personalWords().size)
+    }
+
+    @Test
+    fun shrinkingTheLimitTrimsLeastFrequentWords() {
+        val engine = SuggestionEngine()
+        engine.personalMaxSize = 0
+        engine.restorePersonalWords(mapOf("sering" to 100, "jarang" to 5, "sedang" to 50))
+
+        engine.personalMaxSize = 2
+
+        assertEquals(setOf("sering", "sedang"), engine.personalWords().keys)
+    }
+
+    @Test
+    fun restoreRespectsTheUserLimit() {
+        val engine = SuggestionEngine()
+        engine.personalMaxSize = 2
+
+        engine.restorePersonalWords(mapOf("sering" to 100, "jarang" to 5, "sedang" to 50))
+
+        assertEquals(setOf("sering", "sedang"), engine.personalWords().keys)
+    }
+
+    @Test
     fun engineRestoreFiltersInvalidEntries() {
         val engine = SuggestionEngine()
 

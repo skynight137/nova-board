@@ -334,7 +334,31 @@ class MainActivity : AppCompatActivity() {
                         AppConfig.BLOCK_OFFENSIVE_WORDS,
                     ),
                 ),
-                onContent = { content -> addAutocorrectExceptionsRow(content) },
+                onContent = { content ->
+                    addChoiceRow(
+                        content,
+                        title = getString(R.string.personal_dictionary_limit),
+                        summary = getString(R.string.personal_dictionary_limit_summary),
+                        valueLabel = { idx ->
+                            val limit = AppConfig.PERSONAL_DICTIONARY_LIMIT_CHOICES[idx]
+                            if (limit == 0) getString(R.string.personal_dictionary_unlimited)
+                            else "%,d".format(limit)
+                        },
+                        currentIndex = {
+                            AppConfig.PERSONAL_DICTIONARY_LIMIT_CHOICES.indexOf(
+                                KeyboardPreferences.getPersonalDictionaryLimit(this)
+                            ).coerceAtLeast(0)
+                        },
+                        maxIndex = AppConfig.PERSONAL_DICTIONARY_LIMIT_CHOICES.lastIndex,
+                        onPick = { idx ->
+                            KeyboardPreferences.setPersonalDictionaryLimit(
+                                this,
+                                AppConfig.PERSONAL_DICTIONARY_LIMIT_CHOICES[idx],
+                            )
+                        },
+                    )
+                    addAutocorrectExceptionsRow(content)
+                },
             )
         }
         findViewById<Button>(R.id.btnLanguageSettings).setOnClickListener {
@@ -1110,6 +1134,7 @@ class MainActivity : AppCompatActivity() {
         content: View,
         includePreview: Boolean,
         contentMatchParent: Boolean = false,
+        scrollable: Boolean = true,
     ) {
         val page =
             FrameLayout(this).apply {
@@ -1152,21 +1177,29 @@ class MainActivity : AppCompatActivity() {
                 dp(64),
             ),
         )
+        val body: View =
+            if (scrollable) {
+                ScrollView(this).apply {
+                    isFillViewport = true
+                    addView(
+                        content,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            if (contentMatchParent) {
+                                FrameLayout.LayoutParams.MATCH_PARENT
+                            } else {
+                                FrameLayout.LayoutParams.WRAP_CONTENT
+                            },
+                        ),
+                    )
+                }
+            } else {
+                // The content scrolls itself (RecyclerView list pages); wrapping it
+                // in a ScrollView would defeat view recycling.
+                content
+            }
         page.addView(
-            ScrollView(this).apply {
-                isFillViewport = true
-                addView(
-                    content,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        if (contentMatchParent) {
-                            FrameLayout.LayoutParams.MATCH_PARENT
-                        } else {
-                            FrameLayout.LayoutParams.WRAP_CONTENT
-                        },
-                    ),
-                )
-            },
+            body,
             FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT,
