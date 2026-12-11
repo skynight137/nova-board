@@ -1,3 +1,10 @@
+# [1.15.0](https://github.com/skynight137/nova-board/compare/v1.14.0...v1.15.0) (2026-12-11)
+
+
+### Features
+
+* **settings:** user-chosen personal dictionary limit, virtualised curation lists ([e76d453](https://github.com/skynight137/nova-board/commit/e76d453bb68bc27ea2defd4d943f95ebad03faf2))
+
 # [1.14.0](https://github.com/skynight137/nova-board/compare/v1.13.0...v1.14.0) (2026-12-10)
 
 
