@@ -251,6 +251,7 @@
     <string name="add_blocked_word">Block a word</string>
     <string name="add_exception">Add exception</string>
     <string name="word_hint">Word</string>
+    <string name="curation_search_hint">Search</string>
     <string name="word_invalid">Enter a single word of at least 2 characters, with no spaces</string>
     <string name="delete_exception">Delete exception</string>
     <string name="autocorrect_exceptions_empty">No exceptions yet. Undoing an autocorrection teaches NovaBoard to leave that word alone, or add one here.</string>
