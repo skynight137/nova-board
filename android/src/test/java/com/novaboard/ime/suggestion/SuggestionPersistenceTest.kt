@@ -217,6 +217,41 @@ class SuggestionPersistenceTest {
     }
 
     @Test
+    fun learnsAreBatchedUntilFlush() {
+        val store = mutableMapOf<String, Int>()
+        val saves = mutableListOf<Map<String, Int>>()
+        val scheduled = mutableListOf<() -> Unit>()
+        val controller =
+            SuggestionController(
+                typing = TypingController(),
+                editorAvailable = { true },
+                deleteSurroundingText = {},
+                commitText = {},
+                incognito = { false },
+                render = {},
+                loadPersonalWords = { store.toMap() },
+                savePersonalWords = { words ->
+                    saves.add(words)
+                    store.clear()
+                    store.putAll(words)
+                },
+                postDelayed = { _, action -> scheduled.add(action) },
+            )
+
+        controller.learnIfAllowed("halo")
+        controller.learnIfAllowed("dunia")
+
+        // Nothing persisted yet, and only one flush was scheduled for both.
+        assertTrue(saves.isEmpty())
+        assertEquals(1, scheduled.size)
+
+        scheduled.single().invoke()
+
+        assertEquals(1, saves.size)
+        assertEquals(setOf("halo", "dunia"), store.keys)
+    }
+
+    @Test
     fun unlimitedLimitKeepsEveryLearnedWord() {
         val engine = SuggestionEngine()
         engine.personalMaxSize = 0
