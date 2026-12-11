@@ -5,7 +5,7 @@ name: Dependabot auto-merge
 # repo's plan has no branch protection, so GitHub's native auto-merge has
 # no required checks to wait for and would merge instantly — the gate
 # therefore lives here: this workflow polls the PR's check runs itself and
-# only merges when the full set (build, plugin check, CodeQL, smoke —
+# only merges when the full set (build incl. unit tests, smoke —
 # whichever ran) completed successfully. Its own check is excluded from
 # the poll, or it would wait on itself forever.
 #

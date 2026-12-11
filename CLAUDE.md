@@ -58,7 +58,7 @@ Conventional Commits only (`feat:`, `fix:`, `chore:`, scoped like `fix(clipboard
 | `android/src/main/java/com/novaboard/ime/AppConfig.kt` | Single source of truth for app-level config constants (`object AppConfig`) — add new constants here, not local companion objects |
 | `docs/releasing.md` | Release pipeline reference |
 | `.releaserc.cjs`, `package.json` | Semantic-release config and deps |
-| `.github/workflows/` | CI: PR build, release, CodeQL, Crowdin |
+| `.github/workflows/` | CI: PR build, release, IME smoke |
 
 ## Agents Vault
 
