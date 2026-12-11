@@ -66,9 +66,9 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     /** Passphrase for an in-flight encrypted export; consumed (and cleared) by [createBackup]. */
-    private var pendingExportPassphrase: String? = null
+    internal var pendingExportPassphrase: String? = null
 
-    private val createBackup =
+    internal val createBackup =
         registerForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.CreateDocument(
                 "application/json"
@@ -93,7 +93,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, R.string.backup_export_failed, Toast.LENGTH_LONG).show()
                 }
         }
-    private val openBackup =
+    internal val openBackup =
         registerForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
         ) { source ->
@@ -115,59 +115,6 @@ class MainActivity : AppCompatActivity() {
                 }
         }
 
-    /** Decodes a plain backup document and asks for confirmation before applying it. */
-    private fun decodeAndConfirmBackup(text: String) {
-        runCatching { BackupCodec.decode(text) }
-            .onSuccess { data -> showImportBackupDialog(data) }
-            .onFailure {
-                AppLog.e("MainActivity", "Failed to decode backup", it)
-                val message =
-                    if (it is BackupFormatException) R.string.backup_invalid_file
-                    else R.string.backup_import_failed
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-            }
-    }
-
-    /** Asks for the passphrase of an encrypted backup, then continues as a plain import. */
-    private fun showDecryptBackupDialog(envelopeText: String) {
-        val field = passphraseField(getString(R.string.backup_passphrase))
-        val container =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(20), dp(8), dp(20), 0)
-                addView(field)
-            }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.backup_encrypted_title)
-            .setMessage(R.string.backup_encrypted_prompt)
-            .setView(container)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.backup_decrypt_action) { _, _ ->
-                runCatching { BackupCodec.decode(BackupCrypto.decrypt(envelopeText, field.text.toString())) }
-                    .onSuccess { data -> showImportBackupDialog(data) }
-                    .onFailure {
-                        AppLog.e("MainActivity", "Failed to open encrypted backup", it)
-                        val message =
-                            when (it) {
-                                is BackupDecryptException -> R.string.backup_wrong_passphrase
-                                is BackupFormatException -> R.string.backup_invalid_file
-                                else -> R.string.backup_import_failed
-                            }
-                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                    }
-            }
-            .show()
-    }
-
-    /** A password-style text field for the backup passphrase dialogs. */
-    private fun passphraseField(hint: String): EditText =
-        EditText(this).apply {
-            this.hint = hint
-            inputType =
-                android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine(true)
-        }
     private val createReport =
         registerForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
@@ -810,139 +757,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Offers a plain or passphrase-encrypted backup, then opens the document picker. */
-    private fun launchBackupExport() {
-        val options =
-            arrayOf(
-                getString(R.string.backup_export_plain),
-                getString(R.string.backup_export_encrypted),
-            )
-        AlertDialog.Builder(this)
-            .setTitle(R.string.export_backup)
-            .setItems(options) { _, which ->
-                if (which == 1) showExportPassphraseDialog() else startBackupDocument()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    /** Collects and confirms the passphrase for an encrypted export. */
-    private fun showExportPassphraseDialog() {
-        val first = passphraseField(getString(R.string.backup_passphrase))
-        val second = passphraseField(getString(R.string.backup_passphrase_confirm))
-        val container =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(20), dp(8), dp(20), 0)
-                addView(first)
-                addView(second)
-            }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.backup_encrypted_title)
-            .setView(container)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.backup_encrypt_action) { _, _ ->
-                val passphrase = first.text.toString()
-                when {
-                    passphrase.isEmpty() ->
-                        Toast.makeText(this, R.string.backup_passphrase_empty, Toast.LENGTH_LONG)
-                            .show()
-                    passphrase != second.text.toString() ->
-                        Toast.makeText(
-                                this,
-                                R.string.backup_passphrase_mismatch,
-                                Toast.LENGTH_LONG,
-                            )
-                            .show()
-                    else -> {
-                        pendingExportPassphrase = passphrase
-                        startBackupDocument()
-                    }
-                }
-            }
-            .show()
-    }
-
-    private fun startBackupDocument() {
-        try {
-            createBackup.launch("NovaBoard-backup.json")
-        } catch (_: ActivityNotFoundException) {
-            pendingExportPassphrase = null
-            Toast.makeText(this, R.string.backup_export_failed, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun launchBackupImport() {
-        try {
-            openBackup.launch(arrayOf("application/json", "text/plain"))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.backup_import_failed, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun showImportBackupDialog(data: BackupData) {
-        val summary = BackupCodec.summarize(data)
-        val preview = StringBuilder()
-        if (summary.createdAtMillis > 0) {
-            val created =
-                java.text.DateFormat.getDateTimeInstance(
-                        java.text.DateFormat.MEDIUM,
-                        java.text.DateFormat.SHORT,
-                    )
-                    .format(java.util.Date(summary.createdAtMillis))
-            preview.append(
-                getString(R.string.backup_preview_created, created, summary.version)
-            )
-            preview.append("\n\n")
-        }
-        preview.append(
-            listOf(
-                    R.plurals.backup_preview_settings to summary.settingsCount,
-                    R.plurals.backup_preview_words to summary.personalWordsCount,
-                    R.plurals.backup_preview_pairs to summary.bigramPairsCount,
-                    R.plurals.backup_preview_snippets to summary.snippetsCount,
-                    R.plurals.backup_preview_blocked to summary.blockedWordsCount,
-                )
-                .joinToString("\n") { (plurals, count) ->
-                    resources.getQuantityString(plurals, count, count)
-                }
-        )
-        preview.append("\n\n")
-        preview.append(getString(R.string.backup_import_confirm_message))
-        AlertDialog.Builder(this)
-            .setTitle(R.string.backup_import_confirm_title)
-            .setMessage(preview.toString())
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                runCatching { BackupManager.applyBackup(this, data) }
-                    .onSuccess { applied ->
-                        Toast.makeText(
-                                this,
-                                getString(
-                                    R.string.backup_imported,
-                                    resources.getQuantityString(
-                                        R.plurals.backup_imported_settings,
-                                        applied.settings.size,
-                                        applied.settings.size,
-                                    ),
-                                    resources.getQuantityString(
-                                        R.plurals.backup_imported_words,
-                                        applied.personalWords.size,
-                                        applied.personalWords.size,
-                                    ),
-                                ),
-                                Toast.LENGTH_LONG,
-                            )
-                            .show()
-                    }
-                    .onFailure {
-                        AppLog.e("MainActivity", "Failed to apply backup", it)
-                        Toast.makeText(this, R.string.backup_import_failed, Toast.LENGTH_LONG)
-                            .show()
-                    }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
     private fun launchReportExport() {
         try {
             createReport.launch("NovaBoard-diagnostic-report.txt")

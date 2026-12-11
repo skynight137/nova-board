@@ -208,13 +208,13 @@ gradle.taskGraph.whenReady {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("androidx.recyclerview:recyclerview:1.4.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.2.2")
-    implementation("com.google.android.material:material:1.14.0")
-    implementation("androidx.preference:preference-ktx:1.2.1")
+    implementation(libs.androidx.ktx)
+    implementation(libs.appcompat)
+    implementation(libs.recyclerview)
+    implementation(libs.constraintlayout)
+    implementation(libs.material)
+    implementation(libs.preference.ktx)
 
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     testImplementation(libs.json)
 }
