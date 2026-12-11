@@ -1,3 +1,15 @@
+# [1.16.0](https://github.com/skynight137/nova-board/compare/v1.15.0...v1.16.0) (2026-12-11)
+
+
+### Features
+
+* **settings:** search filter on curation pages ([3028d71](https://github.com/skynight137/nova-board/commit/3028d718b4470861910ab570a38dd0e0f39facc5))
+
+
+### Performance Improvements
+
+* **suggestions:** batch personal-dictionary persistence ([3fb3912](https://github.com/skynight137/nova-board/commit/3fb391241c579377c5bc7f2ea56075c78072f34a))
+
 # [1.15.0](https://github.com/skynight137/nova-board/compare/v1.14.0...v1.15.0) (2026-12-11)
 
 
