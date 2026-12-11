@@ -1,3 +1,10 @@
+# [1.17.0](https://github.com/skynight137/nova-board/compare/v1.16.0...v1.17.0) (2026-12-11)
+
+
+### Features
+
+* **i18n:** Indonesian UI translation ([4838fd8](https://github.com/skynight137/nova-board/commit/4838fd83671adfc1957502bcdedacc7b0fa69cef))
+
 # [1.16.0](https://github.com/skynight137/nova-board/compare/v1.15.0...v1.16.0) (2026-12-11)
 
 
