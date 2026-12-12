@@ -76,7 +76,10 @@ NovaBoard/
   personal context
 - Text expansion snippets (type a shortcut, get the full text)
 - One-handed mode docked left or right
-- QWERTY, number, symbol, and cursor-arrow layouts
+- QWERTY, number, three symbol pages (cycled with the bottom-left 123/{&= key;
+  maths, arrows, and common signs on the third page, an Rp key on the second),
+  and cursor-arrow layouts; long-pressing a digit offers its superscript and
+  proper fractions (2 → ² ²⁄₃ … ²⁄₉)
 - Per-touch key previews: pressing multiple keys in parallel displays a preview
   for every pressed character instead of replacing earlier previews
 - Multi-touch letter input for pressing more than one key together
@@ -85,17 +88,20 @@ NovaBoard/
   restores the complete history
 - Clipboard stays open after paste so history, search, and pin controls remain
   available
-- Scrollable, compact emoji picker with padded, uncropped emoji cells
+- Scrollable, compact emoji picker with padded, uncropped emoji cells; search
+  matches English names and Indonesian keywords (Unicode CLDR annotations)
 - KLIPY-powered GIF panel opened from the toolbar or tools menu, with trending
   GIFs, keyword search, direct rich-content insertion into compatible editors,
   and direct-link fallback for editors that reject rich content
 - System, light, and dark themes
 - Voice typing through Android's on-device `SpeechRecognizer`, following the
   enabled language packs, with live transcription in the suggestion strip
-- Backup export/import of settings and learned data, plain or
+- Backup export/import of settings, learned data, and recent emojis, plain or
   passphrase-encrypted (AES-256-GCM)
 - Incognito mode, and password fields are never learned from
-- Settings with search and collapsible sections, plus enable/switch actions
+- Settings with search (English and Indonesian keywords) and collapsible
+  sections, plus enable/switch actions; the interface follows the system
+  language (English and Bahasa Indonesia)
 - Exportable diagnostic report with bounded device, app, and application-log
   information for development support
 
