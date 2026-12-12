@@ -286,6 +286,11 @@
     <string name="show_suggestions">Show suggestions</string>
     <string name="clear_typing_data">Clear typing data</string>
     <string name="typing_data_cleared">Typing data cleared</string>
+    <string name="clear_typing_data_confirm_title">Clear typing data?</string>
+    <string name="clear_typing_data_confirm_message">This deletes every learned word and learned word pair. Snippets, blocked words, and pinned clips are kept. This cannot be undone.</string>
+    <string name="emoji_recent_removed">Removed from recents</string>
+    <string name="emoji_recents_cleared">Recent emojis cleared</string>
+    <string name="emoji_recents_clear">Clear recents</string>
     <string name="dedicated_emoji_key">Emoji button</string>
     <string name="number_row_summary">Always show a number row at the top of the keyboard</string>
     <string name="arrow_keys_summary">Show arrow keys on the keyboard</string>

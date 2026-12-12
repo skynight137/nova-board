@@ -920,15 +920,22 @@ class MainActivity : AppCompatActivity() {
                 Button(this).apply {
                     text = getString(R.string.clear_typing_data)
                     setOnClickListener {
-                        getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
-                            .edit {
-                                putBoolean(AppConfig.CLEAR_TYPING_DATA, true)
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(R.string.clear_typing_data_confirm_title)
+                            .setMessage(R.string.clear_typing_data_confirm_message)
+                            .setPositiveButton(R.string.clear_typing_data) { _, _ ->
+                                getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
+                                    .edit {
+                                        putBoolean(AppConfig.CLEAR_TYPING_DATA, true)
+                                    }
+                                Toast.makeText(
+                                        this@MainActivity,
+                                        R.string.typing_data_cleared,
+                                        Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
                             }
-                        Toast.makeText(
-                                this@MainActivity,
-                                R.string.typing_data_cleared,
-                                Toast.LENGTH_SHORT,
-                            )
+                            .setNegativeButton(android.R.string.cancel, null)
                             .show()
                     }
                 }

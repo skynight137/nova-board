@@ -269,6 +269,11 @@
     <string name="show_suggestions">Tampilkan saran</string>
     <string name="clear_typing_data">Bersihkan data pengetikan</string>
     <string name="typing_data_cleared">Data pengetikan dibersihkan</string>
+    <string name="clear_typing_data_confirm_title">Bersihkan data pengetikan?</string>
+    <string name="clear_typing_data_confirm_message">Ini menghapus semua kata dan pasangan kata yang dipelajari. Ekspansi teks, kata terblokir, dan klip tersemat tetap disimpan. Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="emoji_recent_removed">Dihapus dari emoji terakhir</string>
+    <string name="emoji_recents_cleared">Emoji terakhir dibersihkan</string>
+    <string name="emoji_recents_clear">Bersihkan emoji terakhir</string>
     <string name="dedicated_emoji_key">Tombol emoji</string>
     <string name="number_row_summary">Selalu tampilkan baris angka di atas keyboard</string>
     <string name="arrow_keys_summary">Tampilkan tombol panah di keyboard</string>
