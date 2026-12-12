@@ -1,3 +1,10 @@
+## [1.20.1](https://github.com/skynight137/nova-board/compare/v1.20.0...v1.20.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ime:** distinct label for the third symbols page key ([a7d28ab](https://github.com/skynight137/nova-board/commit/a7d28ab68e33a6a2815eb41631275687b286f366))
+
 # [1.20.0](https://github.com/skynight137/nova-board/compare/v1.19.0...v1.20.0) (2026-12-12)
 
 
