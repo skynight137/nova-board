@@ -2,6 +2,7 @@ package com.novaboard.ime.backup
 
 import android.content.Context
 import com.novaboard.ime.AppConfig
+import com.novaboard.ime.emoji.EmojiRecents
 import com.novaboard.ime.settings.KeyboardPreferences
 
 /**
@@ -28,6 +29,7 @@ object BackupManager {
                 settings,
                 PersonalDictionaryStore.load(context),
                 PersonalDictionaryStore.loadBigrams(context),
+                emojiRecents = EmojiRecents.get(context),
             ),
             nowMillis,
         )
@@ -42,6 +44,7 @@ object BackupManager {
         KeyboardPreferences.applySettings(context, data.settings)
         PersonalDictionaryStore.save(context, data.personalWords)
         PersonalDictionaryStore.saveBigrams(context, data.personalBigrams)
+        EmojiRecents.setAll(context, data.emojiRecents)
         return data
     }
 }

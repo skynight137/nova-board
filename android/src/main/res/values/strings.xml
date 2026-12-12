@@ -141,6 +141,10 @@
         <item quantity="one">• %1$d blocked word</item>
         <item quantity="other">• %1$d blocked words</item>
     </plurals>
+    <plurals name="backup_preview_emoji_recents">
+        <item quantity="one">• %1$d recent emoji</item>
+        <item quantity="other">• %1$d recent emojis</item>
+    </plurals>
     <string name="share_target_label">Save to NovaBoard clipboard</string>
     <string name="share_saved_to_clipboard">Saved to NovaBoard clipboard</string>
     <plurals name="share_saved_to_clipboard_count">

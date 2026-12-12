@@ -20,6 +20,11 @@ object EmojiRecents {
         return raw.split(SEP).filter { it.isNotEmpty() }
     }
 
+    /** Replaces the recents wholesale (backup restore), keeping order and the cap. */
+    fun setAll(ctx: Context, emojis: List<String>) {
+        prefs(ctx).edit { putString(KEY, emojis.distinct().take(MAX).joinToString(SEP)) }
+    }
+
     fun add(ctx: Context, emoji: String) {
         val list = get(ctx).toMutableList()
         list.remove(emoji)

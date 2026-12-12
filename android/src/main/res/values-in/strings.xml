@@ -132,6 +132,9 @@
     <plurals name="backup_preview_blocked">
         <item quantity="other">• %1$d kata terblokir</item>
     </plurals>
+    <plurals name="backup_preview_emoji_recents">
+        <item quantity="other">• %1$d emoji terakhir</item>
+    </plurals>
     <string name="share_target_label">Simpan ke clipboard NovaBoard</string>
     <string name="share_saved_to_clipboard">Disimpan ke clipboard NovaBoard</string>
     <plurals name="share_saved_to_clipboard_count">
