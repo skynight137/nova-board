@@ -25,6 +25,14 @@ object EmojiRecents {
         prefs(ctx).edit { putString(KEY, emojis.distinct().take(MAX).joinToString(SEP)) }
     }
 
+    fun remove(ctx: Context, emoji: String) {
+        prefs(ctx).edit { putString(KEY, (get(ctx) - emoji).joinToString(SEP)) }
+    }
+
+    fun clear(ctx: Context) {
+        prefs(ctx).edit { putString(KEY, "") }
+    }
+
     fun add(ctx: Context, emoji: String) {
         val list = get(ctx).toMutableList()
         list.remove(emoji)

@@ -157,5 +157,6 @@ object AppConfig {
 
     // region Theme
     const val KEY_THEME = "theme_mode"
+    const val EMOJI_SKIN_TONE = "emoji_skin_tone"
     // endregion
 }

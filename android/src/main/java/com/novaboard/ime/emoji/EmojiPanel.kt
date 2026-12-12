@@ -10,6 +10,8 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.edit
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.toColorInt
 import androidx.core.view.isVisible
@@ -341,11 +343,13 @@ class EmojiPanel(
         val recents = EmojiRecents.get(ctx).filter { EmojiSupport.isSupported(it) }
         if (recents.isNotEmpty()) {
             recentsPosition = rows.size
-            rows.add(Row.Header(ctx.getString(R.string.emoji_category_recents)))
+            rows.add(
+                Row.Header(ctx.getString(R.string.emoji_category_recents), clearRecents = true)
+            )
             recents.forEach { emoji ->
                 val item =
                     emojiToItem[emoji] ?: EmojiItem(emoji, emoji, EmojiCategory.SMILEYS, false)
-                rows.add(Row.Emoji(item))
+                rows.add(Row.Emoji(item, isRecent = true))
             }
         }
         val byCategory = EmojiSupport.supportedByCategory()
@@ -382,6 +386,20 @@ class EmojiPanel(
         onPick(emoji)
     }
 
+    /** Last skin tone chosen in the long-press popup; -1 = base emoji. Stored in the main
+     * prefs file so it travels with backup. */
+    private fun storedSkinTone(): Int =
+        ctx.getSharedPreferences("novaboard_prefs", Context.MODE_PRIVATE)
+            .getInt(AppConfig.EMOJI_SKIN_TONE, -1)
+
+    private fun storeSkinTone(tone: Int) {
+        ctx.getSharedPreferences("novaboard_prefs", Context.MODE_PRIVATE)
+            .edit { putInt(AppConfig.EMOJI_SKIN_TONE, tone) }
+    }
+
+    private fun displayEmoji(item: EmojiItem): String =
+        if (item.supportsTone) withSkinTone(item.emoji, storedSkinTone()) else item.emoji
+
     private fun showTonePopup(base: EmojiItem) {
         val layer = popupLayer ?: return
         layer.removeAllViews()
@@ -404,8 +422,9 @@ class EmojiPanel(
                 layoutParams = params
             }
         val options =
-            listOf(base.emoji) + (0 until SKIN_TONES.size).map { withSkinTone(base.emoji, it) }
-        options.forEach { emoji ->
+            listOf(-1 to base.emoji) +
+                (0 until SKIN_TONES.size).map { it to withSkinTone(base.emoji, it) }
+        options.forEach { (tone, emoji) ->
             card.addView(
                 TextView(ctx).apply {
                     text = emoji
@@ -414,8 +433,10 @@ class EmojiPanel(
                     includeFontPadding = false
                     setPadding(dp(10), dp(6), dp(10), dp(6))
                     setOnClickListener {
+                        storeSkinTone(tone)
                         pick(emoji)
                         hidePopup()
+                        refresh()
                     }
                 }
             )
@@ -453,9 +474,9 @@ class EmojiPanel(
     private fun dp(value: Int): Int = (value * ctx.resources.displayMetrics.density).toInt()
 
     private sealed class Row {
-        data class Header(val title: String) : Row()
+        data class Header(val title: String, val clearRecents: Boolean = false) : Row()
 
-        data class Emoji(val item: EmojiItem) : Row()
+        data class Emoji(val item: EmojiItem, val isRecent: Boolean = false) : Row()
     }
 
     private inner class EmojiAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -501,19 +522,60 @@ class EmojiPanel(
             val view = holder.itemView as TextView
             when (row) {
                 is Row.Header -> {
-                    view.text = row.title
+                    view.text =
+                        if (row.clearRecents) {
+                            row.title + "  ✕"
+                        } else {
+                            row.title
+                        }
+                    view.contentDescription =
+                        if (row.clearRecents) {
+                            ctx.getString(R.string.emoji_recents_clear)
+                        } else {
+                            row.title
+                        }
+                    view.setOnClickListener(
+                        if (row.clearRecents) {
+                            {
+                                EmojiRecents.clear(ctx)
+                                Toast.makeText(
+                                        ctx,
+                                        R.string.emoji_recents_cleared,
+                                        Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
+                                refresh()
+                            }
+                        } else {
+                            null
+                        }
+                    )
+                    view.setOnLongClickListener(null)
                 }
                 is Row.Emoji -> {
                     val item = row.item
-                    view.text = item.emoji
-                    view.contentDescription = ctx.getString(R.string.emoji_item, item.emoji)
-                    view.setOnClickListener { pick(item.emoji) }
+                    val shown = if (row.isRecent) item.emoji else displayEmoji(item)
+                    view.text = shown
+                    view.contentDescription = ctx.getString(R.string.emoji_item, shown)
+                    view.setOnClickListener { pick(shown) }
                     view.setOnLongClickListener {
-                        if (item.supportsTone) {
-                            showTonePopup(item)
-                            true
-                        } else {
-                            false
+                        when {
+                            row.isRecent -> {
+                                EmojiRecents.remove(ctx, item.emoji)
+                                Toast.makeText(
+                                        ctx,
+                                        R.string.emoji_recent_removed,
+                                        Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
+                                refresh()
+                                true
+                            }
+                            item.supportsTone -> {
+                                showTonePopup(item)
+                                true
+                            }
+                            else -> false
                         }
                     }
                 }
