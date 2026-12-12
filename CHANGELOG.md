@@ -1,3 +1,11 @@
+# [1.20.0](https://github.com/skynight137/nova-board/compare/v1.19.0...v1.20.0) (2026-12-12)
+
+
+### Features
+
+* **backup:** include recent emojis ([c4353fb](https://github.com/skynight137/nova-board/commit/c4353fb5c5e52c95189b50671b9cd132110f0783))
+* **ime:** long-press digit for superscript and fractions ([602fbb3](https://github.com/skynight137/nova-board/commit/602fbb347a8368274d9d6ae3b93467f78347765d))
+
 # [1.19.0](https://github.com/skynight137/nova-board/compare/v1.18.0...v1.19.0) (2026-12-12)
 
 
