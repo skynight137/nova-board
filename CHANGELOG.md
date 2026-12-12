@@ -1,3 +1,10 @@
+# [1.18.0](https://github.com/skynight137/nova-board/compare/v1.17.1...v1.18.0) (2026-12-12)
+
+
+### Features
+
+* **emoji:** Indonesian search keywords from Unicode CLDR ([0957671](https://github.com/skynight137/nova-board/commit/09576717804f6ccc1da2a5b21410154c8234e03a))
+
 ## [1.17.1](https://github.com/skynight137/nova-board/compare/v1.17.0...v1.17.1) (2026-12-12)
 
 
