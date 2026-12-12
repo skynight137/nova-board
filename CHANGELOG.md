@@ -1,3 +1,15 @@
+# [1.22.0](https://github.com/skynight137/nova-board/compare/v1.21.0...v1.22.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **settings:** confirm before clearing typing data ([8b606b2](https://github.com/skynight137/nova-board/commit/8b606b2a5c02eba9cbf421e29d87234f754729d7))
+
+
+### Features
+
+* **emoji:** remember skin tone, deletable recents ([c6d2a0c](https://github.com/skynight137/nova-board/commit/c6d2a0c3109f332045b8b8712603b17bd4658882))
+
 # [1.21.0](https://github.com/skynight137/nova-board/compare/v1.20.1...v1.21.0) (2026-12-12)
 
 
