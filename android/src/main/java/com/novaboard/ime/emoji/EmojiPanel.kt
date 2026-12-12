@@ -360,7 +360,7 @@ class EmojiPanel(
 
     private fun buildSearchList(query: String) {
         val q = query.lowercase()
-        val matches = EmojiSupport.supportedItems().filter { it.name.lowercase().contains(q) }
+        val matches = EmojiSupport.supportedItems().filter { emojiMatchesSearch(it, q) }
         emojiAdapter?.submit(matches.map { Row.Emoji(it) })
     }
 
