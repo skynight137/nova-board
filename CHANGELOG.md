@@ -1,3 +1,10 @@
+## [1.17.1](https://github.com/skynight137/nova-board/compare/v1.17.0...v1.17.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **i18n:** move hardcoded strings to resources, Indonesian search synonyms ([bfb1e2a](https://github.com/skynight137/nova-board/commit/bfb1e2aa6b81c5719f9592bf04ebd35a2ab960f3))
+
 # [1.17.0](https://github.com/skynight137/nova-board/compare/v1.16.0...v1.17.0) (2026-12-11)
 
 
