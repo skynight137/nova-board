@@ -116,7 +116,7 @@ object KeyboardLayouts {
     private val secondarySymbolsBottomRow =
         KeyRow(
             listOf(
-                Key(KeyType.SYMBOLS_TERTIARY, "{&=", flexWeight = 1.3f),
+                Key(KeyType.SYMBOLS_TERTIARY, "π∞√", flexWeight = 1.3f),
                 Key(KeyType.COMMA, ",", ','.code, flexWeight = 1f),
                 Key(KeyType.SPACE, "", ' '.code, flexWeight = 4f),
                 Key(KeyType.PERIOD, ".", '.'.code, flexWeight = 1f),
@@ -180,7 +180,7 @@ object KeyboardLayouts {
 
     /**
      * Tertiary symbols page (maths, arrows, common signs) reached by cycling the bottom-left
-     * page key: 123 -> {&= (secondary) -> {&= (tertiary) -> 123 (primary).
+     * page key: 123 -> {&= (secondary) -> π∞√ (tertiary) -> 123 (primary).
      */
     fun symbolsTertiary() =
         KeyboardPage(

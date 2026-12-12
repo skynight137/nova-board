@@ -51,7 +51,7 @@ class KeyboardModelTest {
         assertEquals("{&=", primaryToggle.label)
 
         assertEquals(KeyType.SYMBOLS_TERTIARY, secondaryToggle.type)
-        assertEquals("{&=", secondaryToggle.label)
+        assertEquals("π∞√", secondaryToggle.label)
 
         val tertiaryToggle = KeyboardLayouts.symbolsTertiary.rows.last().keys.first()
         assertEquals(KeyType.SYMBOLS, tertiaryToggle.type)
