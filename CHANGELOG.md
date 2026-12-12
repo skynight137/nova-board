@@ -1,3 +1,15 @@
+# [1.21.0](https://github.com/skynight137/nova-board/compare/v1.20.1...v1.21.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **a11y:** content descriptions for icon-only buttons ([83d5466](https://github.com/skynight137/nova-board/commit/83d54664fb024253ba2dcf64849863bc1fdd56ca))
+
+
+### Features
+
+* **backup:** include pinned clipboard texts ([3eedfba](https://github.com/skynight137/nova-board/commit/3eedfbac173748024df00b2e1ad4c5568a898530))
+
 ## [1.20.1](https://github.com/skynight137/nova-board/compare/v1.20.0...v1.20.1) (2026-12-12)
 
 
