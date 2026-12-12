@@ -76,7 +76,7 @@ NovaBoard/
   personal context
 - Text expansion snippets (type a shortcut, get the full text)
 - One-handed mode docked left or right
-- QWERTY, number, three symbol pages (cycled with the bottom-left 123/{&= key;
+- QWERTY, number, three symbol pages (cycled with the bottom-left 123 → {&= → π∞√ key;
   maths, arrows, and common signs on the third page, an Rp key on the second),
   and cursor-arrow layouts; long-pressing a digit offers its superscript and
   proper fractions (2 → ² ²⁄₃ … ²⁄₉)
@@ -96,7 +96,8 @@ NovaBoard/
 - System, light, and dark themes
 - Voice typing through Android's on-device `SpeechRecognizer`, following the
   enabled language packs, with live transcription in the suggestion strip
-- Backup export/import of settings, learned data, and recent emojis, plain or
+- Backup export/import of settings, learned data, recent emojis, and pinned
+  clipboard texts, plain or
   passphrase-encrypted (AES-256-GCM)
 - Incognito mode, and password fields are never learned from
 - Settings with search (English and Indonesian keywords) and collapsible

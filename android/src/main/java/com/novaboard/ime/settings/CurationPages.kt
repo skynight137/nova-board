@@ -77,6 +77,7 @@ private class CurationAdapter(
         val delete =
             ImageButton(activity).apply {
                 setImageResource(R.drawable.ic_delete)
+                contentDescription = activity.getString(R.string.action_delete)
                 setBackgroundColor(Color.TRANSPARENT)
                 setColorFilter(activity.getColor(R.color.kb_toolbar_icon))
                 minimumWidth = activity.dp(40)

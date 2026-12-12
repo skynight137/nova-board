@@ -13,6 +13,8 @@ data class BackupData(
     val personalBigrams: Map<String, Map<String, Int>> = emptyMap(),
     /** Recently picked emojis, most recent first; empty in backups written before this section. */
     val emojiRecents: List<String> = emptyList(),
+    /** Pinned clipboard texts, newest first; empty in backups written before this section. */
+    val pinnedClips: List<String> = emptyList(),
     /** When the backup file was created, epoch millis; 0 when unknown. */
     val createdAtMillis: Long = 0L,
     /** Backup format version the file declared; 0 when unknown. */
@@ -27,6 +29,7 @@ data class BackupSummary(
     val snippetsCount: Int,
     val blockedWordsCount: Int,
     val emojiRecentsCount: Int,
+    val pinnedClipsCount: Int,
     val createdAtMillis: Long,
     val version: Int,
 )
@@ -49,6 +52,7 @@ object BackupCodec {
     // user-chosen dictionary cap is enforced when the backup is applied.
     private const val MAX_PERSONAL_WORDS = 200_000
     private const val MAX_EMOJI_RECENTS = 64
+    private const val MAX_PINNED_CLIPS = 512
 
     fun encode(data: BackupData, createdAtMillis: Long): String {
         val settings = JSONObject()
@@ -79,6 +83,7 @@ object BackupCodec {
         root.put("personalWords", words)
         root.put("personalBigrams", bigrams)
         root.put("emojiRecents", JSONArray(data.emojiRecents))
+        root.put("pinnedClips", JSONArray(data.pinnedClips))
         return root.toString()
     }
 
@@ -142,11 +147,18 @@ object BackupCodec {
             val emoji = recentsJson.optString(i)
             if (emoji.isNotEmpty() && emoji !in recents) recents.add(emoji)
         }
+        val clipsJson = root.optJSONArray("pinnedClips") ?: JSONArray()
+        val clips = mutableListOf<String>()
+        for (i in 0 until minOf(clipsJson.length(), MAX_PINNED_CLIPS)) {
+            val clip = clipsJson.optString(i)
+            if (clip.isNotEmpty() && clip !in clips) clips.add(clip)
+        }
         return BackupData(
             settings,
             words,
             bigrams,
             emojiRecents = recents,
+            pinnedClips = clips,
             createdAtMillis = root.optLong("createdAt", 0L),
             version = version,
         )
@@ -173,6 +185,7 @@ object BackupCodec {
             snippetsCount = snippets,
             blockedWordsCount = blocked,
             emojiRecentsCount = data.emojiRecents.size,
+            pinnedClipsCount = data.pinnedClips.size,
             createdAtMillis = data.createdAtMillis,
             version = data.version,
         )

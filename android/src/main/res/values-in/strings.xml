@@ -135,6 +135,11 @@
     <plurals name="backup_preview_emoji_recents">
         <item quantity="other">• %1$d emoji terakhir</item>
     </plurals>
+    <plurals name="backup_preview_pinned_clips">
+        <item quantity="other">• %1$d klip tersemat</item>
+    </plurals>
+    <string name="action_close">Tutup</string>
+    <string name="action_delete">Hapus</string>
     <string name="share_target_label">Simpan ke clipboard NovaBoard</string>
     <string name="share_saved_to_clipboard">Disimpan ke clipboard NovaBoard</string>
     <plurals name="share_saved_to_clipboard_count">

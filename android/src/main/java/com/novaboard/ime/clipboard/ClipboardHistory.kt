@@ -102,6 +102,42 @@ class ClipboardHistoryManager(private val context: Context) {
             return cleanup.removedCount
         }
 
+        /** Pinned text clips, newest first, for backup. Image clips never travel. */
+        fun pinnedTexts(context: Context): List<String> {
+            val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_ITEMS, null) ?: return emptyList()
+            return ClipboardPersistence.decode(raw).items
+                .filter { it.pinned && it.type == ClipType.TEXT }
+                .mapNotNull { it.text }
+        }
+
+        /**
+         * Replaces the pinned text clips with [texts] (backup restore), keeping unpinned
+         * history and image clips untouched.
+         */
+        fun restorePinnedTexts(context: Context, texts: List<String>) {
+            val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val existing = preferences.getString(KEY_ITEMS, null)
+                ?.let { ClipboardPersistence.decode(it) }
+            val kept = existing?.items.orEmpty()
+                .filterNot { it.pinned && it.type == ClipType.TEXT }
+            var nextId = existing?.nextId ?: 1L
+            val now = System.currentTimeMillis()
+            val restored = texts.distinct().map { text ->
+                ClipboardItem(
+                    id = nextId++,
+                    type = ClipType.TEXT,
+                    text = text,
+                    pinned = true,
+                    createdAtMs = now,
+                    lastTouchedAtMs = now,
+                )
+            }
+            preferences.edit {
+                putString(KEY_ITEMS, ClipboardPersistence.encode(restored + kept))
+            }
+        }
+
         /**
          * Stores an image explicitly shared from another app into the persisted history. Explicit
          * sharing expresses user intent directly, so it bypasses the passive image-retention

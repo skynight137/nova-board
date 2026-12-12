@@ -117,6 +117,7 @@ class BackupCodecTest {
                 personalWords = mapOf("halo" to 5, "dunia" to 3),
                 personalBigrams = mapOf("selamat" to mapOf("pagi" to 3, "malam" to 1)),
                 emojiRecents = listOf("🔥", "🐱"),
+                pinnedClips = listOf("alamat", "rekening"),
                 createdAtMillis = 99L,
                 version = 1,
             )
@@ -129,6 +130,7 @@ class BackupCodecTest {
         assertEquals(1, summary.snippetsCount)
         assertEquals(2, summary.blockedWordsCount)
         assertEquals(2, summary.emojiRecentsCount)
+        assertEquals(2, summary.pinnedClipsCount)
         assertEquals(99L, summary.createdAtMillis)
     }
 
@@ -139,6 +141,15 @@ class BackupCodecTest {
         val legacy = BackupCodec.encode(BackupData(emptyMap(), emptyMap()), 0L)
             .replace(",\"emojiRecents\":[]", "")
         assertEquals(emptyList<String>(), BackupCodec.decode(legacy).emojiRecents)
+    }
+
+    @Test
+    fun roundTripPreservesPinnedClipsAndLegacyBackupDecodesEmpty() {
+        val data = BackupData(emptyMap(), emptyMap(), pinnedClips = listOf("a", "b", "a"))
+        assertEquals(listOf("a", "b"), BackupCodec.decode(BackupCodec.encode(data, 0L)).pinnedClips)
+        val legacy = BackupCodec.encode(BackupData(emptyMap(), emptyMap()), 0L)
+            .replace(",\"pinnedClips\":[]", "")
+        assertEquals(emptyList<String>(), BackupCodec.decode(legacy).pinnedClips)
     }
 
     @Test
