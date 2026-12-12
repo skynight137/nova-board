@@ -135,7 +135,6 @@ android {
         warningsAsErrors = true
         baseline = file("lint-baseline.xml")
         disable += "HardwareIds"
-        disable += "HardcodedText"
         disable += "LongLogTag"
         disable += "SuspiciousIndentation"
         disable += "NotifyDataSetChanged"

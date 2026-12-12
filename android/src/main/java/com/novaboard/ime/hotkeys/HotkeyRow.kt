@@ -819,9 +819,9 @@ class HotkeyController(
         view.alpha = 1f
         view.contentDescription =
             when {
-                locked -> "${view.text} is locked (stays on)"
-                armed -> "${view.text} is armed (next key)"
-                else -> "${view.text} is unarmed"
+                locked -> view.context.getString(R.string.cd_hotkey_locked, view.text)
+                armed -> view.context.getString(R.string.cd_hotkey_armed, view.text)
+                else -> view.context.getString(R.string.cd_hotkey_unarmed, view.text)
             }
     }
 

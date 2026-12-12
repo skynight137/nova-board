@@ -61,7 +61,7 @@
             <ImageButton android:id="@+id/btnVoice" style="@style/NovaBoardToolIcon"
                 android:src="@drawable/ic_mic" android:contentDescription="@string/cd_voice" />
             <TextView android:id="@+id/btnGif" style="@style/NovaBoardToolText"
-                android:text="GIF" android:contentDescription="@string/cd_gif" />
+                android:text="@string/gif_label" android:contentDescription="@string/cd_gif" />
             <ImageButton android:id="@+id/btnEmoji" style="@style/NovaBoardToolIcon"
                 android:src="@drawable/ic_emoji" android:contentDescription="@string/cd_emoji" />
 

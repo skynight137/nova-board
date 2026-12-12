@@ -289,4 +289,23 @@
     <string name="incognito_off">Mode incognito mati</string>
     <string name="incognito_summary">Jangan pelajari kata baru saat mengetik secara privat</string>
     <string name="incognito_exit">Keluar mode incognito</string>
+    <string name="voice_grant_microphone">Berikan akses mikrofon di pengaturan NovaBoard terlebih dahulu</string>
+    <string name="voice_recognition_unavailable">Pengenalan suara tidak tersedia di perangkat ini</string>
+    <string name="voice_no_speech">Tidak ada suara terdeteksi — ketuk mikrofon lalu bicara</string>
+    <string name="voice_stopped">Pengetikan suara berhenti (%1$s)</string>
+    <string name="voice_could_not_start">Pengetikan suara tidak dapat dimulai</string>
+    <string name="voice_error_audio">kesalahan audio</string>
+    <string name="voice_error_client">kesalahan klien</string>
+    <string name="voice_error_permission">izin mikrofon diperlukan</string>
+    <string name="voice_error_network">jaringan tidak tersedia</string>
+    <string name="voice_error_no_match">tidak ada suara terdeteksi</string>
+    <string name="voice_error_busy">pengenal suara sibuk</string>
+    <string name="voice_error_server">kesalahan server pengenalan</string>
+    <string name="voice_error_timeout">waktu pengenalan habis</string>
+    <string name="voice_error_unknown">kesalahan %1$d</string>
+    <string name="image_clipboard_unavailable">Item clipboard gambar tidak tersedia</string>
+    <string name="image_paste_unsupported">Aplikasi ini tidak mendukung tempel gambar</string>
+    <string name="cd_hotkey_locked">%1$s terkunci (tetap aktif)</string>
+    <string name="cd_hotkey_armed">%1$s siap (tombol berikutnya)</string>
+    <string name="cd_hotkey_unarmed">%1$s tidak siap</string>
 </resources>

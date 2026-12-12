@@ -305,4 +305,24 @@
     <string name="incognito_off">Incognito mode is off</string>
     <string name="incognito_summary">Do not learn new words while typing privately</string>
     <string name="incognito_exit">Exit incognito mode</string>
+    <string name="voice_grant_microphone">Grant microphone access in NovaBoard settings first</string>
+    <string name="voice_recognition_unavailable">Speech recognition isn\'t available on this device</string>
+    <string name="voice_no_speech">No speech detected — tap the microphone and speak</string>
+    <string name="voice_stopped">Voice typing stopped (%1$s)</string>
+    <string name="voice_could_not_start">Voice typing could not start</string>
+    <string name="voice_error_audio">audio error</string>
+    <string name="voice_error_client">client error</string>
+    <string name="voice_error_permission">microphone permission required</string>
+    <string name="voice_error_network">network unavailable</string>
+    <string name="voice_error_no_match">no speech detected</string>
+    <string name="voice_error_busy">recognizer busy</string>
+    <string name="voice_error_server">recognition server error</string>
+    <string name="voice_error_timeout">speech timeout</string>
+    <string name="voice_error_unknown">error %1$d</string>
+    <string name="image_clipboard_unavailable">The image clipboard item is unavailable</string>
+    <string name="image_paste_unsupported">This app does not support image paste</string>
+    <string name="cd_hotkey_locked">%1$s is locked (stays on)</string>
+    <string name="cd_hotkey_armed">%1$s is armed (next key)</string>
+    <string name="cd_hotkey_unarmed">%1$s is unarmed</string>
+    <string name="gif_label" translatable="false">GIF</string>
 </resources>

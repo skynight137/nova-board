@@ -834,7 +834,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private fun pasteClipboardImage(ic: InputConnection, rawUri: String?) {
         val uri = rawUri?.let(Uri::parse)
         if (uri == null) {
-            Toast.makeText(this, "The image clipboard item is unavailable", Toast.LENGTH_SHORT)
+            Toast.makeText(this, R.string.image_clipboard_unavailable, Toast.LENGTH_SHORT)
                 .show()
             return
         }
@@ -859,7 +859,7 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
             }
             .onFailure {
                 AppLog.w("NovaBoardService", "Image clipboard paste was rejected", it)
-                Toast.makeText(this, "This app does not support image paste", Toast.LENGTH_SHORT)
+                Toast.makeText(this, R.string.image_paste_unsupported, Toast.LENGTH_SHORT)
                     .show()
             }
     }
