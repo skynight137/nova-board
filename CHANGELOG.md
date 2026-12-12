@@ -1,3 +1,10 @@
+# [1.19.0](https://github.com/skynight137/nova-board/compare/v1.18.0...v1.19.0) (2026-12-12)
+
+
+### Features
+
+* **ime:** third symbols page and Rupiah key ([dc6c013](https://github.com/skynight137/nova-board/commit/dc6c013ec04f6ef5063e8d185b9d933bb72fdae5))
+
 # [1.18.0](https://github.com/skynight137/nova-board/compare/v1.17.1...v1.18.0) (2026-12-12)
 
 
