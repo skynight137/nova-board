@@ -145,6 +145,12 @@
         <item quantity="one">• %1$d recent emoji</item>
         <item quantity="other">• %1$d recent emojis</item>
     </plurals>
+    <plurals name="backup_preview_pinned_clips">
+        <item quantity="one">• %1$d pinned clip</item>
+        <item quantity="other">• %1$d pinned clips</item>
+    </plurals>
+    <string name="action_close">Close</string>
+    <string name="action_delete">Delete</string>
     <string name="share_target_label">Save to NovaBoard clipboard</string>
     <string name="share_saved_to_clipboard">Saved to NovaBoard clipboard</string>
     <plurals name="share_saved_to_clipboard_count">

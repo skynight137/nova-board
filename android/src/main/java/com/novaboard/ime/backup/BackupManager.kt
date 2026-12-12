@@ -2,6 +2,7 @@ package com.novaboard.ime.backup
 
 import android.content.Context
 import com.novaboard.ime.AppConfig
+import com.novaboard.ime.clipboard.ClipboardHistoryManager
 import com.novaboard.ime.emoji.EmojiRecents
 import com.novaboard.ime.settings.KeyboardPreferences
 
@@ -30,6 +31,7 @@ object BackupManager {
                 PersonalDictionaryStore.load(context),
                 PersonalDictionaryStore.loadBigrams(context),
                 emojiRecents = EmojiRecents.get(context),
+                pinnedClips = ClipboardHistoryManager.pinnedTexts(context),
             ),
             nowMillis,
         )
@@ -45,6 +47,7 @@ object BackupManager {
         PersonalDictionaryStore.save(context, data.personalWords)
         PersonalDictionaryStore.saveBigrams(context, data.personalBigrams)
         EmojiRecents.setAll(context, data.emojiRecents)
+        ClipboardHistoryManager.restorePinnedTexts(context, data.pinnedClips)
         return data
     }
 }
