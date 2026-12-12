@@ -230,6 +230,7 @@ class PromptComposerPanel(
             addView(
                 TextView(context).apply {
                     text = "✕"
+                    contentDescription = context.getString(R.string.action_close)
                     textSize = 16f
                     setTextColor(context.getColor(R.color.kb_toolbar_icon))
                     setPadding(dp(12), dp(6), dp(12), dp(6))
