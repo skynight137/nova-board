@@ -50,8 +50,34 @@ class KeyboardModelTest {
         assertEquals(KeyType.SYMBOLS_SECONDARY, primaryToggle.type)
         assertEquals("{&=", primaryToggle.label)
 
-        assertEquals(KeyType.SYMBOLS, secondaryToggle.type)
-        assertEquals("123", secondaryToggle.label)
+        assertEquals(KeyType.SYMBOLS_TERTIARY, secondaryToggle.type)
+        assertEquals("{&=", secondaryToggle.label)
+
+        val tertiaryToggle = KeyboardLayouts.symbolsTertiary.rows.last().keys.first()
+        assertEquals(KeyType.SYMBOLS, tertiaryToggle.type)
+        assertEquals("123", tertiaryToggle.label)
+    }
+
+    @Test
+    fun tertiarySymbolsPageCarriesMathsArrowsAndCommonSigns() {
+        val labels =
+            KeyboardLayouts.symbolsTertiary.rows.flatMap { row -> row.keys.map { it.label } }
+        assertTrue(
+            labels.containsAll(
+                listOf("π", "√", "∞", "≤", "≥", "≠", "±", "≈", "←", "→", "↑", "↓", "•", "✓", "★")
+            )
+        )
+        assertEquals(4, KeyboardLayouts.symbolsTertiary.rows.size)
+        assertEquals(KeyType.LETTERS, KeyboardLayouts.symbolsTertiary.rows[2].keys.first().type)
+        assertEquals(KeyType.BACKSPACE, KeyboardLayouts.symbolsTertiary.rows[2].keys.last().type)
+    }
+
+    @Test
+    fun secondarySymbolsPageHasRupiahKey() {
+        val labels =
+            KeyboardLayouts.symbolsSecondary.rows.flatMap { row -> row.keys.map { it.label } }
+        assertTrue(labels.contains("Rp"))
+        assertTrue(!labels.contains("¢"))
     }
 
     @Test
@@ -85,7 +111,7 @@ class KeyboardModelTest {
         )
         assertEquals(4, KeyboardLayouts.symbolsSecondary.rows.size)
         assertEquals(
-            KeyType.SYMBOLS,
+            KeyType.SYMBOLS_TERTIARY,
             KeyboardLayouts.symbolsSecondary.rows.last().keys.first().type,
         )
     }
@@ -120,7 +146,9 @@ class KeyboardModelTest {
         )
         assertEquals(
             secondary.rows.lastIndex,
-            secondary.rows.indexOfFirst { row -> row.keys.first().type == KeyType.SYMBOLS },
+            secondary.rows.indexOfFirst {
+                row -> row.keys.first().type == KeyType.SYMBOLS_TERTIARY
+            },
         )
 
         // Return-to-letters key anchored to the second row on both symbol pages.
@@ -140,6 +168,6 @@ class KeyboardModelTest {
         assertEquals(4, secondary.rows.size)
         assertEquals(KeyType.CHAR, secondary.rows[1].keys.first().type)
         assertEquals(KeyType.LETTERS, secondary.rows[2].keys.first().type)
-        assertEquals(KeyType.SYMBOLS, secondary.rows.last().keys.first().type)
+        assertEquals(KeyType.SYMBOLS_TERTIARY, secondary.rows.last().keys.first().type)
     }
 }

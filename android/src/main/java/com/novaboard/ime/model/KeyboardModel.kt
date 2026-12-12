@@ -9,6 +9,7 @@ enum class KeyType {
     SPACE,
     SYMBOLS,
     SYMBOLS_SECONDARY,
+    SYMBOLS_TERTIARY,
     LETTERS,
     SWITCH_NUMBER_ROW,
     EMOJI,
@@ -98,7 +99,11 @@ object KeyboardLayouts {
         )
 
     private val secondarySymbolsRow1 =
-        KeyRow("$€¥¢©®™~¿".map { Key(KeyType.CHAR, it.toString(), it.code) })
+        KeyRow(
+            "$€¥".map { Key(KeyType.CHAR, it.toString(), it.code) } +
+                listOf(Key(KeyType.CHAR, "Rp")) +
+                "©®™~¿".map { Key(KeyType.CHAR, it.toString(), it.code) }
+        )
     private val secondarySymbolsRow2 =
         KeyRow(
             listOf(Key(KeyType.LETTERS, "abc", flexWeight = 1.3f)) +
@@ -111,7 +116,7 @@ object KeyboardLayouts {
     private val secondarySymbolsBottomRow =
         KeyRow(
             listOf(
-                Key(KeyType.SYMBOLS, "123", flexWeight = 1.3f),
+                Key(KeyType.SYMBOLS_TERTIARY, "{&=", flexWeight = 1.3f),
                 Key(KeyType.COMMA, ",", ','.code, flexWeight = 1f),
                 Key(KeyType.SPACE, "", ' '.code, flexWeight = 4f),
                 Key(KeyType.PERIOD, ".", '.'.code, flexWeight = 1f),
@@ -150,4 +155,42 @@ object KeyboardLayouts {
         )
 
     val symbolsSecondary = symbolsSecondary()
+
+    private val tertiarySymbolsRow1 =
+        KeyRow("π√∞≤≥≠±≈ΔΩ".map { Key(KeyType.CHAR, it.toString(), it.code) })
+    private val tertiarySymbolsRow2 =
+        KeyRow("←→↑↓↔⇒•✓✗★".map { Key(KeyType.CHAR, it.toString(), it.code) })
+    private val tertiarySymbolsRow3 =
+        KeyRow(
+            listOf(Key(KeyType.LETTERS, "abc", flexWeight = 1.3f)) +
+                "♥♪☀☁☂⚠♻".map { Key(KeyType.CHAR, it.toString(), it.code) } +
+                listOf(Key(KeyType.BACKSPACE, "\u232b", flexWeight = 1.5f))
+        )
+
+    private val tertiarySymbolsBottomRow =
+        KeyRow(
+            listOf(
+                Key(KeyType.SYMBOLS, "123", flexWeight = 1.3f),
+                Key(KeyType.COMMA, ",", ','.code, flexWeight = 1f),
+                Key(KeyType.SPACE, "", ' '.code, flexWeight = 4f),
+                Key(KeyType.PERIOD, ".", '.'.code, flexWeight = 1f),
+                Key(KeyType.ENTER, "\u23ce", flexWeight = 1.5f),
+            )
+        )
+
+    /**
+     * Tertiary symbols page (maths, arrows, common signs) reached by cycling the bottom-left
+     * page key: 123 -> {&= (secondary) -> {&= (tertiary) -> 123 (primary).
+     */
+    fun symbolsTertiary() =
+        KeyboardPage(
+            listOf(
+                tertiarySymbolsRow1,
+                tertiarySymbolsRow2,
+                tertiarySymbolsRow3,
+                tertiarySymbolsBottomRow,
+            )
+        )
+
+    val symbolsTertiary = symbolsTertiary()
 }

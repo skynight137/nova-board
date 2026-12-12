@@ -702,6 +702,10 @@ constructor(
                 setPage(KeyboardLayouts.symbolsSecondary())
                 listener?.onSwitchToSymbols()
             }
+            KeyType.SYMBOLS_TERTIARY -> {
+                setPage(KeyboardLayouts.symbolsTertiary())
+                listener?.onSwitchToSymbols()
+            }
             KeyType.LETTERS -> {
                 setPage(
                     if (
