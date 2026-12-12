@@ -1,5 +1,6 @@
 package com.novaboard.ime.backup
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Thrown when a backup file is not a NovaBoard backup or is malformed. */
@@ -10,6 +11,8 @@ data class BackupData(
     val settings: Map<String, Any?>,
     val personalWords: Map<String, Int>,
     val personalBigrams: Map<String, Map<String, Int>> = emptyMap(),
+    /** Recently picked emojis, most recent first; empty in backups written before this section. */
+    val emojiRecents: List<String> = emptyList(),
     /** When the backup file was created, epoch millis; 0 when unknown. */
     val createdAtMillis: Long = 0L,
     /** Backup format version the file declared; 0 when unknown. */
@@ -23,6 +26,7 @@ data class BackupSummary(
     val bigramPairsCount: Int,
     val snippetsCount: Int,
     val blockedWordsCount: Int,
+    val emojiRecentsCount: Int,
     val createdAtMillis: Long,
     val version: Int,
 )
@@ -44,6 +48,7 @@ object BackupCodec {
     // Sanity bound against a malformed/hostile file, not a product limit: the
     // user-chosen dictionary cap is enforced when the backup is applied.
     private const val MAX_PERSONAL_WORDS = 200_000
+    private const val MAX_EMOJI_RECENTS = 64
 
     fun encode(data: BackupData, createdAtMillis: Long): String {
         val settings = JSONObject()
@@ -73,6 +78,7 @@ object BackupCodec {
         root.put("settings", settings)
         root.put("personalWords", words)
         root.put("personalBigrams", bigrams)
+        root.put("emojiRecents", JSONArray(data.emojiRecents))
         return root.toString()
     }
 
@@ -129,10 +135,18 @@ object BackupCodec {
             }
             if (previous.length >= 2 && nexts.isNotEmpty()) bigrams[previous] = nexts
         }
+        // Optional section (absent in backups written before recents joined the backup).
+        val recentsJson = root.optJSONArray("emojiRecents") ?: JSONArray()
+        val recents = mutableListOf<String>()
+        for (i in 0 until minOf(recentsJson.length(), MAX_EMOJI_RECENTS)) {
+            val emoji = recentsJson.optString(i)
+            if (emoji.isNotEmpty() && emoji !in recents) recents.add(emoji)
+        }
         return BackupData(
             settings,
             words,
             bigrams,
+            emojiRecents = recents,
             createdAtMillis = root.optLong("createdAt", 0L),
             version = version,
         )
@@ -158,6 +172,7 @@ object BackupCodec {
             bigramPairsCount = data.personalBigrams.values.sumOf { it.size },
             snippetsCount = snippets,
             blockedWordsCount = blocked,
+            emojiRecentsCount = data.emojiRecents.size,
             createdAtMillis = data.createdAtMillis,
             version = data.version,
         )

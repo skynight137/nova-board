@@ -168,6 +168,7 @@ internal fun MainActivity.showImportBackupDialog(data: BackupData) {
                 R.plurals.backup_preview_pairs to summary.bigramPairsCount,
                 R.plurals.backup_preview_snippets to summary.snippetsCount,
                 R.plurals.backup_preview_blocked to summary.blockedWordsCount,
+                R.plurals.backup_preview_emoji_recents to summary.emojiRecentsCount,
             )
             .joinToString("\n") { (plurals, count) ->
                 resources.getQuantityString(plurals, count, count)

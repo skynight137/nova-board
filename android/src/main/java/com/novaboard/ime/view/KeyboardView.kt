@@ -24,6 +24,7 @@ import com.novaboard.ime.model.KeyRow
 import com.novaboard.ime.model.KeyType
 import com.novaboard.ime.model.KeyboardLayouts
 import com.novaboard.ime.model.KeyboardPage
+import com.novaboard.ime.model.NumberAlternates
 import com.novaboard.ime.settings.KeyboardPreferences
 import com.novaboard.ime.util.AppLog
 
@@ -172,6 +173,14 @@ constructor(
     private var quickDeleteTriggered = false
     private var cursorDragLastX = 0f
     private var deleteRepeatRunnable: Runnable? = null
+    private var alternatesRunnable: Runnable? = null
+    private var alternatesPopup: PopupWindow? = null
+    private var alternatesCells: List<TextView> = emptyList()
+    private var alternatesValues: List<String> = emptyList()
+    private var alternatesKey: Key? = null
+    private var alternatesSelected = 0
+    private var alternatesPopupLeft = 0
+    private var alternatesCellWidth = 0
     private var deleteRepeatTriggered = false
     private var gestureTyping = false
     private var gestureActive = false
@@ -398,6 +407,7 @@ constructor(
                 if (hit.key.type == KeyType.BACKSPACE) {
                     scheduleDeleteRepeat()
                 }
+                scheduleNumberAlternates(hit)
                 invalidate()
                 cursorDragLastX = event.x
                 quickDeleteTriggered = false
@@ -435,6 +445,10 @@ constructor(
                 }
             }
             MotionEvent.ACTION_MOVE -> {
+                if (alternatesPopup != null) {
+                    updateAlternatesSelection(event.x)
+                    return true
+                }
                 val hit = hitAt(event.x, event.y)
                 if (gestureTyping && gestureTrail.isNotEmpty()) {
                     if (!gestureActive) {
@@ -519,6 +533,19 @@ constructor(
                 }
             }
             MotionEvent.ACTION_UP -> {
+                cancelNumberAlternatesTimer()
+                if (alternatesPopup != null) {
+                    val key = alternatesKey
+                    val value = alternatesValues.getOrNull(alternatesSelected)
+                    dismissNumberAlternates()
+                    cancelPopup()
+                    if (key != null && value != null) listener?.onKey(key, value)
+                    pressedHit = null
+                    pointerHits.clear()
+                    primaryPointerId = MotionEvent.INVALID_POINTER_ID
+                    invalidate()
+                    return true
+                }
                 cancelPopup()
                 // Read the flags before cancelDeleteRepeat() clears deleteRepeatTriggered: the
                 // release branch below must still see that the hold already deleted, or it fires
@@ -557,6 +584,8 @@ constructor(
                 if (heldDelete) listener?.onDeleteGestureEnded()
             }
             MotionEvent.ACTION_CANCEL -> {
+                cancelNumberAlternatesTimer()
+                dismissNumberAlternates()
                 cancelPopup()
                 cancelDeleteRepeat()
                 listener?.onDeleteGestureEnded()
@@ -568,6 +597,107 @@ constructor(
             }
         }
         return true
+    }
+
+
+    private fun scheduleNumberAlternates(hit: Hit) {
+        cancelNumberAlternatesTimer()
+        val values = NumberAlternates.forLabel(hit.key.label)
+        if (values.size < 2) return
+        val runnable = Runnable {
+            if (pressedHit == hit) showNumberAlternates(hit, values)
+        }
+        alternatesRunnable = runnable
+        longPressHandler.postDelayed(runnable, NUMBER_ALTERNATES_DELAY_MS)
+    }
+
+    private fun cancelNumberAlternatesTimer() {
+        alternatesRunnable?.let(longPressHandler::removeCallbacks)
+        alternatesRunnable = null
+    }
+
+    private fun showNumberAlternates(hit: Hit, values: List<String>) {
+        cancelPopup()
+        val density = resources.displayMetrics.density
+        alternatesCellWidth = minOf((52 * density).toInt(), width / values.size)
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(themeColor(R.color.kb_key_bg_special))
+            setPadding((4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
+        }
+        alternatesCells = values.map { value ->
+            TextView(context).apply {
+                text = value
+                textSize = 20f
+                gravity = android.view.Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(alternatesCellWidth, (52 * density).toInt())
+                row.addView(this)
+            }
+        }
+        alternatesValues = values
+        alternatesKey = hit.key
+        alternatesSelected = 0
+        val window = PopupWindow(
+            row,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            false,
+        )
+        row.measure(
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        val loc = IntArray(2)
+        getLocationInWindow(loc)
+        val maxLeft = (loc[0] + width - row.measuredWidth).coerceAtLeast(loc[0])
+        alternatesPopupLeft =
+            (loc[0] + hit.rect.centerX().toInt() - row.measuredWidth / 2).coerceIn(loc[0], maxLeft)
+        window.showAtLocation(
+            this,
+            android.view.Gravity.NO_GRAVITY,
+            alternatesPopupLeft,
+            popupTop(loc[1], hit.rect.top, row.measuredHeight),
+        )
+        alternatesPopup = window
+        paintAlternatesSelection()
+        performHapticFeedback(
+            HapticFeedbackConstants.KEYBOARD_TAP,
+            HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
+        )
+    }
+
+    private fun updateAlternatesSelection(x: Float) {
+        if (alternatesCellWidth <= 0) return
+        val loc = IntArray(2)
+        getLocationInWindow(loc)
+        val index = ((loc[0] + x - alternatesPopupLeft) / alternatesCellWidth).toInt()
+            .coerceIn(0, alternatesValues.lastIndex)
+        if (index != alternatesSelected) {
+            alternatesSelected = index
+            paintAlternatesSelection()
+        }
+    }
+
+    private fun paintAlternatesSelection() {
+        alternatesCells.forEachIndexed { index, cell ->
+            val selected = index == alternatesSelected
+            cell.setBackgroundColor(
+                if (selected) themeColor(R.color.kb_key_pressed)
+                else themeColor(R.color.kb_key_bg_special)
+            )
+            cell.setTextColor(
+                if (selected) resources.getColor(android.R.color.white, context.theme)
+                else themeColor(R.color.kb_key_text)
+            )
+        }
+    }
+
+    private fun dismissNumberAlternates() {
+        alternatesPopup?.dismiss()
+        alternatesPopup = null
+        alternatesCells = emptyList()
+        alternatesValues = emptyList()
+        alternatesKey = null
     }
 
     private fun scheduleDeleteRepeat() {
@@ -733,5 +863,8 @@ constructor(
         toneGenerator?.release()
         toneGenerator = null
         super.onDetachedFromWindow()
+    }
+    companion object {
+        private const val NUMBER_ALTERNATES_DELAY_MS = 350L
     }
 }
