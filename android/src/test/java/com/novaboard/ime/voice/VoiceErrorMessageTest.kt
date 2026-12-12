@@ -1,6 +1,7 @@
 package com.novaboard.ime.voice
 
 import android.speech.SpeechRecognizer
+import com.novaboard.ime.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -8,22 +9,31 @@ class VoiceErrorMessageTest {
 
     @Test
     fun mapsKnownErrorCodes() {
-        assertEquals("audio error", voiceErrorMessage(SpeechRecognizer.ERROR_AUDIO))
+        assertEquals(R.string.voice_error_audio, voiceErrorMessageRes(SpeechRecognizer.ERROR_AUDIO))
         assertEquals(
-            "microphone permission required",
-            voiceErrorMessage(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS),
+            R.string.voice_error_permission,
+            voiceErrorMessageRes(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS),
         )
-        assertEquals("network unavailable", voiceErrorMessage(SpeechRecognizer.ERROR_NETWORK))
         assertEquals(
-            "network unavailable",
-            voiceErrorMessage(SpeechRecognizer.ERROR_NETWORK_TIMEOUT),
+            R.string.voice_error_network,
+            voiceErrorMessageRes(SpeechRecognizer.ERROR_NETWORK),
         )
-        assertEquals("no speech detected", voiceErrorMessage(SpeechRecognizer.ERROR_NO_MATCH))
-        assertEquals("speech timeout", voiceErrorMessage(SpeechRecognizer.ERROR_SPEECH_TIMEOUT))
+        assertEquals(
+            R.string.voice_error_network,
+            voiceErrorMessageRes(SpeechRecognizer.ERROR_NETWORK_TIMEOUT),
+        )
+        assertEquals(
+            R.string.voice_error_no_match,
+            voiceErrorMessageRes(SpeechRecognizer.ERROR_NO_MATCH),
+        )
+        assertEquals(
+            R.string.voice_error_timeout,
+            voiceErrorMessageRes(SpeechRecognizer.ERROR_SPEECH_TIMEOUT),
+        )
     }
 
     @Test
     fun unknownCodesFallBackToTheRawCode() {
-        assertEquals("error 999", voiceErrorMessage(999))
+        assertEquals(R.string.voice_error_unknown, voiceErrorMessageRes(999))
     }
 }

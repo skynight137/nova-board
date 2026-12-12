@@ -625,22 +625,22 @@ class MainActivity : AppCompatActivity() {
         val results = findViewById<LinearLayout>(R.id.settingsSearchResults)
         val destinations =
             listOf(
-                settingsDestination(R.id.btnLayoutSettings, "keys size one-handed number row arrow popups lock"),
-                settingsDestination(R.id.btnHotkeyOrder, "shortcuts order ctrl alt combos"),
-                settingsDestination(R.id.btnTypingSettings, "autocorrect capitalisation suggestions emoji spell check double space gesture"),
-                settingsDestination(R.id.btnLanguageSettings, "dictionary english indonesian bahasa packs"),
-                settingsDestination(R.id.btnPersonalDictionary, "learned words vocabulary"),
-                settingsDestination(R.id.btnSnippets, "text expansion abbreviations shortcuts"),
-                settingsDestination(R.id.btnBlockedWords, "blocked blacklist offensive filter banned"),
-                settingsDestination(R.id.btnPersonalBigrams, "word pairs learned prediction bigrams"),
+                settingsDestination(R.id.btnLayoutSettings, "keys size one-handed number row arrow popups lock tata letak tombol ukuran satu tangan baris angka panah popup kunci"),
+                settingsDestination(R.id.btnHotkeyOrder, "shortcuts order ctrl alt combos pintasan urutan kombinasi hotkey"),
+                settingsDestination(R.id.btnTypingSettings, "autocorrect capitalisation suggestions emoji spell check double space gesture koreksi otomatis kapitalisasi saran ejaan spasi ganda gestur pengetikan"),
+                settingsDestination(R.id.btnLanguageSettings, "dictionary english indonesian bahasa packs kamus inggris indonesia paket bahasa"),
+                settingsDestination(R.id.btnPersonalDictionary, "learned words vocabulary kamus pribadi kata terpelajari kosakata"),
+                settingsDestination(R.id.btnSnippets, "text expansion abbreviations shortcuts ekspansi teks singkatan pintasan cuplikan"),
+                settingsDestination(R.id.btnBlockedWords, "blocked blacklist offensive filter banned kata terblokir daftar hitam ofensif saring dilarang blokir"),
+                settingsDestination(R.id.btnPersonalBigrams, "word pairs learned prediction bigrams bigram pribadi pasangan kata terpelajari prediksi"),
                 settingsDestination(R.id.btnEmojiSettings, "emoji"),
-                settingsDestination(R.id.btnClipboardSettings, "history clips saved"),
-                settingsDestination(R.id.btnSoundSettings, "voice microphone vibration audio"),
-                settingsDestination(R.id.btnThemeSettings, "dark light appearance"),
-                settingsDestination(R.id.btnExportBackup, "backup save export file"),
-                settingsDestination(R.id.btnImportBackup, "backup restore import file"),
-                settingsDestination(R.id.btnCheckForUpdates, "version release download"),
-                settingsDestination(R.id.btnResetSettings, "defaults restore clear erase"),
+                settingsDestination(R.id.btnClipboardSettings, "history clips saved papan klip riwayat klip tersimpan clipboard"),
+                settingsDestination(R.id.btnSoundSettings, "voice microphone vibration audio suara mikrofon getaran bunyi"),
+                settingsDestination(R.id.btnThemeSettings, "dark light appearance tema gelap terang tampilan"),
+                settingsDestination(R.id.btnExportBackup, "backup save export file cadangan simpan ekspor berkas"),
+                settingsDestination(R.id.btnImportBackup, "backup restore import file cadangan pulihkan impor berkas"),
+                settingsDestination(R.id.btnCheckForUpdates, "version release download pembaruan versi rilis unduh update"),
+                settingsDestination(R.id.btnResetSettings, "defaults restore clear erase atur ulang bawaan pulihkan hapus bersihkan reset"),
             )
         searchField.addTextChangedListener(
             object : TextWatcher {

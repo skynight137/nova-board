@@ -9,6 +9,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.widget.Toast
+import com.novaboard.ime.R
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.editing.acceptsInputSessionResult
 
@@ -52,7 +53,7 @@ class VoiceTypingController(
         ) {
             Toast.makeText(
                     context,
-                    "Grant microphone access in NovaBoard settings first",
+                    context.getString(R.string.voice_grant_microphone),
                     Toast.LENGTH_LONG,
                 )
                 .show()
@@ -62,7 +63,7 @@ class VoiceTypingController(
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             Toast.makeText(
                     context,
-                    "Speech recognition isn't available on this device",
+                    context.getString(R.string.voice_recognition_unavailable),
                     Toast.LENGTH_SHORT,
                 )
                 .show()
@@ -99,9 +100,18 @@ class VoiceTypingController(
                             error == SpeechRecognizer.ERROR_NO_MATCH ||
                                 error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                         ) {
-                            "No speech detected — tap the microphone and speak"
+                            context.getString(R.string.voice_no_speech)
                         } else {
-                            "Voice typing stopped (${voiceErrorMessage(error)})"
+                            context.getString(
+                                R.string.voice_stopped,
+                                voiceErrorMessageRes(error).let { res ->
+                                    if (res == R.string.voice_error_unknown) {
+                                        context.getString(res, error)
+                                    } else {
+                                        context.getString(res)
+                                    }
+                                },
+                            )
                         }
                     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 }
@@ -150,7 +160,7 @@ class VoiceTypingController(
             .onFailure {
                 AppLog.w("VoiceTyping", "Voice recognition could not start", it)
                 stop()
-                Toast.makeText(context, "Voice typing could not start", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.voice_could_not_start, Toast.LENGTH_SHORT).show()
             }
     }
 
@@ -172,17 +182,17 @@ class VoiceTypingController(
         ) && recognizer === speechRecognizer
 }
 
-/** Human-readable label for a [SpeechRecognizer] error code. */
-fun voiceErrorMessage(error: Int): String =
+/** String resource for a [SpeechRecognizer] error code; unknown codes format the raw code. */
+fun voiceErrorMessageRes(error: Int): Int =
     when (error) {
-        SpeechRecognizer.ERROR_AUDIO -> "audio error"
-        SpeechRecognizer.ERROR_CLIENT -> "client error"
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "microphone permission required"
+        SpeechRecognizer.ERROR_AUDIO -> R.string.voice_error_audio
+        SpeechRecognizer.ERROR_CLIENT -> R.string.voice_error_client
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_error_permission
         SpeechRecognizer.ERROR_NETWORK,
-        SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network unavailable"
-        SpeechRecognizer.ERROR_NO_MATCH -> "no speech detected"
-        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "recognizer busy"
-        SpeechRecognizer.ERROR_SERVER -> "recognition server error"
-        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "speech timeout"
-        else -> "error $error"
+        SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> R.string.voice_error_network
+        SpeechRecognizer.ERROR_NO_MATCH -> R.string.voice_error_no_match
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> R.string.voice_error_busy
+        SpeechRecognizer.ERROR_SERVER -> R.string.voice_error_server
+        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_error_timeout
+        else -> R.string.voice_error_unknown
     }
