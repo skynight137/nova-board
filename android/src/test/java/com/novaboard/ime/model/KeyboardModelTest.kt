@@ -170,4 +170,17 @@ class KeyboardModelTest {
         assertEquals(KeyType.LETTERS, secondary.rows[2].keys.first().type)
         assertEquals(KeyType.SYMBOLS_TERTIARY, secondary.rows.last().keys.first().type)
     }
+
+    @Test
+    fun numberAlternatesAreSuperscriptThenProperFractions() {
+        assertEquals(
+            listOf("²", "²⁄₃", "²⁄₄", "²⁄₅", "²⁄₆", "²⁄₇", "²⁄₈", "²⁄₉"),
+            NumberAlternates.forDigit(2),
+        )
+        assertEquals(listOf("⁹"), NumberAlternates.forDigit(9))
+        assertEquals(listOf("⁰"), NumberAlternates.forDigit(0))
+        assertEquals(9, NumberAlternates.forDigit(1).size)
+        assertTrue(NumberAlternates.forLabel("a").isEmpty())
+        assertTrue(NumberAlternates.forLabel("Rp").isEmpty())
+    }
 }
