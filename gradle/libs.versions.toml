@@ -1,5 +1,5 @@
 [versions]
-android-gradle-plugin = "9.4.1"
+android-gradle-plugin = "9.5.3"
 spotless = "8.12.0"
 kotlin = "2.4.20"
 ktx = "1.19.1"
