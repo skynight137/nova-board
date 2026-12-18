@@ -8,6 +8,11 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    # Default limit (5) is exhausted by historical closed dependabot PRs
+    # counted as existing pull requests: the 2026-12-19 manual gradle run
+    # submitted 4 updates and created 0 PRs
+    # (open_pull_request_limit_exceeded). Raise so new updates can open.
+    open-pull-requests-limit: 20
 
   # GitHub Actions workflow dependencies (actions/checkout, setup-node, etc. pinned in
   # .github/workflows/*.yml).
@@ -16,6 +21,11 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    # Default limit (5) is exhausted by historical closed dependabot PRs
+    # counted as existing pull requests: the 2026-12-19 manual gradle run
+    # submitted 4 updates and created 0 PRs
+    # (open_pull_request_limit_exceeded). Raise so new updates can open.
+    open-pull-requests-limit: 20
 
   # npm dependencies in package.json — semantic-release and its plugins, used only for
   # release tooling (see AGENTS.md), not shipped in the app.
@@ -24,6 +34,11 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    # Default limit (5) is exhausted by historical closed dependabot PRs
+    # counted as existing pull requests: the 2026-12-19 manual gradle run
+    # submitted 4 updates and created 0 PRs
+    # (open_pull_request_limit_exceeded). Raise so new updates can open.
+    open-pull-requests-limit: 20
     ignore:
       # semantic-release v26 removed lib/get-git-auth-url.js, which
       # @cleyrop-org/semantic-release-backmerge imports at load time — every
