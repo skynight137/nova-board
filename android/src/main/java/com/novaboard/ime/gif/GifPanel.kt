@@ -212,7 +212,8 @@ class GifPanel(
                 }
 
                 override fun onSwitchToSymbols() {
-                    searchKeyboard.setPage(KeyboardLayouts.symbols())
+                    // KeyboardView already set the requested symbols page (1/2/3);
+                    // forcing page 1 here made pages 2 and 3 unreachable in panels.
                 }
 
                 override fun onSwitchToLetters() {
