@@ -102,9 +102,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     private lateinit var suggestion3: TextView
     private lateinit var hotkeysScroller: HorizontalScrollView
 
-    /** Set when the user toggles the hotkey row manually; their choice then wins over the
-     * terminal default (see HotkeyVisibilityPolicy) until the input view closes. */
-    private var hotkeysUserToggled = false
     private lateinit var hotkeysRow: LinearLayout
     private lateinit var cursorRow: LinearLayout
     private lateinit var emojiPanelContainer: android.widget.FrameLayout
@@ -450,12 +447,11 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         resetInputSession()
         applyKeyboardPreferences()
         applySuggestionBarVisibility()
-        // Terminal sessions start with the hotkey row shown — ^C/^V and friends are the
-        // point of the row there — unless the user has already toggled it in this view
-        // session; their choice wins (HotkeyVisibilityPolicy).
-        com.novaboard.ime.hotkeys.HotkeyVisibilityPolicy
-            .autoVisible(isTerminalEditor = typeNullEditorActive(), userToggled = hotkeysUserToggled)
-            ?.let { show -> hotkeysScroller.isVisible = show }
+        // The toolbar keyboard icon is the hotkey row's switch: its state persists
+        // across sessions and editors, terminal or not — shown stays shown, hidden
+        // stays hidden, until the user flips it.
+        hotkeysScroller.isVisible =
+            KeyboardPreferences.getBoolean(this, AppConfig.HOTKEY_ROW_VISIBLE)
         keyboardView.setShiftState(false)
         updateAutoCapitalisation()
         updateClipboardChip()
@@ -466,7 +462,6 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
         suggestionController.flushPendingSaves()
         // Drop every transient panel/search state when the keyboard is hidden so a later session
         // never reopens with a panel still "open" (which also broke BACK navigation).
-        hotkeysUserToggled = false
         resetPanelsOnClose()
         super.onFinishInputView(finishingInput)
     }
@@ -865,9 +860,9 @@ class NovaBoardService : InputMethodService(), KeyboardView.OnKeyListener {
     }
 
     internal fun toggleHotkeys() {
-        hotkeysUserToggled = true
         val visible = !hotkeysScroller.isVisible
         hotkeysScroller.isVisible = visible
+        KeyboardPreferences.setBoolean(this, AppConfig.HOTKEY_ROW_VISIBLE, visible)
         panels.setHotkeysVisible(visible)
     }
 

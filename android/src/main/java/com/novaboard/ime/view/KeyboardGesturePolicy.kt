@@ -7,8 +7,7 @@ import kotlin.math.abs
  * Pure gesture thresholds and repeat timing for [KeyboardView], extracted so the numbers that
  * decide "was that a swipe, a drag, a double-tap, and how long until the next delete tick" can be
  * unit-tested without a View. The view keeps the Android pieces — MotionEvent plumbing, the
- * Handler, the trail Path — and asks here only for the decisions, mirroring how
- * [com.novaboard.ime.hotkeys.HotkeyVisibilityPolicy] separated policy from the service.
+ * Handler, the trail Path — and asks here only for the decisions.
  */
 object KeyboardGesturePolicy {
 
