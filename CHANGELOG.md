@@ -1,3 +1,16 @@
+# [1.23.0](https://github.com/skynight137/nova-board/compare/v1.22.0...v1.23.0) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ime:** fast two-thumb typing no longer loses letters to gesture ([040dec8](https://github.com/skynight137/nova-board/commit/040dec8638a4e37fab3166af071d1388e34b2625))
+* **panel:** symbols pages 2 and 3 reachable in panels ([154c290](https://github.com/skynight137/nova-board/commit/154c290917bed30e21780b54faf5e3961c460059))
+
+
+### Features
+
+* **hotkeys:** toolbar icon is a persistent switch ([82eff16](https://github.com/skynight137/nova-board/commit/82eff16ebcaa26de33ef3b9ef0148d90e4463e12))
+
 # [1.22.0](https://github.com/skynight137/nova-board/compare/v1.21.0...v1.22.0) (2026-12-12)
 
 
