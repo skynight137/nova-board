@@ -51,6 +51,7 @@ import com.novaboard.ime.hotkeys.HotkeyLayoutStore
 import com.novaboard.ime.hotkeys.HotkeyMacroStore
 import com.novaboard.ime.hotkeys.StandardHotkey
 import com.novaboard.ime.theme.ThemeManager
+import com.novaboard.ime.update.UpdateChecker
 import com.novaboard.ime.theme.ThemeMode
 import com.novaboard.ime.util.AppLog
 import com.novaboard.ime.view.KeyboardView
@@ -205,16 +206,15 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnExportBackup).setOnClickListener { launchBackupExport() }
         findViewById<Button>(R.id.btnImportBackup).setOnClickListener { launchBackupImport() }
         findViewById<Button>(R.id.btnCheckForUpdates).setOnClickListener {
-            try {
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        BuildConfig.RELEASE_PAGE_URL.toUri(),
-                    )
-                )
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(this, R.string.release_page_open_failed, Toast.LENGTH_LONG).show()
-            }
+            checkForUpdates(manual = true)
+        }
+        // Silent check when Settings opens, at most once a day; only an available
+        // update surfaces. Download/install stays the user's own action.
+        val prefs = getSharedPreferences("novaboard_prefs", MODE_PRIVATE)
+        val lastCheck = prefs.getLong("last_update_check_ms", 0L)
+        if (System.currentTimeMillis() - lastCheck > 24 * 60 * 60 * 1000L) {
+            prefs.edit { putLong("last_update_check_ms", System.currentTimeMillis()) }
+            checkForUpdates(manual = false)
         }
         findViewById<Button>(R.id.btnThemeSettings).setOnClickListener {
             showThemeDialog()
@@ -696,6 +696,72 @@ class MainActivity : AppCompatActivity() {
                 ColorStateList.valueOf(getColor(R.color.kb_toolbar_icon)),
             )
         }
+    }
+
+    private fun checkForUpdates(manual: Boolean) {
+        if (manual) {
+            Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show()
+        }
+        Thread {
+                val latest = UpdateChecker.fetchLatest(BuildConfig.RELEASE_PAGE_URL)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    when {
+                        latest == null -> {
+                            if (manual) {
+                                Toast.makeText(
+                                        this,
+                                        R.string.update_check_failed,
+                                        Toast.LENGTH_LONG,
+                                    )
+                                    .show()
+                            }
+                        }
+                        UpdateChecker.isNewer(latest.version, BuildConfig.VERSION_NAME) -> {
+                            AlertDialog.Builder(this)
+                                .setTitle(R.string.update_available_title)
+                                .setMessage(
+                                    getString(
+                                        R.string.update_available_message,
+                                        latest.version,
+                                        BuildConfig.VERSION_NAME,
+                                    )
+                                )
+                                .setPositiveButton(R.string.update_download) { _, _ ->
+                                    try {
+                                        startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                (latest.apkUrl ?: latest.pageUrl).toUri(),
+                                            )
+                                        )
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(
+                                                this,
+                                                R.string.release_page_open_failed,
+                                                Toast.LENGTH_LONG,
+                                            )
+                                            .show()
+                                    }
+                                }
+                                .setNegativeButton(R.string.update_later, null)
+                                .show()
+                        }
+                        manual -> {
+                            Toast.makeText(
+                                    this,
+                                    getString(
+                                        R.string.update_up_to_date,
+                                        BuildConfig.VERSION_NAME,
+                                    ),
+                                    Toast.LENGTH_LONG,
+                                )
+                                .show()
+                        }
+                    }
+                }
+            }
+            .start()
     }
 
     private fun showThemeDialog() {

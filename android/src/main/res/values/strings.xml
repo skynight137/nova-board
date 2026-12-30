@@ -161,6 +161,13 @@
     <string name="share_blocked_incognito">Incognito mode is on — shared content was not saved</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="release_page_open_failed">Unable to open the release page</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">NovaBoard %1$s is the latest version</string>
+    <string name="update_check_failed">Update check failed. Check your connection and try again.</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_message">NovaBoard %1$s is available (you have %2$s). Download and install it yourself when ready.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
     <string name="voice_permission_granted">Microphone access granted. Voice typing is ready.</string>
     <string name="voice_permission_denied">Microphone access is required for voice typing. Enable it in system app permissions.</string>
     <string name="layout_keys">Layout &amp; keys</string>
