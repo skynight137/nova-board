@@ -1,3 +1,10 @@
+## [1.24.1](https://github.com/skynight137/nova-board/compare/v1.24.0...v1.24.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** override vulnerable transitive npm packages ([e4e30b0](https://github.com/skynight137/nova-board/commit/e4e30b06a510391df889ec04e7e82ab1d7f36226))
+
 # [1.24.0](https://github.com/skynight137/nova-board/compare/v1.23.0...v1.24.0) (2026-12-30)
 
 
