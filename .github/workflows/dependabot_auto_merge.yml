@@ -1,5 +1,9 @@
 name: Dependabot auto-merge
 
+# Manual-only (Xi order 2026-12-31): workflow_dispatch only; see PR description.
+# Also disabled via API; Dependabot version updates are off
+# (open-pull-requests-limit: 0 in .github/dependabot.yml).
+
 # Auto-merge dependabot patch/minor PRs once every check is green; majors
 # stay manual. Dependabot PRs target main (see dependabot.yml), and this
 # repo's plan has no branch protection, so GitHub's native auto-merge has
@@ -15,9 +19,7 @@ name: Dependabot auto-merge
 # content: dependabot bumps are chore-class and never release on their own.
 
 on:
-  pull_request:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: write
