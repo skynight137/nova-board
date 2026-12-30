@@ -17,7 +17,11 @@ keyboard SDK. Everything it learns stays on the device.
   service and owns keyboard state
 - **Settings:** `MainActivity` hosts enable/switch actions plus searchable,
   collapsible preference sections and management pages for learned data
-- **Updates:** Manual APK installation from GitHub Releases
+- **Updates:** In-app update check against GitHub Releases (Settings → Check
+  for updates, plus a silent once-a-day check when Settings opens); download
+  and install stay manual. The stable `NovaBoard-<version>.apk` asset also
+  works with [Obtainium](https://github.com/ImranR98/Obtainium) — add
+  `https://github.com/skynight137/nova-board` as the app source
 - **Testing:** JVM tests under `android/src/test/java`
 - **Dependency source of truth:** `gradle/libs.versions.toml`
 - **Build configuration:** `settings.gradle.kts` and `android/build.gradle.kts`
@@ -60,7 +64,9 @@ NovaBoard/
   above the number row
 - Expandable tools row: the up chevron opens clipboard, hotkeys,
   voice, GIF, and the overflow (three-dot) menu above the prediction bar; the
-  down chevron collapses it without hiding predictions
+  down chevron collapses it without hiding predictions. The toolbar keyboard
+  icon is the hotkey row's persistent switch — shown stays shown across
+  sessions and editors, terminal or not
 - Suggestions and next-word prediction from opt-in English/Indonesian language
   packs (no language enabled means no dictionary; learned words still apply),
   with per-language bigram tables
