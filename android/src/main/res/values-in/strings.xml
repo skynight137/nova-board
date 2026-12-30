@@ -149,6 +149,13 @@
     <string name="share_blocked_incognito">Mode incognito aktif — konten yang dibagikan tidak disimpan</string>
     <string name="check_for_updates">Periksa pembaruan</string>
     <string name="release_page_open_failed">Tidak dapat membuka halaman rilis</string>
+    <string name="update_checking">Memeriksa pembaruan…</string>
+    <string name="update_up_to_date">NovaBoard %1$s adalah versi terbaru</string>
+    <string name="update_check_failed">Pemeriksaan pembaruan gagal. Periksa koneksi lalu coba lagi.</string>
+    <string name="update_available_title">Pembaruan tersedia</string>
+    <string name="update_available_message">NovaBoard %1$s tersedia (versi kamu %2$s). Unduh dan pasang sendiri saat siap.</string>
+    <string name="update_download">Unduh</string>
+    <string name="update_later">Nanti</string>
     <string name="voice_permission_granted">Akses mikrofon diberikan. Ketik suara siap.</string>
     <string name="voice_permission_denied">Akses mikrofon diperlukan untuk ketik suara. Aktifkan di izin aplikasi sistem.</string>
     <string name="layout_keys">Tata letak &amp; tombol</string>
