@@ -9,7 +9,7 @@ constraintlayout = "2.2.2"
 material = "1.14.0"
 preference-ktx = "1.2.1"
 junit = "4.13.2"
-json = "20240303"
+json = "20261213"
 
 [libraries]
 androidx-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "ktx" }
