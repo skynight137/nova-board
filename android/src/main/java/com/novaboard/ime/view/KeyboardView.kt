@@ -184,6 +184,10 @@ constructor(
     private var deleteRepeatTriggered = false
     private var gestureTyping = false
     private var gestureActive = false
+
+    /** A second finger landing mid-press means fast two-thumb typing, not a slide:
+     * gesture interpretation is suppressed for the rest of this touch sequence. */
+    private var gestureSuppressed = false
     private val gestureTrail = StringBuilder()
     private var gestureStartHit: Hit? = null
     private var gestureLastHit: Hit? = null
@@ -399,6 +403,7 @@ constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                gestureSuppressed = false
                 val hit = hitAt(event.x, event.y) ?: return true
                 pressedHit = hit
                 primaryPointerId = event.getPointerId(0)
@@ -435,6 +440,20 @@ constructor(
                 }
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                if (gestureTrail.isNotEmpty()) {
+                    // Rollover: the first thumb is still down (and may have drifted far
+                    // enough to look like a slide) while the second thumb taps the next
+                    // letter. Commit the first letter now and suppress gesture handling
+                    // for this sequence, or the second tap is swallowed as part of a
+                    // gesture and letters vanish during fast typing.
+                    val startHit = gestureStartHit
+                    resetGestureState()
+                    gestureSuppressed = true
+                    cancelActivePopup(primaryPointerId)
+                    pointerHits.remove(primaryPointerId)
+                    pressedHit = null
+                    startHit?.let { handleKeyUp(it.key) }
+                }
                 val index = event.actionIndex
                 val hit = hitAt(event.getX(index), event.getY(index))
                 if (hit != null) {
@@ -450,7 +469,7 @@ constructor(
                     return true
                 }
                 val hit = hitAt(event.x, event.y)
-                if (gestureTyping && gestureTrail.isNotEmpty()) {
+                if (gestureTyping && !gestureSuppressed && gestureTrail.isNotEmpty()) {
                     if (!gestureActive) {
                         val travel =
                             kotlin.math.hypot(event.x - gestureStartX, event.y - gestureStartY)
@@ -500,7 +519,7 @@ constructor(
                 }
                 // Keep the original key during small finger jitter. Clearing the active hit when
                 // the pointer briefly leaves a key causes a normal tap to be dropped on ACTION_UP.
-                if (hit != null && hit != pressedHit) {
+                if (hit != null && pressedHit != null && hit != pressedHit) {
                     cancelActivePopup(primaryPointerId)
                     pressedHit = hit
                     if (primaryPointerId != MotionEvent.INVALID_POINTER_ID) {
