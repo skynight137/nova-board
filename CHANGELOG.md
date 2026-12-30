@@ -1,3 +1,10 @@
+# [1.24.0](https://github.com/skynight137/nova-board/compare/v1.23.0...v1.24.0) (2026-12-30)
+
+
+### Features
+
+* **update:** real update check against GitHub releases ([b20c727](https://github.com/skynight137/nova-board/commit/b20c72779c8f494991130561b362425fb3ada8a7))
+
 # [1.23.0](https://github.com/skynight137/nova-board/compare/v1.22.0...v1.23.0) (2026-12-30)
 
 
